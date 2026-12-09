@@ -365,6 +365,14 @@ The Streamlit sidebar has no toggle yet.
 - **Bias is negative for reverse bias** in every facade (`v_stop=-50.0` means 50 V
   reverse). Internally the cathode is driven positive (`V_target = -bias`). Forward bias
   is out of scope for the engines.
+  A positive bias is the usual sign slip, so the facades check it: `run_cce`,
+  `run_cce_batch`, `run_dark_current`, `run_radiation_damage`,
+  `run_temperature_sweep`, `run_flash_recombination` and `run_transient` raise a
+  `ValueError` that names the argument and the value to pass instead; `run_cv` and
+  `run_field` run the forward point on devsim and emit a `ForwardBiasWarning`
+  (`etna.api.simulation`). NaN / infinite biases, `n_points < 1`, negative fluences,
+  dose rates <= 0 and a `config` that is not a `DeviceConfig` are refused with a
+  message that names the facade and the argument.
 - **Voltages derived from bias** (`reach_through_V`, `cross_checked_to_V`, V_fd) are
   **positive magnitudes**.
 - **Outputs**:
@@ -1491,6 +1499,7 @@ Every `SimResult.metadata` carries:
 | `domain_note`                   | why not (None inside)                                                                                                                                                                                                                 |
 | `cross_checked_to_V`            | engine results only: the deepest reverse bias pinned against devsim by the parity tests (100 V with an n+ layer, 40 V for the legacy model; dark current: 100 V, legacy 60 V; FLASH: 50 V)                                            |
 | `fallback_reason`               | present when an engine was tried and devsim took over (e.g. `"batched engine did not converge"`, or `run_field`'s `"2D engine not applicable: ..."`)                                                                                  |
+| `engine_skipped_reason`         | `run_cv` / `run_cce` (and their batches): present when the call, not the device, kept it off the engine (`"bias jump above 100 V"`, `"forward bias requested"`). A bias jump also raises an `EngineSkippedWarning` that says how to stay on the engine |
 | `truncated`, `requested_v_stop` | a devsim sweep stopped before `v_stop` (convergence wall); `x` holds only the reached points                                                                                                                                          |
 
 Which solver runs:
@@ -2369,9 +2378,10 @@ uv run pytest -n auto -q --durations=20           # slowest tests
 | results that depend on a previous cell (after an interrupted call) | a stale device from an interrupted call. Restart the kernel, or call `etna.core.devsim_reset.reset_devsim_fully()`. `run_all` asserts that no device leaks between sections.                                                                                                            |
 | `metadata["truncated"] == True`, shorter `x`                       | a devsim convergence wall at deep reverse bias. For the legacy model it is the cathode-on-epi artefact (about -64 V): use the default stack, or stay above it.                                                                                                                          |
 | `OutsideModelValidity`                                             | the requested point is outside the model's validity (legacy 2D past the contact wall; `run_cce_tilted_alpha` outside the engine box). The message says what to change.                                                                                                                  |
+| `ValueError: run_...: v_stop=30 V is FORWARD bias` or a `ForwardBiasWarning` | reverse bias is negative in every facade: pass `v_stop=-30.0` (section 5.4). Before 2026-12-09 such a call returned a forward-bias devsim result without comment. |
 | NaN points in a damage sweep                                       | legacy model (`radiation_traps=False`, or "auto" outside the engine: `metadata["damage_model_note"]`): the fluence is at or past `compensation_fluence`; see `metadata["reason"]`.                                                                                                                                                                                                        |
 | First call is slow (about 0.5 s), later calls about 10 ms          | numba compilation (measured 2026-10-21, run_cv; section 6). The batched-engine kernels use `cache=True`, so later processes load the compiled code from `__pycache__`. Changing numba or the source recompiles.                                                                         |
-| A C-V or CCE call takes seconds instead of milliseconds            | the config is outside the engine box (`validated_domain_reason(cfg)`), or the engine fell back (`metadata["fallback_reason"]`).                                                                                                                                                         |
+| A C-V or CCE call takes seconds instead of milliseconds            | the config is outside the engine box (`validated_domain_reason(cfg)`), or the engine fell back (`metadata["fallback_reason"]`). Or the bias grid steps by more than 100 V (also from 0 V to the first point): an `EngineSkippedWarning` and `metadata["engine_skipped_reason"]` say so; use more `n_points` or start nearer 0 V (`run_cv` 0 to -400 V: 3 points took 117 s on devsim, 5 points under 1 s on the engine, same C to 9 digits; loaded machine, 2026-12-09).                                                                                                                                                         |
 | `ModuleNotFoundError` (plotly, streamlit) under `uv run pytest`    | `.venv` was synced without `--extra dev`, so a system pytest ran. Run `uv sync --extra dev`.                                                                                                                                                                                            |
 | Export page: "Animations are unavailable" / no GDSII button        | install `--extra viz` (macOS: `brew install pkgconf cairo pango` first). Note that a later plain `uv sync --extra dev` removes it again.                                                                                                                                                |
 | Notebook figures appeared in the repo-root `figures/`              | it ran from the repo root. Run from `notebooks/`, or set `ETNA_FIGURE_DIR`. `figures/` is gitignored; if the tracked `figures/cv_validation_bruzzi2023.png` changed, restore it with `git checkout figures/`.                                                                           |

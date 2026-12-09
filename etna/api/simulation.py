@@ -9,7 +9,10 @@ path (`cv_sweep` / `cce_vs_bias`); the other facades are thin adapters over
 from __future__ import annotations
 
 import logging
+import math
+import operator
 import os
+import warnings
 from typing import IO
 
 import numpy as np
@@ -54,6 +57,84 @@ from etna.core.temperature_sweep import sweep_cce_vs_temperature
 from etna.core.transient import transient_cce_vs_dose_rate
 
 logger = logging.getLogger(__name__)
+
+
+class ForwardBiasWarning(UserWarning):
+    """A facade was asked for a positive (forward) bias.
+
+    Reverse bias is NEGATIVE in every etna facade. ``run_cv`` and ``run_field`` still
+    run a forward point (on devsim, outside every cross-check) and warn; the CCE, damage,
+    FLASH and dark-current facades refuse it with a ValueError.
+    """
+
+
+def _check_config(config, facade: str) -> None:
+    if not isinstance(config, DeviceConfig):
+        raise TypeError(
+            f"{facade}: config must be an etna.DeviceConfig (got "
+            f"{type(config).__name__}). Build one with DeviceConfig(...) or a preset "
+            "such as etna.measured_cv_config()."
+        )
+
+
+def _is_finite_number(value) -> bool:
+    try:
+        return bool(math.isfinite(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def _check_bias(facade: str, forward: str, **biases) -> None:
+    """Reject a non-finite bias; warn about (``forward="warn"``) or refuse
+    (``forward="raise"``) a forward one. ``biases``: argument name -> value (V)."""
+    for name, value in biases.items():
+        if not _is_finite_number(value):
+            raise ValueError(
+                f"{facade}: {name} must be a finite bias in V (got {value!r}). "
+                "Reverse bias is negative, e.g. -50.0."
+            )
+    name, value = max(biases.items(), key=lambda kv: kv[1])
+    if not value > 0:
+        return
+    msg = (
+        f"{facade}: {name}={value:g} V is FORWARD bias. Reverse bias is negative in "
+        f"every etna facade: for {value:g} V reverse pass {name}={-value:g}."
+    )
+    if forward == "raise":
+        raise ValueError(
+            msg + " This facade models the reverse-biased detector only."
+        )
+    warnings.warn(
+        msg + " A forward point runs on devsim alone: it is outside the validated "
+        "engine domain, not cross-checked, and not a detector operating point.",
+        ForwardBiasWarning,
+        stacklevel=4,
+    )
+
+
+def _bias_grid(facade: str, v_start, v_stop, n_points, forward: str = "raise"):
+    """``np.linspace(v_start, v_stop, n_points)`` after checking the request."""
+    try:
+        n = operator.index(n_points)
+    except TypeError:
+        n = 0
+    if n < 1 or isinstance(n_points, bool):
+        raise ValueError(
+            f"{facade}: n_points must be an integer >= 1 (got {n_points!r})"
+        )
+    _check_bias(facade, forward, v_start=v_start, v_stop=v_stop)
+    return np.linspace(v_start, v_stop, n)
+
+
+def _check_positive_array(facade: str, name: str, values, unit: str, zero_ok: bool):
+    """Reject NaN / inf / negative (and, unless ``zero_ok``, zero) entries."""
+    a = np.atleast_1d(np.asarray(values, dtype=float))
+    bad = ~np.isfinite(a) | (a < 0 if zero_ok else a <= 0)
+    if bad.any():
+        raise ValueError(
+            f"{facade}: {name} must be finite and {'>= 0' if zero_ok else '> 0'} "
+            f"({unit}); got {a[bad][0]:g} at index {int(np.flatnonzero(bad)[0])}"
+        )
 
 # Domain in which the batched engine was cross-checked against the devsim path
 # (parity to ~1e-14 for W/psi, <= 3e-6 for CCE -- ~1e-15 on the default device since both
@@ -401,13 +482,34 @@ def _engine_batch(kws, x=None):
     return pb, x
 
 
-def _engine_groups(configs, bias_array, facade):
-    """Engine-eligible config indices grouped by mesh geometry, input order kept."""
+class EngineSkippedWarning(UserWarning):
+    """The bias grid of the call (not the device) keeps it off the batched engine, so it
+    runs on devsim, orders of magnitude slower. The message says how to avoid it."""
+
+
+def _engine_groups(configs, bias_array, facade, skipped):
+    """Engine-eligible config indices grouped by mesh geometry, input order kept.
+
+    ``skipped`` (dict, filled here): config index -> why the engine does not serve it.
+    """
     groups = {}
     for i, config in enumerate(configs):
         reason = _engine_unsupported_reason(config, bias_array)
         if reason is not None:
             logger.info("%s: using devsim (%s)", facade, reason)
+            skipped[i] = reason
+            if reason.startswith("bias jump") and not any(
+                r.startswith("bias jump") for j, r in skipped.items() if j != i
+            ):
+                warnings.warn(
+                    f"{facade}: {reason} between consecutive bias points (or from 0 V "
+                    "to the first point). The batched engine does not take such a step, "
+                    "so this call runs on devsim: seconds to minutes instead of "
+                    "milliseconds. Use a finer bias grid (larger n_points) or start the "
+                    "sweep nearer 0 V to stay on the engine.",
+                    EngineSkippedWarning,
+                    stacklevel=5,
+                )
             continue
         kw = device_kwargs(config)
         key = (
@@ -425,6 +527,7 @@ def _engine_groups(configs, bias_array, facade):
 
 def _require_1d(config: DeviceConfig, facade: str) -> None:
     """Refuse 2D configs for facades whose core builds 1D devices only."""
+    _check_config(config, facade)
     if config.half_width_um is not None:
         raise NotImplementedError(
             f"{facade}: only 1D devices are supported (the core builds a 1D "
@@ -434,6 +537,7 @@ def _require_1d(config: DeviceConfig, facade: str) -> None:
 
 def _reject_2d(configs, why):
     for config in configs:
+        _check_config(config, why.split(":")[0])
         if config.half_width_um is not None:
             raise NotImplementedError(why)
 
@@ -443,8 +547,13 @@ _CCE_EMPTY = dict(arrays=("I_collected",), scalars={"I_generated": float("nan")}
 _ENGINE_FALLBACK = "batched engine did not converge"
 
 
-def _devsim_or_failed(fn, config, bias_array, sim_type, empty, capture, fallback):
-    """Run a devsim fallback; on error either raise or return an empty placeholder."""
+def _devsim_or_failed(
+    fn, config, bias_array, sim_type, empty, capture, fallback, skipped=None
+):
+    """Run a devsim fallback; on error either raise or return an empty placeholder.
+
+    ``skipped``: why the engine was not tried (``metadata["engine_skipped_reason"]``).
+    """
     try:
         res = fn(config, bias_array)
     except Exception as e:
@@ -454,16 +563,19 @@ def _devsim_or_failed(fn, config, bias_array, sim_type, empty, capture, fallback
         return _failed_result(config, sim_type, e, **empty)
     if fallback:
         res.metadata["fallback_reason"] = _ENGINE_FALLBACK
+    elif skipped:
+        res.metadata["engine_skipped_reason"] = skipped
     return res
 
 
 def _cv_batch(configs, v_start, v_stop, n_points, capture):
     configs = list(configs)
     _reject_2d(configs, _RUN_CV_2D)
-    bias_array = np.linspace(v_start, v_stop, n_points)
+    bias_array = _bias_grid("run_cv", v_start, v_stop, n_points, forward="warn")
     results = [None] * len(configs)
     fell_back = set()
-    for idxs in _engine_groups(configs, bias_array, "run_cv").values():
+    skipped = {}
+    for idxs in _engine_groups(configs, bias_array, "run_cv", skipped).values():
         kws = [device_kwargs(configs[i]) for i in idxs]
         pb, _ = _engine_batch(kws)
         res = reverse_sweep(
@@ -508,7 +620,14 @@ def _cv_batch(configs, v_start, v_stop, n_points, capture):
             r
             if r is not None
             else _devsim_or_failed(
-                _run_cv_devsim, c, bias_array, "cv", _CV_EMPTY, capture, i in fell_back
+                _run_cv_devsim,
+                c,
+                bias_array,
+                "cv",
+                _CV_EMPTY,
+                capture,
+                i in fell_back,
+                skipped.get(i),
             )
         )
         for i, (r, c) in enumerate(zip(results, configs))
@@ -536,11 +655,12 @@ def run_cv_batch(
 def _cce_batch(configs, v_start, v_stop, n_points, capture):
     configs = list(configs)
     _reject_2d(configs, _RUN_CCE_2D)
-    bias_array = np.linspace(v_start, v_stop, n_points)
+    bias_array = _bias_grid("run_cce", v_start, v_stop, n_points)
     results = [None] * len(configs)
     reach = {}
     fell_back = set()
-    for idxs in _engine_groups(configs, bias_array, "run_cce").values():
+    skipped = {}
+    for idxs in _engine_groups(configs, bias_array, "run_cce", skipped).values():
         kws = [device_kwargs(configs[i]) for i in idxs]
         pb, x = _engine_batch(kws)
         sub = kws[0]["substrate_thickness_cm"]
@@ -607,6 +727,7 @@ def _cce_batch(configs, v_start, v_stop, n_points, capture):
                 _CCE_EMPTY,
                 capture,
                 i in fell_back,
+                skipped.get(i),
             )
         )
         for i, (r, c) in enumerate(zip(results, configs))
@@ -1133,6 +1254,8 @@ def run_field(
         raise ValueError(
             f"solver must be 'auto', 'devsim' or 'engine' (got {solver!r})"
         )
+    _check_config(config, "run_field")
+    _check_bias("run_field", "warn", bias_V=bias_V)
     fallback_reason = None
     if config.half_width_um is None and solver != "devsim":
         # 1D inside the engine box: batched Poisson + dark Gummel (~5 ms, no devsim);
@@ -1481,7 +1604,7 @@ def run_cce_tilted_alpha(
     ``reach_through_V`` and the usual solver provenance.
     """
     _require_1d(config, "run_cce_tilted_alpha")
-    bias_array = np.linspace(v_start, v_stop, n_points)
+    bias_array = _bias_grid("run_cce_tilted_alpha", v_start, v_stop, n_points)
     reason = _engine_unsupported_reason(config, bias_array)
     if reason is not None:
         raise OutsideModelValidity(
@@ -1655,6 +1778,11 @@ def run_radiation_damage(
     fluences are therefore not validated radiation-hardness predictions.
     """
     _require_1d(config, "run_radiation_damage")
+    _check_bias("run_radiation_damage", "raise", V_bias=V_bias)
+    if fluences is not None:
+        _check_positive_array(
+            "run_radiation_damage", "fluences", fluences, "particles/cm^2", zero_ok=True
+        )
 
     from etna.core.radiation_damage import (
         get_hardness_factor,
@@ -1932,6 +2060,7 @@ def run_temperature_sweep(
         (dimensionless), metadata contains "voltage_V" and "method".
     """
     _require_1d(config, "run_temperature_sweep")
+    _check_bias("run_temperature_sweep", "raise", voltage=voltage)
     if method not in ("hecht", "dd"):
         raise ValueError(f"method must be 'hecht' or 'dd', got '{method}'")
 
@@ -2106,6 +2235,12 @@ def run_flash_recombination(
     validated FLASH physics.
     """
     _require_1d(config, "run_flash_recombination")
+    _check_bias("run_flash_recombination", "raise", V_bias=V_bias)
+    if dose_rates_Gy_s is not None:
+        _check_positive_array(
+            "run_flash_recombination", "dose_rates_Gy_s", dose_rates_Gy_s, "Gy/s",
+            zero_ok=False,
+        )
 
     if dose_rates_Gy_s is None:
         dose_rates_Gy_s = np.array([20.0, 50.0, 100.0, 150.0, 200.0, 230.0])
@@ -2226,7 +2361,7 @@ def run_dark_current(
             f"solver must be 'auto', 'engine' or 'devsim' (got {solver!r})"
         )
 
-    bias_array = np.linspace(v_start, v_stop, n_points)
+    bias_array = _bias_grid("run_dark_current", v_start, v_stop, n_points)
     N_t_used = config.N_t if N_t is None else N_t
     fallback = None
     if solver != "devsim":
@@ -2458,6 +2593,11 @@ def run_transient(
         "transient_cce_raw" (the unclipped values).
     """
     _require_1d(config, "run_transient")
+    _check_bias("run_transient", "raise", V_bias=V_bias)
+    if dose_rates is not None:
+        _check_positive_array(
+            "run_transient", "dose_rates", dose_rates, "Gy/s", zero_ok=False
+        )
 
     if dose_rates is None:
         dose_rates = np.array([20.0, 50.0, 100.0, 150.0, 200.0, 230.0])

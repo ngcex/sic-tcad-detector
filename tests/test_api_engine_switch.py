@@ -150,3 +150,94 @@ def test_batch_of_nothing_and_2d_rejection():
     assert sim.run_cv_batch([]) == []
     with pytest.raises(NotImplementedError, match="2D"):
         sim.run_cce_batch([DeviceConfig(), DeviceConfig(half_width_um=50.0)])
+
+
+# --- request validation: wrong sign, non-finite values, wrong types -----------------
+# Each case used to return a plausible-looking result (forward-bias "CCE" of 1.0, a
+# dark current of -1e6 A, an empty sweep) or fail deep inside numpy / devsim.
+
+_CFG = DeviceConfig()
+
+
+@pytest.mark.parametrize(
+    "call, match",
+    [
+        (lambda: sim.run_cce(_CFG, v_start=-1.0, v_stop=10.0), "v_stop=10 V is FORWARD"),
+        (lambda: sim.run_cce_batch([_CFG], 5.0, -10.0, 4), "v_start=5 V is FORWARD"),
+        (lambda: sim.run_dark_current(_CFG, 0.0, 100.0, 5), "pass v_stop=-100"),
+        (
+            lambda: sim.run_radiation_damage(_CFG, fluences=[1e11], V_bias=40.0),
+            "V_bias=40 V is FORWARD",
+        ),
+        (
+            lambda: sim.run_temperature_sweep(_CFG, temperatures=[300.0], voltage=30.0),
+            "voltage=30 V is FORWARD",
+        ),
+        (
+            lambda: sim.run_flash_recombination(_CFG, [100.0], V_bias=30.0),
+            "V_bias=30 V is FORWARD",
+        ),
+        (lambda: sim.run_transient(_CFG, [100.0], V_bias=30.0), "V_bias=30 V is FORWARD"),
+        (lambda: sim.run_cv(_CFG, 0.0, float("nan"), 5), "v_stop must be a finite bias"),
+        (lambda: sim.run_field(_CFG, bias_V=float("nan")), "bias_V must be a finite"),
+        (lambda: sim.run_cv(_CFG, 0.0, -30.0, 0), "n_points must be an integer >= 1"),
+        (lambda: sim.run_cce(_CFG, n_points=2.5), "n_points must be an integer >= 1"),
+        (
+            lambda: sim.run_radiation_damage(_CFG, fluences=[-1e12, 1e11]),
+            "fluences must be finite and >= 0",
+        ),
+        (
+            lambda: sim.run_flash_recombination(_CFG, [0.0, 100.0]),
+            "dose_rates_Gy_s must be finite and > 0",
+        ),
+        (lambda: sim.run_transient(_CFG, [-5.0]), "dose_rates must be finite and > 0"),
+    ],
+)
+def test_facades_reject_meaningless_requests(monkeypatch, call, match):
+    for name in ("build_device", "cce_vs_bias", "cce_vs_fluence", "cv_sweep"):
+        monkeypatch.setattr(sim, name, lambda *a, **k: pytest.fail("solver reached"))
+    with pytest.raises(ValueError, match=match):
+        call()
+
+
+@pytest.mark.parametrize("bad", [None, {"epi_thickness_um": 10.0}])
+@pytest.mark.parametrize(
+    "facade", [sim.run_cv, sim.run_cce, sim.run_field, sim.run_dark_current]
+)
+def test_facades_name_a_wrong_config_type(facade, bad):
+    with pytest.raises(TypeError, match="config must be an etna.DeviceConfig"):
+        facade(bad)
+
+
+def test_forward_bias_cv_and_field_warn_but_run(monkeypatch):
+    """C-V and field keep the forward point (devsim only) and say so."""
+    stub = lambda c, b: sim.SimResult(c, "cv", b, b, {"solver": "devsim"})  # noqa: E731
+    monkeypatch.setattr(sim, "_run_cv_devsim", stub)
+    with pytest.warns(sim.ForwardBiasWarning, match="for 30 V reverse pass v_stop=-30"):
+        res = sim.run_cv(_CFG, 0.0, 30.0, 4)
+    assert res.x.max() == 30.0
+    assert res.metadata["engine_skipped_reason"] == "forward bias requested"
+    with pytest.warns(sim.ForwardBiasWarning, match="bias_V=0.2 V is FORWARD"):
+        res = sim.run_field(_CFG, bias_V=0.2)
+    assert res.metadata["solver"] == "devsim"
+
+
+def test_reverse_bias_requests_do_not_warn():
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", sim.ForwardBiasWarning)
+        sim.run_cv(_CFG, 0.0, -5.0, 3)
+        sim.run_field(_CFG, bias_V=0.0)
+
+
+def test_coarse_deep_grid_warns_and_records_why_devsim_ran(monkeypatch):
+    """0 -> -400 V in 3 points ran on devsim for minutes without a word."""
+    stub = lambda c, b: sim.SimResult(c, "cv", b, b, {"solver": "devsim"})  # noqa: E731
+    monkeypatch.setattr(sim, "_run_cv_devsim", stub)
+    with pytest.warns(sim.EngineSkippedWarning, match="larger n_points"):
+        res = sim.run_cv(_CFG, 0.0, -400.0, 3)
+    assert res.metadata["engine_skipped_reason"] == "bias jump above 100 V"
+    fine = sim.run_cv(_CFG, 0.0, -30.0, 4)  # on the engine: no such key
+    assert fine.metadata["solver"] == "batched"
+    assert "engine_skipped_reason" not in fine.metadata
