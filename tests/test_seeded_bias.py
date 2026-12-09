@@ -329,9 +329,14 @@ def test_tat_seeded_state_equals_ramped_state(V, monkeypatch):
 
 def test_tat_legacy_past_the_wall_is_ramped(monkeypatch):
     """Contact-on-epi cathode past FIELD_ENGINE_MAX: the dark sweep keeps its own ramp
-    (and its convergence verdict), bit for bit."""
-    got, cg, seeded, reason = _tat_state_at(-60.0, monkeypatch, True, **LEGACY)
-    ref, cr, _, _ = _tat_state_at(-60.0, monkeypatch, False, **LEGACY)
+    (and its convergence verdict), bit for bit.
+
+    -58 V, not -60 V, since 2026-12-09: with the trap-module n1 / p1 of the Z1/2 SRH
+    term devsim's final re-solve of this fragile model fails at exactly -60 V (seeded
+    or ramped alike) while -56, -58, -59, -62, -64 and -70 V converge; the wall of the
+    seed (cathode-cell field) is at -56 V."""
+    got, cg, seeded, reason = _tat_state_at(-58.0, monkeypatch, True, **LEGACY)
+    ref, cr, _, _ = _tat_state_at(-58.0, monkeypatch, False, **LEGACY)
     assert seeded is False and "past the devsim wall" in reason
     _assert_same_state(got, ref, tol=0.0)
     assert cg["I_total"] == cr["I_total"]

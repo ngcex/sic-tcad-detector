@@ -56,6 +56,28 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
   - regenerated with their scripts: `lab/geometry2d/notes/devsim_baselines.json` and
     `devsim_psi.npz` (potential up to 1.5e-6 V, guard-ring CCE up to 6.3e-8) and
     `examples/measurements/data/*_synthetic.csv`.
+- **Dark current: Z1/2 `n1` / `p1` in the trap-module convention.**
+  `etna.core.dark_current.tat_constants` used `n_i exp(+-(E_g/2 - E_t) / kT)` (intrinsic
+  level at midgap) while `etna.core.radiation_traps` uses `n1 = N_C exp(-(E_c - E_t) /
+  V_t)`, `p1 = n_i^2 / n1` for the same Z1/2 level. The second is the Shockley-Read
+  definition for a level measured from the conduction band and keeps detailed balance
+  with the anchored `n_i`; the first drops `sqrt(N_C / N_V)` and replaces `N_C` by the
+  anchored `n_i exp(E_g / 2kT)`. The dark-current model now uses the second: `n1_tat`
+  6.703e7 -> 9.441e7 cm^-3 (x1.41), `p1_tat` 3.730e-25 -> 2.648e-25 cm^-3 (x0.71) at
+  300 K. Measured effect on the dark current of the default device (300 K): +9.1e-7 at
+  0 V, +2.2e-7 at -10 V, +3.2e-8 at -30 V, +1.4e-8 at -60 V (17.999403 pA both before
+  and after at 6 digits); 287 K and 313 K: +3e-8 at -30 V. The thermal generation of the
+  term is ~1e-31 of the calibrated `G0`; the shift comes from its recombination of the
+  generated carriers where `n <~ n1`. Legacy preset: 2.2302556 / 8.4861319 / 15.4000223 /
+  23.1449455 -> 2.2302594 / 8.4861356 / 15.4000237 / 23.1449464 pA at 0 / -10 / -20 /
+  -30 V. devsim on the legacy geometry (cathode on the n- epi, a documented fragile
+  model) changed where its Newton iteration fails: with the default `N_t` / `E_t` the
+  single point -60 V, 300 K no longer converges (-56, -58, -59, -62, -64, -70 V do), and
+  the 11-point 0..-60 V sweep of the legacy preset stops at -54 V (the 20-point
+  0..-100 V sweep still reaches -100 V). The batched engine, the default solver, is not
+  affected. The parity test compares the converged points for that preset and the
+  seeded-bias test uses -58 V. `examples/measurements/data/it_synthetic.csv` is
+  regenerated.
 - **Two tests pinned numerical noise; they now say so.** (1) `run_transient` on the
   default device at 100 Gy/s: 0.9998695 -> 0.9997313 under the 9.4e-7 change of `V_t`
   above (20 Gy/s: 0.9997250 -> 0.9997245). The direct anode current of that path is

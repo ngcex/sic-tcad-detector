@@ -806,8 +806,12 @@ U_{\rm TAT} = \frac{np-n_i^2}{\dfrac{\tau_p}{1+\Gamma}(n+n_1^{t}) + \dfrac{\tau_
 
 with
 
-- the Z1/2 trap level $`E_t = E_c-0.67`$ eV: $`n_1^t = n_i\,e^{(E_g/2-E_t)/k_BT}`$,
-  $`p_1^t = n_i\,e^{-(E_g/2-E_t)/k_BT}`$ (the intrinsic level taken at midgap);
+- the Z1/2 trap level $`E_t = E_c-0.67`$ eV: $`n_1^t = N_C(T)\,e^{-E_t/V_t}`$,
+  $`p_1^t = n_i^2/n_1^t`$ (the convention of the trap modules, 12.5; until 2026-12-09
+  $`n_i\,e^{\pm(E_g/2-E_t)/k_BT}`$, the intrinsic level taken at midgap, which is
+  $`\times0.71`$ / $`\times1.41`$ of these at 300 K; the term only matters by
+  recombining generated carriers where $`n\lesssim n_1^t`$, and the change moved the
+  dark current by $`+9.1\times10^{-7}`$ at 0 V and $`+1.4\times10^{-8}`$ at $`-60`$ V);
 - the Hurkx et al. 1992 field enhancement (cited in the code; the paper was not opened, the
   closed form is derived in the `hurkx_gamma` docstring), low-field closed form
 
