@@ -13,6 +13,25 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ## [Unreleased]
 
+### Added
+
+- **`tests/test_first_principles.py` (physics audit 2026-12-09).** Independent numeric
+  checks of the core formulas, every reference recomputed in the test from the exact SI
+  constants and the textbook formula: single Boltzmann constant; `N_C`, `N_V`, `n_i(T)`
+  (-3.1e-5: rounded `h`, `m_0`); Caughey-Thomas and lifetime values; `V_bi`, depletion
+  width and peak field of an abrupt junction (+4.5e-5: rounded `q`, `eps_0`); the
+  two-carrier Hecht formula against the quadrature of the single-pair induced charge
+  (1e-9); NIST PSTAR water and Bragg-additive SiC against the Bethe formula (water
+  -0.67 / -0.07 / -0.06 / -0.02 %, SiC -1.30 / -0.25 / -0.20 / -0.24 % at 10 / 62 / 100
+  / 200 MeV; SiC-to-water LET ratio 0.378 at 62 MeV); dose-to-generation and the alpha
+  charge (112.69 fC); Niwa and Hatakeyama ionization coefficients and the breakdown
+  voltage of a 1e16 cm^-3 abrupt junction against an independent McIntyre integration
+  (1727.3 V in the solver, 1721.0 V independent); the NIEL normalisation chain (ASTM
+  95 MeV mb = 2.0370e-3 MeV cm^2/g, the three conventions, the Watt-spectrum SiC/Si
+  neutron ratio 1.069 recomputed from the stored NJOY tables); the Hurkx field
+  (-1.0e-4: rounded `q`, `hbar`, `m_0`); the Z1/2 `n1` / `p1`. No formula error was
+  found; the deviations are the rounded constants listed.
+
 ### Changed
 
 - **One Boltzmann constant (physics audit 2026-12-09).** `etna/core/constants.py` holds
