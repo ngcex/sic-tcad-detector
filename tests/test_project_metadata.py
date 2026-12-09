@@ -83,7 +83,6 @@ def test_release_notes_cli(capsys):
         "docs/RELEASING.md",
         "docs/index.md",
         "mkdocs.yml",
-        ".github/dependabot.yml",
         ".github/PULL_REQUEST_TEMPLATE.md",
         ".github/ISSUE_TEMPLATE/config.yml",
         ".github/ISSUE_TEMPLATE/bug_report.yml",
@@ -97,6 +96,15 @@ def test_release_notes_cli(capsys):
 )
 def test_project_file_exists(path):
     assert (ROOT / path).is_file(), path
+
+
+def test_dependabot_stays_off_and_docs_do_not_cite_its_config():
+    """Dependabot was turned off on 2026-10-28 (maintainer decision: checks run locally,
+    commit d1c36f4). The config must not come back unnoticed, and no document may point
+    at the removed file."""
+    assert not (ROOT / ".github/dependabot.yml").exists()
+    for doc in ("README.md", "SECURITY.md", "CONTRIBUTING.md", "docs/RELEASING.md"):
+        assert ".github/dependabot.yml" not in (ROOT / doc).read_text(encoding="utf-8")
 
 
 def test_release_workflow_has_no_pypi_upload():

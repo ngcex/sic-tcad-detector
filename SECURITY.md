@@ -35,7 +35,8 @@ Credit will be given in the changelog unless you ask otherwise.
 
 ## Dependencies
 
-- A nightly CI job audits the locked dependency set with `pip-audit` (see
-  `.github/workflows/ci.yml`).
-- Dependabot proposes updates for `uv.lock` and the GitHub Actions
-  (`.github/dependabot.yml`).
+- The nightly job of `.github/workflows/ci.yml` audits the locked dependency set with
+  `pip-audit`, but the GitHub workflows have been disabled since 2026-10-28 and the
+  Dependabot configuration was removed: nothing audits or updates the dependencies
+  automatically at present. Run the `pip-audit` step of that job by hand before a
+  release.
