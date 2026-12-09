@@ -76,3 +76,32 @@ def test_reverse_slots_fall_back_when_the_twin_is_missing():
             bern_diff(D0, dd),
             bern_diff(-D0, -dd),
         )
+
+
+def test_vectorised_block_pattern_equals_the_reference_loops():
+    """TrackSystem._setup_pattern builds the block-CSR pattern with array operations;
+    it must equal the plain loops (kept as the fallback of repeated neighbours)."""
+    from etna.core.track.solver import TrackSystem
+
+    keys = ("brow_ptr", "bpos", "bdiag", "indptr", "indices")
+    dev = build_track_device(DeviceConfig(), mesh=MESH_TINY)
+    s = TrackSystem(dev)
+    got = {k: getattr(s, k).copy() for k in keys}
+    nnz = s.nnz
+    s._setup_pattern_loops(s.nb)
+    for k in keys:
+        assert (
+            np.array_equal(got[k], getattr(s, k))
+            and got[k].dtype == getattr(s, k).dtype
+        )
+    assert nnz == s.nnz == 9 * s.brow_ptr[-1]
+    # a neighbour listed twice is handed to the loops (same arrays as calling them)
+    nb = s.nb.copy()
+    k = int(np.nonzero((nb >= 0).sum(axis=1) == nb.shape[1])[0][0])
+    nb[k, 1] = nb[k, 0]
+    s._setup_pattern(nb, s.geo)
+    got = {key: getattr(s, key).copy() for key in keys}
+    s._setup_pattern_loops(nb)
+    for key in keys:
+        assert np.array_equal(got[key], getattr(s, key))
+    assert s.bpos[k, 1] == -1  # the loops' own convention for the repeated slot
