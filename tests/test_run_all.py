@@ -270,3 +270,20 @@ def test_axis_labels_cover_the_special_cases():
     field2d = etna.run_field(etna.DeviceConfig(half_width_um=25.0), bias_V=-10.0)
     assert field2d.x_label is None  # the 2D map is in mesh, x / y are empty
     assert all(len(v) == 2 for v in AXIS_LABELS.values())
+
+
+def test_simresult_summary_is_one_labelled_line():
+    cfg = etna.DeviceConfig()
+    cv = etna.run_cv(cfg, 0.0, -30.0, 31)
+    s = cv.summary()
+    assert "\n" not in s
+    assert s.startswith("cv: 31 points; Bias (V): -30 .. 0; Capacitance (F): 3.523e-11 .. ")
+    assert s.endswith("solver: batched")
+    field2d = etna.run_field(etna.DeviceConfig(half_width_um=25.0), bias_V=-10.0)
+    assert "2D map on" in field2d.summary() and "engine2d" in field2d.summary()
+    from etna.api.results import SimResult
+
+    failed = SimResult(cfg, "cv", np.array([]), np.array([]), {"solver": "failed", "error": "boom"})
+    assert failed.summary() == "cv: 0 points; solver: failed; error: boom"
+    odd = SimResult(cfg, "design", np.array([1.0, 2.0]), np.array([np.nan, np.nan]), {"truncated": True})
+    assert odd.summary() == "design: 2 points; x: 1 .. 2; y: -; TRUNCATED before the requested end bias"

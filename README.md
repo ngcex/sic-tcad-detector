@@ -71,6 +71,7 @@ from etna import DeviceConfig, run_cv, run_cce, run_all
 
 cfg = DeviceConfig()                       # default 4 mm2 dosimeter (measured-C-V stack)
 cv = run_cv(cfg, 0.0, -30.0, 31)           # SimResult: x = bias (V), y = C (F, for area_cm2)
+print(cv.summary())                        # cv: 31 points; Bias (V): -30 .. 0; Capacitance (F): 3.523e-11 .. 2.076e-10; solver: batched
 print(cv.metadata["solver"], cv.metadata["reach_through_V"])        # batched 3.1
 cce = run_cce(cfg, v_start=-1.0, v_stop=-10.0, n_points=10)        # y = CCE in [0, 1]
 report = run_all(cfg)                      # every section in one call

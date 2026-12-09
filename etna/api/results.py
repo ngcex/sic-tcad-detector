@@ -125,6 +125,36 @@ class SimResult:
                 return "Neutron fluence (n/cm^2)"
         return labels[i]
 
+    def summary(self) -> str:
+        """One line: type, point count, the range of each axis with its unit, solver.
+
+        ``print(result)`` shows the full dataclass (config and every array); this is
+        the short form for a log line or a notebook cell.
+        """
+
+        def _range(values, label, fallback):
+            a = np.asarray(values, dtype=float).ravel()
+            a = a[np.isfinite(a)]
+            name = label or fallback
+            return f"{name}: {a.min():.4g} .. {a.max():.4g}" if a.size else f"{name}: -"
+
+        n = int(np.size(self.x))
+        parts = [f"{self.sim_type}: {n} point{'s' if n != 1 else ''}"]
+        if n:
+            parts += [_range(self.x, self.x_label, "x"), _range(self.y, self.y_label, "y")]
+        elif self.mesh is not None:
+            parts.append(f"2D map on {np.size(self.mesh.x_coords)} mesh nodes (see .mesh)")
+        md = self.metadata
+        if md.get("solver"):
+            parts.append(f"solver: {md['solver']}")
+        if md.get("truncated"):
+            parts.append("TRUNCATED before the requested end bias")
+        if md.get("validated_domain") is False:
+            parts.append("outside the engine/devsim cross-check box")
+        if md.get("error"):
+            parts.append(f"error: {md['error']}")
+        return "; ".join(parts)
+
     @property
     def x_label(self) -> "str | None":
         """Quantity and unit of ``x`` (e.g. "Bias (V)"); None if the type has no fixed axes."""

@@ -208,6 +208,9 @@ from etna import DeviceConfig, run_cv, run_all
 cfg = DeviceConfig()                      # the default 4 mm2 dosimeter (section 5)
 cv = run_cv(cfg, v_start=0.0, v_stop=-30.0, n_points=31)
 
+print(cv.summary())                       # one line, axes with units:
+# cv: 31 points; Bias (V): -30 .. 0; Capacitance (F): 3.523e-11 .. 2.076e-10; solver: batched
+
 print(cv.sim_type, cv.x[:3], cv.y[:3])    # 'cv', bias in V, capacitance in F (for area_cm2)
 print(cv.metadata["solver"])              # 'batched' (the 1D engine; section 7)
 print(cv.metadata["validated_domain"])    # True: inside the engine/devsim cross-check box
@@ -227,6 +230,7 @@ Every facade returns a `SimResult` (`etna/api/results.py`):
 | `sim_type` | `"cv"`, `"cce"`, `"field"`, `"damage"`, `"dark_current"` (x = bias), `"temperature"`, `"flash"`, `"transient"`, `"microdosimetry"`; the app's Dark Current page builds a `"dark_current_vs_T"` aggregate (x = T) |
 | `x`, `y`   | primary axis and output (numpy arrays; see each facade in section 6)                                                                                                                                             |
 | `x_label`, `y_label` | quantity and unit of `x` and `y` as text, e.g. `"Bias (V)"`, `"Capacitance (F)"` (read-only; `None` for the types without fixed axes: 2D field, breakdown, uq, design, ...)                            |
+| `summary()` | one line: type, point count, range of each axis with its unit, solver, and the truncation / outside-the-box / error flags (`print(result)` shows the whole dataclass, every array included) |
 | `metadata` | dict: solver provenance (section 7) plus facade-specific arrays and scalars                                                                                                                                      |
 | `mesh`     | `MeshData` (node coordinates in cm, node values, regions, contacts) for `run_field`; `None` otherwise                                                                                                            |
 
