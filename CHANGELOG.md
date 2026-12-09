@@ -24,6 +24,7 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ### Changed
 
+- `test_sweep_row_failing_config_hw25` is `exhaustive` (about 70 CPU-s in the parallel suite, the largest single test); the default run collects 2063 tests.
 - The facades check the request. A positive (forward) bias raises a `ValueError` in
   `run_cce`, `run_cce_batch`, `run_dark_current`, `run_radiation_damage`,
   `run_temperature_sweep`, `run_flash_recombination` and `run_transient` (they returned

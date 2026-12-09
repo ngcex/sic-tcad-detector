@@ -132,6 +132,7 @@ def test_sweep_row_parity_hw25(vb):
 
 
 @pytest.mark.slow
+@pytest.mark.exhaustive  # ~70 CPU-s (devsim's ramp has to fail); the failing-row contract is also covered by the faster engine tests; run with -m exhaustive
 def test_sweep_row_failing_config_hw25():
     """V=80 V, N_D_bulk 5e13 on the legacy geometry: the engine gives the NaN row
     (field rule). devsim's own ramp is not a stable reference there: it did not
