@@ -23,7 +23,8 @@ What the numbers mean (read before quoting any leakage value):
     Hurkx Gamma on 2026-10-20) is FITTED so that the model equals the experimental
     UPPER BOUND
     "< 18 pA up to -60 V" at -60 V, 300 K on the 4 mm2 dosimeter
-    (AREA_DOSIMETER_CM2 = 0.04 cm2): I = 18.000 pA there by construction. A
+    (AREA_DOSIMETER_CM2 = 0.04 cm2): I = 18.000 pA there by construction (17.9994 pA
+    since the 2026-12-09 single CODATA k_B, N_t not refitted: -3.3e-5). A
     calibration input, not a prediction or a validation. Currents scale with the
     area passed in: e.g. a 0.05 cm2 area gives 1.25 x the 4 mm2 value (22.5 pA at
     -60 V), which is not a violation of the bound. The bias shape comes
@@ -95,7 +96,7 @@ AREA_DOSIMETER_CM2 = 0.04
 _HBAR_SI = 1.0546e-34  # J*s
 _M0_SI = 9.109e-31  # kg
 _Q_SI = 1.602e-19  # C (also J/eV)
-_K_B_EV = 8.617e-5  # eV/K
+from etna.core.constants import K_B_EV as _K_B_EV  # noqa: E402  (eV/K)
 
 
 # Reference field of the f_depl = min(E / E_REF_TAT, 1) effective-generation proxy (V/cm):
@@ -110,12 +111,26 @@ def tat_constants(T, n_i, E_g, params, E_t=None, m_t=None, N_t=None):
     """Scalar constants of the TAT model at temperature ``T`` (single source for the
     devsim model and the batched engine).
 
+    ``n1_tat`` / ``p1_tat`` follow the convention of the trap modules
+    (``etna.core.radiation_traps.trap_fields``, same numbers for the same level):
+    n1 = N_C(T) exp(-E_t / V_t) with E_t measured from the conduction band (what DLTS
+    gives) and the solvers' thermal voltage, p1 = n_i^2 / n1 with the device's own
+    (anchored) n_i, so n1 p1 = n_i^2 exactly (detailed balance). Until 2026-12-09 they
+    were n_i exp(+-(E_g/2 - E_t) / kT), i.e. the intrinsic level put at midgap and N_C
+    replaced by the anchored n_i exp(E_g / 2kT): n1 x0.71, p1 x1.41 of the present
+    values at 300 K. Measured effect on the default device (300 K): the thermal
+    generation of that SRH term is ~1e-31 of G0, but it also recombines the carriers
+    of the effective generation where n <~ n1 (~1e8 cm^-3, inside the depletion
+    region), so the dark current moved by +9.1e-7 at 0 V, +2.2e-7 at -10 V and
+    +1.4e-8 at -60 V (CHANGELOG).
+
     Returns a dict: ``n1_tat`` / ``p1_tat`` (Z1/2 SRH trap densities, cm^-3), ``G0``
     (= N_t * nt_temperature_scale(T), cm^-3 s^-1), ``T_scale``, ``F_gamma`` (Hurkx
     field, V/cm), ``E_hurkx_max`` (V/cm, validity limit of the closed form, see
     hurkx_gamma), ``Kt_numerator`` / ``Kt_denom_const`` (Kt = Kt_numerator /
     (Kt_denom_const * E_node), the Hurkx K_n of the trap depth E_t), ``E_ref`` and the
-    resolved ``E_t``, ``m_t``, ``N_t``. ``n_i`` / ``E_g`` are the device's (cm^-3, eV).
+    resolved ``E_t``, ``m_t``, ``N_t``. ``n_i`` / ``E_g`` are the device's (cm^-3, eV;
+    ``E_g`` is no longer read, kept in the signature for the callers).
     """
     E_t = params.E_t if E_t is None else E_t
     m_t = params.m_t if m_t is None else m_t
@@ -123,7 +138,10 @@ def tat_constants(T, n_i, E_g, params, E_t=None, m_t=None, N_t=None):
     kT_eV = _K_B_EV * T
     m_tunnel_kg = m_t * _M0_SI
     E_t_J = E_t * _Q_SI
-    E_t_from_midgap = E_g / 2.0 - E_t
+    from etna.core.device import K_B_J, Q as q_solver
+    from etna.core.sic_material import effective_dos
+
+    n1_tat = effective_dos(T)[0] * np.exp(-E_t / (K_B_J * T / q_solver))
     T_scale = nt_temperature_scale(T, params)
     Kt_numerator = (4.0 / 3.0) * np.sqrt(2.0 * m_tunnel_kg) * E_t_J**1.5
     Kt_denom_const = _Q_SI * _HBAR_SI * 100.0
@@ -132,8 +150,8 @@ def tat_constants(T, n_i, E_g, params, E_t=None, m_t=None, N_t=None):
         "E_t": E_t,
         "m_t": m_t,
         "N_t": N_t,
-        "n1_tat": n_i * np.exp(E_t_from_midgap / kT_eV),
-        "p1_tat": n_i * np.exp(-E_t_from_midgap / kT_eV),
+        "n1_tat": n1_tat,
+        "p1_tat": n_i**2 / n1_tat,
         "T_scale": T_scale,
         "G0": N_t * T_scale,
         "Kt_numerator": Kt_numerator,

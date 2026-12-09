@@ -426,8 +426,7 @@ LEGACY_STACK = {
 # Physical constants (CGS)
 EPS_0 = 8.854e-14  # F/cm, vacuum permittivity
 Q = 1.602e-19  # C, elementary charge
-K_B_EV = 8.617e-5  # eV/K, Boltzmann constant
-K_B_J = 1.3806503e-23  # J/K, Boltzmann constant
+from etna.core.constants import K_B_EV, K_B_J  # noqa: E402,F401
 
 
 def build_diode_mesh(

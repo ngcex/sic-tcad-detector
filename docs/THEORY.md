@@ -96,13 +96,18 @@ Under reverse bias electrons drift to $`+x`$ (cathode) and holes to $`-x`$ (anod
 | --- | --- | --- |
 | $`q`$ | $`1.602\times10^{-19}`$ C | `etna/core/device.py` `Q`, `etna/core/analytical.py`, `etna/core/batched/material.py` |
 | $`\varepsilon_0`$ | $`8.854\times10^{-14}`$ F/cm | `etna/core/device.py` `EPS_0` |
-| $`k_B`$ | $`1.3806503\times10^{-23}`$ J/K (solvers' $`V_t`$); $`8.617\times10^{-5}`$ eV/K (`compute_ni`, `analytical.py`, `dark_current.py`) | `etna/core/device.py` `K_B_J` |
-| $`V_t = k_BT/q`$ | 0.025855 V at 300 K | `etna/core/device.py` |
+| $`k_B`$ | $`1.380649\times10^{-23}`$ J/K (exact, SI 2019); $`k_B/e = 8.617333262\times10^{-5}`$ eV/K | `etna/core/constants.py` `K_B_J`, `K_B_EV` (single source since 2026-12-09) |
+| $`V_t = k_BT/q`$ | 0.0258549 V at 300 K in the solvers ($`q`$ as coded above) | `etna/core/device.py` |
 
-**Deviation.** The two Boltzmann constants give $`V_t = 0.025855`$ V in the solvers but
-$`k_BT = 0.025851`$ eV in `compute_ni` and the analytic formulas, a $`1.5\times10^{-4}`$ relative
-inconsistency; it is far below every other uncertainty and is kept so that pinned numbers
-stay bit-identical.
+**Deviation.** One Boltzmann constant since 2026-12-09 (before: $`1.3806503\times10^{-23}`$ and
+$`1.3806\times10^{-23}`$ J/K, $`8.617\times10^{-5}`$ eV/K, a $`1.5\times10^{-4}`$ spread; the numbers
+that moved are in `CHANGELOG.md`). What remains is the rounding of $`q`$: the solvers'
+$`V_t = k_BT/q`$ uses $`q = 1.602\times10^{-19}`$ C and is 0.0258549 V, while `compute_ni`, the
+analytic formulas and the dark-current model use the exact $`k_B/e`$, $`k_BT = 0.0258520`$ eV, a
+$`1.1\times10^{-4}`$ relative inconsistency. Removing it (exact $`V_t`$ in the solvers) moves
+$`W(0\,\text{V})`$ of the default device by $`-2.3\times10^{-4}`$ and the calibration records by
+$`10^{-4}`$ (measured 2026-12-09), so it needs a recalibration of the doping presets and of
+$`N_t`$; it is far below every other uncertainty and is kept.
 
 ### 0.4 Symbol table
 
@@ -319,7 +324,7 @@ $`\tau(T) = \tau_{300}(T/300)^{1.72}`$ (`srh_lifetime`), and the mobility laws o
 first-principles value from the same $`N_C`$, $`N_V`$ and $`E_g`$ is $`8.52\times10^{-9}`$ (factor
 0.587, i.e. an effective gap 3.2876 eV at 300 K). `effective_dos` returns the *unanchored*
 $`N_C,N_V`$; the opt-in incomplete ionization and the trap occupancy (chapter 12) use them, so
-$`n_i^2 \ne N_CN_Ve^{-E_g/k_BT}`$ there by a factor 0.344. The trap module ties $`p_1 = n_i^2/n_1`$
+$`n_i^2 \ne N_CN_Ve^{-E_g/k_BT}`$ there by a factor 0.343. The trap module ties $`p_1 = n_i^2/n_1`$
 to the solver's $`n_i`$ to keep detailed balance (12.5).
 This is a convention, not an inconsistency (checked 2026-12-09,
 `tests/test_dos_anchor_consistency.py`): every level is referenced to one band edge with that
@@ -810,8 +815,12 @@ U_{\rm TAT} = \frac{np-n_i^2}{\dfrac{\tau_p}{1+\Gamma}(n+n_1^{t}) + \dfrac{\tau_
 
 with
 
-- the Z1/2 trap level $`E_t = E_c-0.67`$ eV: $`n_1^t = n_i\,e^{(E_g/2-E_t)/k_BT}`$,
-  $`p_1^t = n_i\,e^{-(E_g/2-E_t)/k_BT}`$ (the intrinsic level taken at midgap);
+- the Z1/2 trap level $`E_t = E_c-0.67`$ eV: $`n_1^t = N_C(T)\,e^{-E_t/V_t}`$,
+  $`p_1^t = n_i^2/n_1^t`$ (the convention of the trap modules, 12.5; until 2026-12-09
+  $`n_i\,e^{\pm(E_g/2-E_t)/k_BT}`$, the intrinsic level taken at midgap, which is
+  $`\times0.71`$ / $`\times1.41`$ of these at 300 K; the term only matters by
+  recombining generated carriers where $`n\lesssim n_1^t`$, and the change moved the
+  dark current by $`+9.1\times10^{-7}`$ at 0 V and $`+1.4\times10^{-8}`$ at $`-60`$ V);
 - the Hurkx et al. 1992 field enhancement (cited in the code; the paper was not opened, the
   closed form is derived in the `hurkx_gamma` docstring), low-field closed form
 
@@ -832,7 +841,8 @@ F_\Gamma = \frac{\sqrt{24\,m_t\,(k_BT)^3}}{q\hbar},
 
 **What is fitted and what is assumed.** $`N_t`$ is **calibrated** so that
 $`I(300\text{ K}, -60\text{ V}, 4\text{ mm}^2) = 18.000`$ pA, the measured *upper bound*
-"< 18 pA up to $`-60`$ V" used as an equality. The bias shape comes from the heuristic
+"< 18 pA up to $`-60`$ V" used as an equality (17.9994 pA since the single Boltzmann constant of
+2026-12-09, section 0.3: $`N_t`$ was not refitted). The bias shape comes from the heuristic
 $`f_{\rm depl} = \min(E/E_{\rm ref},1)`$ (**assumption**: $`E_{\rm ref}`$ is half the ~70 kV/cm
 built-in junction field) times $`(1+\Gamma(E))`$. The temperature law $`N_t\propto n_i(T)`$
 (activation $`E_g/2`$) is an **assumption**; with $`\Gamma(T)`$ the model gives $`\times15.1`$ from 300

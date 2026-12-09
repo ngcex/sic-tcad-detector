@@ -48,6 +48,102 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 - The n_i anchor versus the unanchored `effective_dos` (factor 0.34 in n_i^2) was checked
   and is a convention, not an inconsistency (`tests/test_dos_anchor_consistency.py`,
   THEORY 2.2).
+- **`tests/test_first_principles.py` (physics audit 2026-12-09).** Independent numeric
+  checks of the core formulas, every reference recomputed in the test from the exact SI
+  constants and the textbook formula: single Boltzmann constant; `N_C`, `N_V`, `n_i(T)`
+  (-3.1e-5: rounded `h`, `m_0`); Caughey-Thomas and lifetime values; `V_bi`, depletion
+  width and peak field of an abrupt junction (+4.5e-5: rounded `q`, `eps_0`); the
+  two-carrier Hecht formula against the quadrature of the single-pair induced charge
+  (1e-9); NIST PSTAR water and Bragg-additive SiC against the Bethe formula (water
+  -0.67 / -0.07 / -0.06 / -0.02 %, SiC -1.30 / -0.25 / -0.20 / -0.24 % at 10 / 62 / 100
+  / 200 MeV; SiC-to-water LET ratio 0.378 at 62 MeV); dose-to-generation and the alpha
+  charge (112.69 fC); Niwa and Hatakeyama ionization coefficients and the breakdown
+  voltage of a 1e16 cm^-3 abrupt junction against an independent McIntyre integration
+  (1727.3 V in the solver, 1721.0 V independent); the NIEL normalisation chain (ASTM
+  95 MeV mb = 2.0370e-3 MeV cm^2/g, the three conventions, the Watt-spectrum SiC/Si
+  neutron ratio 1.069 recomputed from the stored NJOY tables); the Hurkx field
+  (-1.0e-4: rounded `q`, `hbar`, `m_0`); the Z1/2 `n1` / `p1`. No formula error was
+  found; the deviations are the rounded constants listed.
+
+### Changed
+
+- **One Boltzmann constant (physics audit 2026-12-09).** `etna/core/constants.py` holds
+  the exact SI value, `K_B_J = 1.380649e-23` J/K and `K_B_EV = K_B_J / e =
+  8.617333262e-5` eV/K. It replaces `8.617e-5` eV/K (`compute_ni`, `analytical.py`,
+  `dark_current.py`, `radiation_damage.py`, the legacy Al ionization), `1.3806503e-23`
+  J/K (the solvers' thermal voltage), `1.3806e-23` J/K (trap thermal velocities) and
+  the product `8.617e-5 * 1.602e-19` (`kT` in joules inside `compute_ni`). The elementary
+  charge and the vacuum permittivity of the solvers are not touched (`q = 1.602e-19` C:
+  the solvers' `V_t = k_B T / q` stays 1.1e-4 above the exact `k_B T / e`; see
+  `docs/THEORY.md` section 0.3). What moved, default device at 300 K unless stated
+  (old -> new, relative shift):
+  - solver thermal voltage: 0.0258548745 -> 0.0258548502 V (-9.4e-7);
+  - `kT` of `compute_ni` / `analytical` / `dark_current`: 0.025851 -> 0.025852 eV
+    (+3.9e-5); analytic `V_bi` +3.9e-5;
+  - `N_C`, `N_V`: 1.695108e19 -> 1.695487e19 and 2.508773e19 -> 2.509333e19 cm^-3
+    (+2.2e-4); `n_i(300 K)` is anchored and does not move; `n_i(T)` +5.0e-4 at 250 K,
+    +1.1e-4 at 287 K, -1.0e-4 at 313 K, -6.2e-4 at 400 K;
+  - Hurkx field `F_Gamma`: 368782.65 -> 368804.05 V/cm (+5.8e-5);
+  - dark current at -10 / -30 / -60 V: 3.99189 / 11.87987 / 17.99999 -> 3.99183 /
+    11.87961 / 17.99940 pA (-1.5e-5 / -2.2e-5 / -3.3e-5); at 287 K +8e-5, at 313 K
+    -1.3e-4. `N_t` is NOT refitted: the "18.000 pA at -60 V" calibration now reads
+    17.9994 pA (also on the n+-calibrated preset); legacy preset 2.230295 / 8.486284 /
+    15.400319 / 23.145461 -> 2.230256 / 8.486132 / 15.400022 / 23.144946 pA at 0 / -10 /
+    -20 / -30 V;
+  - C(0 V): 2.076077e-10 -> 2.076081e-10 F (+2.0e-6), `eps A / C` 1.654732 -> 1.654729
+    um, depletion edge 1.649339 -> 1.649335 um; below 4e-9 from -10 V on; peak field at
+    -30 V 185307.20 -> 185307.11 V/cm (-4.6e-7);
+  - CCE(V) below 2e-10; CCE after damage (62 MeV protons, 1e11-1e14 cm^-2) below 1e-7;
+    trapping constants `K_tau` +1.8e-5;
+  - p+ ionized acceptors (legacy scalar): 1.3222153e18 -> 1.3222156e18 cm^-3 (+1.7e-7);
+    opt-in carrier-dependent ionization: neutral Al fraction at 1e19 0.029131 ->
+    0.029134, neutral donor fractions 0.95869 / 0.86610 / 0.51178 -> 0.95870 / 0.86612 /
+    0.51182 (`N_C`, `N_V`);
+  - calibration records are not re-solved: the n+-calibration inputs `eps A / C` = 1.7 /
+    9.5 um are met to 1.5e-6 um (1.6999985 / 9.4999996), its exact two-point solve is
+    2.958234e15 / 8.252737e13 cm^-3 against the stored 2.958237e15 / 8.252732e13;
+  - legacy preset: depletion edge at 0 V 1.6970381 -> 1.6970366 um, CCE at -10 V
+    0.95377860 -> 0.95377854; legacy-mesh mesa centre CCE at 10 V 0.96924012 ->
+    0.96924008; 2D calibration smoke run `final_cost` 0.0318298813 -> 0.0318300179;
+  - regenerated with their scripts: `lab/geometry2d/notes/devsim_baselines.json` and
+    `devsim_psi.npz` (potential up to 1.5e-6 V, guard-ring CCE up to 6.3e-8) and
+    `examples/measurements/data/*_synthetic.csv`.
+- **Dark current: Z1/2 `n1` / `p1` in the trap-module convention.**
+  `etna.core.dark_current.tat_constants` used `n_i exp(+-(E_g/2 - E_t) / kT)` (intrinsic
+  level at midgap) while `etna.core.radiation_traps` uses `n1 = N_C exp(-(E_c - E_t) /
+  V_t)`, `p1 = n_i^2 / n1` for the same Z1/2 level. The second is the Shockley-Read
+  definition for a level measured from the conduction band and keeps detailed balance
+  with the anchored `n_i`; the first drops `sqrt(N_C / N_V)` and replaces `N_C` by the
+  anchored `n_i exp(E_g / 2kT)`. The dark-current model now uses the second: `n1_tat`
+  6.703e7 -> 9.441e7 cm^-3 (x1.41), `p1_tat` 3.730e-25 -> 2.648e-25 cm^-3 (x0.71) at
+  300 K. Measured effect on the dark current of the default device (300 K): +9.1e-7 at
+  0 V, +2.2e-7 at -10 V, +3.2e-8 at -30 V, +1.4e-8 at -60 V (17.999403 pA both before
+  and after at 6 digits); 287 K and 313 K: +3e-8 at -30 V. The thermal generation of the
+  term is ~1e-31 of the calibrated `G0`; the shift comes from its recombination of the
+  generated carriers where `n <~ n1`. Legacy preset: 2.2302556 / 8.4861319 / 15.4000223 /
+  23.1449455 -> 2.2302594 / 8.4861356 / 15.4000237 / 23.1449464 pA at 0 / -10 / -20 /
+  -30 V. devsim on the legacy geometry (cathode on the n- epi, a documented fragile
+  model) changed where its Newton iteration fails: with the default `N_t` / `E_t` the
+  single point -60 V, 300 K no longer converges (-56, -58, -59, -62, -64, -70 V do), and
+  the 11-point 0..-60 V sweep of the legacy preset stops at -54 V (the 20-point
+  0..-100 V sweep still reaches -100 V). The batched engine, the default solver, is not
+  affected. The parity test compares the converged points for that preset and the
+  seeded-bias test uses -58 V. `examples/measurements/data/it_synthetic.csv` is
+  regenerated.
+- **Stale metadata test.** `tests/test_project_metadata.py` still required
+  `.github/dependabot.yml`, removed on purpose in d1c36f4, so the suite had one
+  failure on that commit; the entry is dropped. Test counts in `README.md` / `docs/USAGE.md`: 2026
+  tests in 159 modules, 2017 in the default run (2009 pass, 8 skip with `--extra dev`).
+- **Two tests pinned numerical noise; they now say so.** (1) `run_transient` on the
+  default device at 100 Gy/s: 0.9998695 -> 0.9997313 under the 9.4e-7 change of `V_t`
+  above (20 Gy/s: 0.9997250 -> 0.9997245). The direct anode current of that path is
+  round-off limited at ~1e-4; the test now checks both values against the balanced
+  steady-state CCE 0.99981 within 1.5e-4 instead of to 1e-6. (2) devsim's
+  "non-convergence wall" of the legacy 2D geometry: at 80 V, `N_D_bulk` 5e13 the devsim
+  ramp failed before and converges now (centre CCE 0.99992), while the engine keeps
+  returning its NaN "outside model validity" row; the test accepts either devsim
+  outcome. The 1D field parity bound of the default stack at -100 V goes from 1.1e-12
+  to 5e-12 (one more 1-ULP potential difference on the smallest mesh edge).
 
 ## [5.0.0] - 2026-10-21
 

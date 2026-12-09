@@ -113,9 +113,11 @@ def test_legacy_preset_reproduces_the_pre_flip_numbers():
     c = legacy_config()
     cv = sim.run_cv(c, 0.0, -30.0, 31)
     W = np.asarray(cv.metadata["depletion_widths"]) * 1e4
-    assert W[0] == pytest.approx(1.6970381228506364, rel=1e-9)
-    assert W[10] == pytest.approx(9.51526809913126, rel=1e-9)
-    assert W[30] == pytest.approx(9.984257844169887, rel=1e-9)
+    # 2026-12-09 single CODATA k_B (solver V_t -9.4e-7): 1.6970381228506364 / 9.51526809913126 /
+    # 9.984257844169887 before
+    assert W[0] == pytest.approx(1.6970366479282746, rel=1e-9)
+    assert W[10] == pytest.approx(9.515267025061577, rel=1e-9)
+    assert W[30] == pytest.approx(9.984257847927335, rel=1e-9)
     assert cv.metadata["reach_through_V"] == 17.0
     cce = sim.run_cce(c, -10.0, -50.0, 5)
     # hole mobility at the epi doping since 2026-10-17 (was N_A, audit-v7 A-03); pre-flip values were
@@ -125,15 +127,17 @@ def test_legacy_preset_reproduces_the_pre_flip_numbers():
     # own 1e19, A-03) since 2026-10-18: 0.9636418771662469 0.9962794936625294
     # 0.9978281262365173 0.9983493034607709 0.998540520801036 before; NIST ASTAR Bragg-curve alpha profile (18.43 um) since 2026-10-20
     # (15 um flat box): 0.9636400757290315 0.9962782971599875 0.9978271896050328
-    # 0.9983485188030706 0.9985398378691338 before
+    # 0.9983485188030706 0.9985398378691338 before;
+    # 2026-12-09 single CODATA k_B (solver V_t -9.4e-7): 0.9537785951754784 0.9951297431119173
+    # 0.9971594444190746 0.9978396446611936 0.9980866440000702 before
     np.testing.assert_allclose(
         cce.y,
         [
-            0.9537785951754784,
-            0.9951297431119173,
-            0.9971594444190746,
-            0.9978396446611936,
-            0.9980866440000702,
+            0.9537785436257915,
+            0.9951297452819045,
+            0.9971594460183325,
+            0.9978396455414132,
+            0.9980866444161989,
         ],
         rtol=1e-9,
     )
@@ -147,8 +151,12 @@ def test_legacy_preset_reproduces_the_pre_flip_numbers():
         # 1.5989592488465492 5.962238289889233 10.461588518070496 14.564200940400156 before;
         # Hurkx (1 + Gamma) TAT enhancement since 2026-10-20 (audit-v7 B-08, legacy N_t kept
         # at 2.8e12): 1.5940349754412595 5.957760064773854 10.457105099357713
-        # 14.5597135908548 before
-        [2.230295091286459, 8.486284044021607, 15.400318635481002, 23.14546081621414],
+        # 14.5597135908548 before;
+        # 2026-12-09 single CODATA k_B (F_Gamma +5.8e-5): 2.230295091286459 8.486284044021607
+        # 15.400318635481002 23.14546081621414 before (-1.8e-5 .. -2.2e-5);
+        # 2026-12-09 Z1/2 n1 / p1 in the trap-module convention: 2.230255638482536
+        # 8.486131939208688 15.40002231548832 23.14494551391518 before (+1.7e-6 .. +4e-8)
+        [2.230259431111683, 8.486135617680784, 15.400023684072815, 23.144946430124296],
         rtol=1e-9,
     )
     assert d.metadata["N_t"] == 2.8e12 and d.metadata["E_t"] == 0.65
@@ -167,11 +175,11 @@ def test_default_numbers_are_the_measured_cv_record():
     cv = sim.run_cv(c, 0.0, -30.0, 31)
     WC = np.asarray(cv.metadata["W_from_C"]) * 1e4
     np.testing.assert_allclose(
-        WC[[0, 10, 30]], [1.654732, 9.518526, 9.75029], atol=1e-6
-    )
+        WC[[0, 10, 30]], [1.654729, 9.518526, 9.75029], atol=1e-6
+    )  # W(0 V) 1.654732 / edge 1.649339 before the 2026-12-09 single CODATA k_B (-1.9e-6)
     W = np.asarray(cv.metadata["depletion_widths"]) * 1e4
     np.testing.assert_allclose(
-        W[[0, 10, 30]], [1.649339, 9.480291, 9.736051], atol=1e-6
+        W[[0, 10, 30]], [1.649335, 9.480291, 9.736051], atol=1e-6
     )
     assert cv.metadata["reach_through_V"] == pytest.approx(3.1)
     cce = sim.run_cce(c, -10.0, -50.0, 3)
@@ -195,10 +203,12 @@ def test_previous_default_numbers_are_the_calibration_record():
     c = nplus_calibrated_config()
     cv = sim.run_cv(c, 0.0, -30.0, 31)
     WC = np.asarray(cv.metadata["W_from_C"]) * 1e4
-    np.testing.assert_allclose(WC[[0, 10, 30]], [1.7, 9.5, 9.978827], rtol=0, atol=1e-6)
+    # the record is not re-solved for the 2026-12-09 single CODATA k_B: its two inputs are now met
+    # to 1.5e-6 um (1.6999985 / 9.4999996; exactly, to 1e-6 um, before)
+    np.testing.assert_allclose(WC[[0, 10, 30]], [1.7, 9.5, 9.978827], rtol=0, atol=2e-6)
     W = np.asarray(cv.metadata["depletion_widths"]) * 1e4
     np.testing.assert_allclose(
-        W[[0, 10, 30]], [1.688703, 9.266588, 9.896195], rtol=0, atol=1e-6
+        W[[0, 10, 30]], [1.688702, 9.266588, 9.896196], rtol=0, atol=1e-6
     )
     # Debye-length reach-through rule on the depletion edge (a definition; paper: ~10 V)
     assert cv.metadata["reach_through_V"] == pytest.approx(12.3)
@@ -368,14 +378,19 @@ def test_transient_uses_the_anode_with_nplus():
     # steady-state CCE at 20 Gy/s 0.999809; direct anode round-off ~1e-4
     # c-axis electron mobility default since 2026-10-21: 0.9997250 / 0.9998695 (legacy_perp
     # 0.9997250 / 0.9998694)
-    np.testing.assert_allclose(r.y, [0.9997250, 0.9998695], atol=1e-6)
+    # These two numbers are round-off limited (direct anode current, ~1e-4): the
+    # 2026-12-09 single CODATA k_B, a 9.4e-7 change of the solver V_t, moved the 100 Gy/s
+    # value from 0.9998695 to 0.9997313 (20 Gy/s: 0.9997250 -> 0.9997245). Pinned to
+    # the balanced steady-state CCE 0.99981 within that noise, not to 1e-6.
+    np.testing.assert_allclose(r.y, 0.99981, atol=1.5e-4)
     r = sim.run_transient(legacy_config(), np.array([20.0]))
     assert r.metadata["current_contact"] == "cathode"
     # pre-flip value 0.9975336675676356; hole mobility at the epi doping since 2026-10-17 (was N_A, audit-v7 A-03)
     # 0.9976403048899449; both mobilities at N_D_bulk (was DEFAULT_N_D) since 2026-10-17
     # 0.9976437322922994; step-end stamps/BDF1 estimator (A-04) 0.9976437319364355; local
     # per-node mobility (A-03) since 2026-10-18
-    assert r.y[0] == pytest.approx(0.9976427859179097, rel=1e-9)
+    # 0.9976427859179097 before the 2026-12-09 single CODATA k_B
+    assert r.y[0] == pytest.approx(0.9976427941675425, rel=1e-9)
 
 
 def test_run_all_default_every_section_ok():

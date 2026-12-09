@@ -5,7 +5,8 @@ model of it on the nodes, Electrons / Holes a dark Gummel solve on top
 (etna.core.batched.sweeps.dark_carriers). Measured 2026-10-21 over the default /
 legacy / n+-calibrated / measured-C-V / tabulated / microdosimeter / uniform stacks,
 150-450 K, to -100 V (-40 V legacy): |dpsi| <= 1.42e-14 V (1 ULP of 100 V),
-max|dE| / max E <= 3.6e-13 on the default stack at 300 K and <= 4.5e-12 elsewhere
+max|dE| / max E <= 3.6e-13 on the default stack at 300 K (4.5e-12 at -100 V since the
+2026-12-09 k_B unification) and <= 4.5e-12 elsewhere
 (the 1-ULP potential difference over the smallest mesh edge), Electrons / Holes
 <= 2.0e-9 relative at every node (incl. the 1e-38 cm^-3 minority tails).
 """
@@ -60,7 +61,9 @@ def _check(eng, ref, dE_max):
 
 @pytest.mark.parametrize("bias", [0.0, -0.01, -10.0, -50.0, -100.0])
 def test_default_stack_matches_devsim(bias):
-    _check(*_pair(DeviceConfig(), bias), dE_max=1.1e-12)
+    # 1.1e-12 until the 2026-12-09 single CODATA k_B: at -100 V the 1-ULP potential difference now falls
+    # on the smallest mesh edge (4.5e-12, the bound of the other stacks)
+    _check(*_pair(DeviceConfig(), bias), dE_max=5e-12)
 
 
 @pytest.mark.parametrize(

@@ -39,8 +39,8 @@ from etna.core.sic_material import SiC4H_Parameters
 logger = logging.getLogger(__name__)
 
 # Physical constants
-_k_B_J = 1.3806e-23  # J/K, Boltzmann constant
-_K_B_EV = 8.617e-5  # eV/K, Boltzmann constant in eV
+from etna.core.constants import K_B_EV as _K_B_EV  # noqa: E402  (eV/K)
+from etna.core.constants import K_B_J as _k_B_J  # noqa: E402  (J/K)
 _m0_kg = 9.109e-31  # kg, electron rest mass
 
 # Material constants from SiC4H_Parameters (avoid duplicating values)

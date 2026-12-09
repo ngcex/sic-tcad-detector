@@ -67,8 +67,9 @@ def test_two_point_solve_reproduces_the_record():
         res, np.log([2.974271e15, 6.335936e13]), xtol=1e-15, ftol=1e-15, gtol=1e-15
     )
     np.testing.assert_allclose(
-        np.exp(r.x), [CAL["N_D_junction"], CAL["N_D_bulk"]], rtol=1e-6
-    )
+        np.exp(r.x), [CAL["N_D_junction"], CAL["N_D_bulk"]], rtol=2e-6
+    )  # 1e-6 until the 2026-12-09 single CODATA k_B: the exact solve is now 2.958234e15 /
+    # 8.252737e13 (record 2.958237e15 / 8.252732e13, not re-solved: 1.1e-6 away)
 
 
 def test_three_point_system_has_no_exact_solution():

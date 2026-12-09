@@ -28,8 +28,9 @@ MODELS = {"burin_table": rt.DEFAULT_TRAP_MODEL, "auto": rt.resolve_traps("auto")
 
 def test_anchor_factor_and_effective_gap():
     assert (NC, NV) == effective_dos(T)
-    # THEORY 2.2 quotes 0.344 (0.587^2), evaluated with the rounded k_B of compute_ni
-    assert (N_I / compute_ni(T)[0]) ** 2 == pytest.approx(0.344, abs=5e-4)
+    # THEORY 2.2 quotes 0.343 (0.585^2), evaluated with compute_ni's kT (CODATA k_B since
+    # the constants unification; it was 0.344 with the old rounded k_B)
+    assert (N_I / compute_ni(T)[0]) ** 2 == pytest.approx(0.3425, abs=5e-4)
     # with the solvers' kT/q the same ratio is 0.338
     factor = N_I**2 / (NC * NV * np.exp(-E_G / V_T))
     assert factor == pytest.approx(0.338, abs=1e-3)

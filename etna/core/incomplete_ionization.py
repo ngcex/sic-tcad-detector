@@ -68,6 +68,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from etna.core.constants import K_B_EV
+
 
 def _gibbs_ionization(N_A, T, E_A, g_A, k_B):
     """Simplified Gibbs distribution for ionized acceptor fraction.
@@ -155,7 +157,7 @@ def _empirical_high_doping_ionization(N_A, T, T_ref=300.0):
     return min(f_A, 0.95)  # cap at 95%
 
 
-def ionized_acceptor_fraction(N_A, T=300, E_A=None, g_A=4, k_B=8.617e-5):
+def ionized_acceptor_fraction(N_A, T=300, E_A=None, g_A=4, k_B=K_B_EV):
     """Compute fraction of ionized Al acceptors in 4H-SiC.
 
     Hybrid model combining:

@@ -153,13 +153,16 @@ def test_default_run_all_numbers_unchanged():
     assert cv.status == field.status == "ok"
     y = np.asarray(cv.result.y, float)
     assert len(y) == 40
-    assert y[0] == pytest.approx(2.076077350565994e-10, rel=1e-12)
-    assert y[len(y) // 2] == pytest.approx(3.5338537538146956e-11, rel=1e-12)
-    assert y[-1] == pytest.approx(3.491001494946902e-11, rel=1e-12)
+    # 2026-12-09 single CODATA k_B (solver V_t -9.4e-7): 2.076077350565994e-10 /
+    # 3.5338537538146956e-11 / 3.491001494946902e-11 F and 49111.777753907925 /
+    # 185308.14051088435 V/cm before
+    assert y[0] == pytest.approx(2.076081419347101e-10, rel=1e-12)
+    assert y[len(y) // 2] == pytest.approx(3.533853757232124e-11, rel=1e-12)
+    assert y[-1] == pytest.approx(3.491001496552759e-11, rel=1e-12)
     e = np.asarray(field.result.y, float)
     assert len(e) == 684
-    assert e[len(e) // 2] == pytest.approx(49111.777753907925, rel=1e-12)
-    assert float(np.nanmax(np.abs(e))) == pytest.approx(185308.14051088435, rel=1e-12)
+    assert e[len(e) // 2] == pytest.approx(49111.77491213589, rel=1e-12)
+    assert float(np.nanmax(np.abs(e))) == pytest.approx(185308.05560007846, rel=1e-12)
 
 
 @pytest.mark.parametrize(

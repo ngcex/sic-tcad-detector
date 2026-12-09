@@ -17,7 +17,7 @@ import numpy as np
 # Physical constants (CGS)
 EPS_0 = 8.854e-14  # F/cm, vacuum permittivity
 Q = 1.602e-19  # C, elementary charge
-K_B = 8.617e-5  # eV/K, Boltzmann constant
+from etna.core.constants import K_B_EV as K_B  # noqa: E402  (eV/K)
 
 
 def full_depletion_voltage_graded(

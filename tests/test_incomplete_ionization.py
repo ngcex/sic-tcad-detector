@@ -98,9 +98,11 @@ from etna.core.sic_material import (  # noqa: E402
 
 class TestLegacyScalarUnchanged:
     def test_default_value_pinned(self):
-        """The default device's static fraction stays 0.132 (every baseline uses it)."""
+        """The default device's static fraction stays 0.132 (every baseline uses it).
+        1.3222153382599939e18 with k_B = 8.617e-5 eV/K (until the 2026-12-09 single CODATA k_B:
+        +1.7e-7)."""
         assert ionized_acceptor_concentration(1e19, 300) == pytest.approx(
-            1.3222153382599939e18, rel=1e-15
+            1.3222155619615245e18, rel=1e-15
         )
 
 
@@ -114,7 +116,9 @@ class TestCarrierDependentModel:
         }
         assert 0.5 < f[1e15] < 1.0
         assert f[1e15] > f[1e16] > f[1e17] > f[1e18] > f[1e19]
-        assert f[1e19] == pytest.approx(0.029131, rel=1e-4)
+        # 0.029131 before the 2026-12-09 single CODATA k_B (N_V +2.2e-4: kT in J no longer goes
+        # through 8.617e-5 eV/K x 1.602e-19 C)
+        assert f[1e19] == pytest.approx(0.029134, rel=1e-4)
         assert f[1e15] == pytest.approx(0.6728, rel=1e-3)  # audit A-02 estimate ~0.66
 
     def test_single_level_matches_closed_form(self):
@@ -149,8 +153,8 @@ class TestCarrierDependentModel:
         n, p, Dp, Am = neutral_state(f, n_i)
         np.testing.assert_allclose(n, Dp, rtol=1e-12)  # neutrality
         np.testing.assert_allclose(
-            Dp / N, [0.99974, 0.95869, 0.86610, 0.51178], atol=2e-5
-        )
+            Dp / N, [0.99974, 0.95870, 0.86612, 0.51182], atol=2e-5
+        )  # 0.99974 / 0.95869 / 0.86610 / 0.51178 before the 2026-12-09 single CODATA k_B (N_C +2.2e-4)
         # depleted (n -> 0): fully ionized
         Dp0, _ = ionized_densities(f, np.zeros_like(N), np.zeros_like(N))
         np.testing.assert_allclose(Dp0, N, rtol=1e-15)

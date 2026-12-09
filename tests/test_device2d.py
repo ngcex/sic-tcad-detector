@@ -384,8 +384,10 @@ class TestCalibration2DLeavesCallerDevices:
             for name, value in _CARTESIAN_DEFAULTS.items():
                 devsim.set_parameter(name=name, value=value)
         # same optimum as with the per-trial full reset (measured before the change)
-        assert r["final_cost"] == pytest.approx(0.03182988130915616, rel=1e-9)
-        assert r["W_simulated"][-2.0] == pytest.approx(3.310540237430286e-4, rel=1e-9)
+        # 2026-12-09 single CODATA k_B (solver V_t -9.4e-7): 0.03182988130915616 /
+        # 3.310540237430286e-4 before
+        assert r["final_cost"] == pytest.approx(0.03183001788990519, rel=1e-9)
+        assert r["W_simulated"][-2.0] == pytest.approx(3.310537647060244e-4, rel=1e-9)
 
 
 class TestExtractDepletionWidth2DCenter:
