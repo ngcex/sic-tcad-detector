@@ -321,6 +321,15 @@ first-principles value from the same $`N_C`$, $`N_V`$ and $`E_g`$ is $`8.52\time
 $`N_C,N_V`$; the opt-in incomplete ionization and the trap occupancy (chapter 12) use them, so
 $`n_i^2 \ne N_CN_Ve^{-E_g/k_BT}`$ there by a factor 0.344. The trap module ties $`p_1 = n_i^2/n_1`$
 to the solver's $`n_i`$ to keep detailed balance (12.5).
+This is a convention, not an inconsistency (checked 2026-12-09,
+`tests/test_dos_anchor_consistency.py`): every level is referenced to one band edge with that
+band's $`N_C`$ or $`N_V`$, the equilibrium occupancy is the Fermi-Dirac one seen from either
+band, and the incomplete ionization (majority density, ionized dopants) does not depend on
+the anchor at all. With the solvers' $`k_BT/q`$ the factor is 0.338, a gap 28 meV above
+$`E_g`$. What moves with the anchor is the hole emission $`p_1`$ of deep levels, hence the
+steady-state space charge of a depleted region: per neq, 1.43 (anchored) against 1.19
+$`\text{cm}^{-1}`$ (first-principles $`n_i`$) for the Burin table and 1.574 against 1.526 for
+the default preset.
 
 Not modelled: $`\varepsilon_r(T)`$, band-gap narrowing (tabulated, not coupled: 5.4), electron
 affinity and Schottky barriers (all contacts are ohmic, 3.2).

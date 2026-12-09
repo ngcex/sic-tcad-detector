@@ -387,8 +387,13 @@ def mobility_caughey_thomas_T(N_total, T, carrier="electron", params=None):
 def effective_dos(T, params=None):
     """Temperature-dependent effective density of states.
 
-    Kept as public material API (no internal caller yet): N_V(T) is the input of the
-    low-doping incomplete-ionization fix proposed in audit-v7 A-02 (open).
+    Used by the carrier-dependent incomplete ionization
+    (etna.core.incomplete_ionization) and by the trap emission densities
+    (etna.core.radiation_traps, etna.core.trap_presets). These are the UNANCHORED
+    first-principles values: N_C N_V exp(-E_g/kT) is not the solver's n_i^2 (anchored
+    at 300 K, factor ~0.34). Consumers must reference a level to one band edge and
+    take the other band from n_i (p1 = n_i^2 / n1), see docs/THEORY.md 2.2 and
+    tests/test_dos_anchor_consistency.py.
 
     Wraps compute_ni() to extract NC(T) and NV(T), which scale as T^(3/2).
 
