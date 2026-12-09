@@ -39,6 +39,9 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ### Fixed
 
+- Notebooks 02, 03, 04, 05b and 08 showed no figure in Jupyter: they forced
+  `matplotlib.use('Agg')`, so every `plt.show()` only printed "FigureCanvasAgg is
+  non-interactive". The line is removed from the notebooks and generators 03 / 08.
 - `mkdocs build --strict` failed on 13 links of `docs/VV_REPORT.md` that left `docs/`;
   the theory manual and the V&V report are now in the site navigation.
 - `tests/test_project_metadata.py` still required the removed `.github/dependabot.yml`.

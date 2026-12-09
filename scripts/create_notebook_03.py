@@ -32,7 +32,6 @@ nb.cells.append(
         "\n"
         "import numpy as np\n"
         "import matplotlib\n"
-        "matplotlib.use('Agg')  # non-interactive backend for notebook creation\n"
         "import matplotlib.pyplot as plt\n"
         "\n"
         "from etna.core.devsim_lock import set_devsim_quiet\n"

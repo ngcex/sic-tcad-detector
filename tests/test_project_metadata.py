@@ -138,3 +138,13 @@ def test_site_pages_do_not_link_outside_docs():
         for link in re.findall(r"\]\((\.\./[^)\s]*)\)", page.read_text(encoding="utf-8")):
             bad.append(f"{page.name}: {link}")
     assert not bad, bad
+
+
+def test_notebooks_do_not_force_a_headless_backend():
+    """`matplotlib.use('Agg')` in a notebook makes every `plt.show()` print "FigureCanvasAgg
+    is non-interactive" and show no figure in Jupyter (02, 03, 04, 05b and 08 did)."""
+    sources = [*(ROOT / "notebooks").glob("*.ipynb")]
+    sources += (ROOT / "scripts").glob("create_notebook_*.py")
+    assert len(sources) > 20
+    bad = [p.name for p in sources if "matplotlib.use(" in p.read_text(encoding="utf-8")]
+    assert not bad, bad

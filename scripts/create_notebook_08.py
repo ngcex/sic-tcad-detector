@@ -48,7 +48,6 @@ nb.cells.append(
         "\n"
         "import numpy as np\n"
         "import matplotlib\n"
-        "matplotlib.use('Agg')  # non-interactive backend\n"
         "import matplotlib.pyplot as plt\n"
         "import pandas as pd\n"
         "import time\n"
