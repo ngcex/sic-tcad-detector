@@ -13,6 +13,19 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ## [Unreleased]
 
+### Changed
+
+- GitHub workflows (CI, Matrix, Docs, Release) disabled on GitHub and Dependabot removed
+  (2026-10-28): the local default run is the only gate. README, USAGE, CONTRIBUTING,
+  SECURITY and RELEASING say so.
+
+### Fixed
+
+- `tests/test_project_metadata.py` still required the removed `.github/dependabot.yml`.
+- The n_i anchor versus the unanchored `effective_dos` (factor 0.34 in n_i^2) was checked
+  and is a convention, not an inconsistency (`tests/test_dos_anchor_consistency.py`,
+  THEORY 2.2).
+
 ## [5.0.0] - 2026-10-21
 
 First versioned release. `5.0.0` has been the package version since the v5.0 library

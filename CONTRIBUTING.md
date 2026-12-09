@@ -103,7 +103,7 @@ These rules matter more than style:
 
 - Branch from `main`. Keep each PR to one topic. Do not reformat unrelated code.
 - Fill in the PR template (tests, docs, provenance, label honesty).
-- CI (`ci.yml`, `matrix.yml`) must be green. The local `uv run pytest -n auto -q` is
-  the real gate.
+- The GitHub workflows (`ci.yml`, `matrix.yml`) are currently disabled, so no check
+  runs on a PR: the local `uv run pytest -n auto -q` is the gate and must be green.
 - By contributing you agree that your contribution is licensed under the
   [MIT licence](LICENSE) of the project.

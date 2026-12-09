@@ -11,6 +11,11 @@ tag runs `.github/workflows/release.yml`, which:
 
 Only the maintainer creates tags.
 
+**State 2026-12-09:** all GitHub workflows, `release.yml` included, are disabled on
+GitHub (`gh workflow list --all`). Pushing a tag does nothing until the maintainer
+runs `gh workflow enable release.yml`; steps 6 and 8 below likewise assume enabled
+workflows, otherwise the local default run replaces the CI check.
+
 ## Checklist
 
 1. **Decide the version** ([Semantic Versioning](https://semver.org/)):

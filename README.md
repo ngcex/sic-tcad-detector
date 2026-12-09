@@ -266,17 +266,18 @@ MEASURED-FROM-FIGURE or PLACEHOLDER.
 
 ```bash
 uv run pytest -n auto -q                   # default run: the local gate
-uv run pytest -n auto -q -m exhaustive     # the 6 deselected deep variants
+uv run pytest -n auto -q -m exhaustive     # the 9 deselected deep variants
 uv run pytest -n0 -x tests/test_api_cce.py # serial, e.g. with --pdb
 ```
 
-2006 tests in 158 modules. `pytest.ini` deselects the 9 `exhaustive` ones, so the default
-run is 1997 tests: all pass with `--extra dev --extra viz`, and with `--extra dev` only
-1989 pass and 8 skip (manim/gdstk). On a 10-core Apple M4 shared with other jobs, `-n auto`
+2013 tests in 159 modules. `pytest.ini` deselects the 9 `exhaustive` ones, so the default
+run is 2004 tests: all pass with `--extra dev --extra viz`, and with `--extra dev` only
+1996 pass and 8 skip (manim/gdstk). On a 10-core Apple M4 shared with other jobs, `-n auto`
 took 169–205 s on 2026-10-21 (600 s on a heavily loaded machine): plan on about 3 minutes. `pytest.ini` supplies the tuned
 xdist scheduler; use `-n0` for pdb.
 
-CI (`.github/workflows/ci.yml`) runs on pushes to `main`, pull requests and manual
+The GitHub workflows (CI, Matrix, Docs, Release) have been disabled on GitHub since 2026-10-28 and Dependabot is off: the local run above is the only gate. When enabled, CI
+(`.github/workflows/ci.yml`) runs on pushes to `main`, pull requests and manual
 dispatch: lock check, ruff, notebook hygiene, the generator drift check and the default
 suite with `-n 4`. A nightly job runs the exhaustive tests and `pip-audit`. Scheduling,
 the devsim leak guard and test families: [USAGE §14](docs/USAGE.md#14-tests).

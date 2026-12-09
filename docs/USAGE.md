@@ -2266,9 +2266,9 @@ uv run pytest -n0 -x tests/test_api_cce.py        # serial, e.g. with --pdb
 uv run pytest -n auto -q --durations=20           # slowest tests
 ```
 
-- 158 modules and 2006 tests (2026-10-21). `pytest.ini` deselects the `exhaustive` marker
-  (6 redundant deep variants, each implied by a kept test), so the default run collects
-  1997: all pass with `--extra dev --extra viz`; with `--extra dev` only, 1989 pass and 8
+- 159 modules and 2013 tests (2026-12-09). `pytest.ini` deselects the `exhaustive` marker
+  (9 redundant deep variants, each implied by a kept test), so the default run collects
+  2004: all pass with `--extra dev --extra viz`; with `--extra dev` only, 1996 pass and 8
   skip (the manim and gdstk tests). The `slow` marker labels the devsim integration tests
   but does not deselect them.
 - `pytest.ini` adds `--dist loadgroup --no-loadscope-reorder` (inert without `-n`), so
@@ -2317,7 +2317,9 @@ uv run pytest -n auto -q --durations=20           # slowest tests
   presets (`test_default_stack.py`, `test_nplus_calibration.py`,
   `test_measured_cv_preset.py`, `test_measured_cv_tabulated.py`,
   `test_microdosimeter_preset.py`) and the core physics modules.
-- CI (`.github/workflows/ci.yml`) installs `--extra dev --extra viz` (apt cairo/pango so
+- The GitHub workflows have been disabled on GitHub since 2026-10-28 (the files are
+  kept); the local run is the only gate. When enabled, CI
+  (`.github/workflows/ci.yml`) installs `--extra dev --extra viz` (apt cairo/pango so
   pycairo and manimpango build) and runs the lock check, ruff (`ruff check .` with
   `ruff.toml`: pyflakes F, E9, W6 over etna/, app/, tests/, scripts/), notebook hygiene, the generator check and the default run with
   `-n 4`. It runs only on pushes to `main`, pull requests and manual dispatch, not on
