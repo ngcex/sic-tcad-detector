@@ -16,6 +16,8 @@ This site renders the documents in the repository's `docs/` folder. The reposito
 | install ETNA and run a first C-V / CCE simulation             | [Usage guide, §3-4](USAGE.md#3-installation)                                                                               |
 | know which outputs are verified, calibrated or only predicted | [Usage guide, §2 "What to trust"](USAGE.md#2-what-to-trust) and [§8 "Validity and limits"](USAGE.md#8-validity-and-limits) |
 | look up a `run_*` facade and its arguments                    | [Usage guide, §6](USAGE.md#6-the-run_-facades)                                                                             |
+| see the equations, constants, assumptions and validity limits  | [Theory manual](THEORY.md) |
+| see the verification / validation evidence behind each output  | [V&V report](VV_REPORT.md) |
 | send measurement or foundry data to calibrate the model       | [Data request checklist](DATA_REQUEST_CHECKLIST.md)                                                                        |
 | cut a release                                                 | [Releasing](RELEASING.md)                                                                                                  |
 

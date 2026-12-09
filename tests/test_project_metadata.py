@@ -128,3 +128,13 @@ def test_mkdocs_nav_files_exist():
     assert pages
     for p in pages:
         assert (ROOT / "docs" / p).is_file(), p
+
+
+def test_site_pages_do_not_link_outside_docs():
+    """`mkdocs build --strict` fails on a relative link that leaves docs/ (the target is
+    not a site page). Link repository files by their GitHub URL instead."""
+    bad = []
+    for page in sorted((ROOT / "docs").glob("*.md")):
+        for link in re.findall(r"\]\((\.\./[^)\s]*)\)", page.read_text(encoding="utf-8")):
+            bad.append(f"{page.name}: {link}")
+    assert not bad, bad

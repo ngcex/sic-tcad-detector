@@ -76,5 +76,7 @@ validation:
 nav:
   - Home: index.md
   - Usage guide: USAGE.md
+  - Theory manual: THEORY.md
+  - Verification and validation report: VV_REPORT.md
   - Data request checklist: DATA_REQUEST_CHECKLIST.md
   - Releasing: RELEASING.md
