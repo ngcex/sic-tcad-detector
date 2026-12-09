@@ -13,14 +13,34 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ## [Unreleased]
 
+### Added
+
+- `SimResult.x_label` / `y_label` (quantity and unit of the axes, e.g. `"Bias (V)"`) and
+  `SimResult.summary()` (one labelled line). The `run_all` key figures name each axis
+  with its unit, the damage row states the particle energy, and `Report.to_json()`
+  writes `x_label` / `y_label`.
+- `metadata["engine_skipped_reason"]` and an `EngineSkippedWarning` when the bias grid
+  of a `run_cv` / `run_cce` call (a step above 100 V), not the device, moves it to devsim.
+
 ### Changed
 
+- The facades check the request. A positive (forward) bias raises a `ValueError` in
+  `run_cce`, `run_cce_batch`, `run_dark_current`, `run_radiation_damage`,
+  `run_temperature_sweep`, `run_flash_recombination` and `run_transient` (they returned
+  forward-bias numbers such as CCE = 1.0 or a current of -1e6 A without comment) and a
+  `ForwardBiasWarning` in `run_cv` / `run_field`. NaN biases, `n_points < 1`, negative
+  fluences, dose rates <= 0 and a non-`DeviceConfig` config are refused with a message
+  naming the facade and the argument. Valid requests give the same numbers.
+- `DeviceConfig` refuses a non-numeric value in a numeric field by name (was a
+  `TypeError` from a comparison).
 - GitHub workflows (CI, Matrix, Docs, Release) disabled on GitHub and Dependabot removed
   (2026-10-28): the local default run is the only gate. README, USAGE, CONTRIBUTING,
   SECURITY and RELEASING say so.
 
 ### Fixed
 
+- `mkdocs build --strict` failed on 13 links of `docs/VV_REPORT.md` that left `docs/`;
+  the theory manual and the V&V report are now in the site navigation.
 - `tests/test_project_metadata.py` still required the removed `.github/dependabot.yml`.
 - The n_i anchor versus the unanchored `effective_dos` (factor 0.34 in n_i^2) was checked
   and is a convention, not an inconsistency (`tests/test_dos_anchor_consistency.py`,

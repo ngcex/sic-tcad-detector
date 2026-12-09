@@ -1910,7 +1910,7 @@ far too small to draw, so curves have **validity bands, not error bands**: |V| b
 `cross_checked_to_V` hatched, the reach-through voltage dotted, outside-box / truncation /
 fallback notes, dark-current points past reach-through open, unsolved damage points marked
 with their reason, and the honesty notes (dark current = budget estimate, FLASH = sensitivity
-bound, kappa Si-neq with the SiC normalisation open, CCE(LET) table ~6e-6 off fresh builds). Error bars appear only on
+bound, kappa in the 'sic-damage' convention with the absolute SiC fluence scale unvalidated, CCE(LET) table ~6e-6 off fresh builds). Error bars appear only on
 digitised data (section 8).
 
 2D carrier maps: `etna.viz.maps.carrier_state_2d(cfg, bias_V)` runs the 2D engine and also
@@ -2282,9 +2282,9 @@ uv run pytest -n0 -x tests/test_api_cce.py        # serial, e.g. with --pdb
 uv run pytest -n auto -q --durations=20           # slowest tests
 ```
 
-- 159 modules and 2013 tests (2026-12-09). `pytest.ini` deselects the `exhaustive` marker
+- 159 modules and 2048 tests (2026-12-09). `pytest.ini` deselects the `exhaustive` marker
   (9 redundant deep variants, each implied by a kept test), so the default run collects
-  2004: all pass with `--extra dev --extra viz`; with `--extra dev` only, 1996 pass and 8
+  2039: all pass with `--extra dev --extra viz`; with `--extra dev` only, 2031 pass and 8
   skip (the manim and gdstk tests). The `slow` marker labels the devsim integration tests
   but does not deselect them.
 - `pytest.ini` adds `--dist loadgroup --no-loadscope-reorder` (inert without `-n`), so
