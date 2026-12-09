@@ -94,7 +94,7 @@ def _check_bias(facade: str, forward: str, **biases) -> None:
                 "Reverse bias is negative, e.g. -50.0."
             )
     name, value = max(biases.items(), key=lambda kv: kv[1])
-    if not value > 0:
+    if not value > 0 or forward == "ignore":
         return
     msg = (
         f"{facade}: {name}={value:g} V is FORWARD bias. Reverse bias is negative in "
@@ -1604,7 +1604,10 @@ def run_cce_tilted_alpha(
     ``reach_through_V`` and the usual solver provenance.
     """
     _require_1d(config, "run_cce_tilted_alpha")
-    bias_array = _bias_grid("run_cce_tilted_alpha", v_start, v_stop, n_points)
+    # forward bias is refused below as OutsideModelValidity (engine-only facade)
+    bias_array = _bias_grid(
+        "run_cce_tilted_alpha", v_start, v_stop, n_points, forward="ignore"
+    )
     reason = _engine_unsupported_reason(config, bias_array)
     if reason is not None:
         raise OutsideModelValidity(
