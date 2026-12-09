@@ -133,14 +133,22 @@ def test_sweep_row_parity_hw25(vb):
 
 @pytest.mark.slow
 def test_sweep_row_failing_config_hw25():
-    """V=80 V, N_D_bulk 5e13: devsim's ramp does not converge -> both give the NaN row."""
+    """V=80 V, N_D_bulk 5e13 on the legacy geometry: the engine gives the NaN row
+    (field rule). devsim's own ramp is not a stable reference there: it did not
+    converge until 2026-12-09 (NaN row too) and converges since the single CODATA k_B
+    (a 9.4e-7 change of V_t), with centre CCE 0.99992. Either devsim outcome is
+    accepted; the engine row is pinned."""
     eng, ref = _rows(25.0, 10e-4, 5e13, 80.0)
     assert eng["solver"] == "engine2d"
-    assert math.isnan(ref["center_cce"]) and math.isnan(eng["center_cce"])
+    assert math.isnan(eng["center_cce"])
     for key in ("is_valid", "is_fully_depleted", "passes_cce_floor"):
-        assert eng[key] == ref[key] is False
-    for row in (eng, ref):
-        assert row["failure_reason"].startswith(("outside model validity", "[engine2d"))
+        assert eng[key] is False
+    assert eng["failure_reason"].startswith(("outside model validity", "[engine2d"))
+    if math.isnan(ref["center_cce"]):
+        assert ref["is_valid"] is False
+        assert ref["failure_reason"].startswith(("outside model validity", "[engine2d"))
+    else:
+        assert 0.999 < ref["center_cce"] <= 1.0
 
 
 def test_unexpected_engine_error_falls_back_to_devsim(monkeypatch):

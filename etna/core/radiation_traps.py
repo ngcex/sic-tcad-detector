@@ -75,7 +75,7 @@ from typing import Optional, Tuple
 
 import numpy as np
 
-_K_B_J = 1.3806e-23  # J/K, as radiation_damage.compute_K_tau
+from etna.core.constants import K_B_J as _K_B_J  # noqa: E402  (J/K)
 _M0 = 9.109e-31  # kg
 _Q = 1.602e-19  # C, etna.core.device.Q (the solvers' constant)
 

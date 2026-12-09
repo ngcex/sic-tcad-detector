@@ -13,6 +13,60 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ## [Unreleased]
 
+### Changed
+
+- **One Boltzmann constant (physics audit 2026-12-09).** `etna/core/constants.py` holds
+  the exact SI value, `K_B_J = 1.380649e-23` J/K and `K_B_EV = K_B_J / e =
+  8.617333262e-5` eV/K. It replaces `8.617e-5` eV/K (`compute_ni`, `analytical.py`,
+  `dark_current.py`, `radiation_damage.py`, the legacy Al ionization), `1.3806503e-23`
+  J/K (the solvers' thermal voltage), `1.3806e-23` J/K (trap thermal velocities) and
+  the product `8.617e-5 * 1.602e-19` (`kT` in joules inside `compute_ni`). The elementary
+  charge and the vacuum permittivity of the solvers are not touched (`q = 1.602e-19` C:
+  the solvers' `V_t = k_B T / q` stays 1.1e-4 above the exact `k_B T / e`; see
+  `docs/THEORY.md` section 0.3). What moved, default device at 300 K unless stated
+  (old -> new, relative shift):
+  - solver thermal voltage: 0.0258548745 -> 0.0258548502 V (-9.4e-7);
+  - `kT` of `compute_ni` / `analytical` / `dark_current`: 0.025851 -> 0.025852 eV
+    (+3.9e-5); analytic `V_bi` +3.9e-5;
+  - `N_C`, `N_V`: 1.695108e19 -> 1.695487e19 and 2.508773e19 -> 2.509333e19 cm^-3
+    (+2.2e-4); `n_i(300 K)` is anchored and does not move; `n_i(T)` +5.0e-4 at 250 K,
+    +1.1e-4 at 287 K, -1.0e-4 at 313 K, -6.2e-4 at 400 K;
+  - Hurkx field `F_Gamma`: 368782.65 -> 368804.05 V/cm (+5.8e-5);
+  - dark current at -10 / -30 / -60 V: 3.99189 / 11.87987 / 17.99999 -> 3.99183 /
+    11.87961 / 17.99940 pA (-1.5e-5 / -2.2e-5 / -3.3e-5); at 287 K +8e-5, at 313 K
+    -1.3e-4. `N_t` is NOT refitted: the "18.000 pA at -60 V" calibration now reads
+    17.9994 pA (also on the n+-calibrated preset); legacy preset 2.230295 / 8.486284 /
+    15.400319 / 23.145461 -> 2.230256 / 8.486132 / 15.400022 / 23.144946 pA at 0 / -10 /
+    -20 / -30 V;
+  - C(0 V): 2.076077e-10 -> 2.076081e-10 F (+2.0e-6), `eps A / C` 1.654732 -> 1.654729
+    um, depletion edge 1.649339 -> 1.649335 um; below 4e-9 from -10 V on; peak field at
+    -30 V 185307.20 -> 185307.11 V/cm (-4.6e-7);
+  - CCE(V) below 2e-10; CCE after damage (62 MeV protons, 1e11-1e14 cm^-2) below 1e-7;
+    trapping constants `K_tau` +1.8e-5;
+  - p+ ionized acceptors (legacy scalar): 1.3222153e18 -> 1.3222156e18 cm^-3 (+1.7e-7);
+    opt-in carrier-dependent ionization: neutral Al fraction at 1e19 0.029131 ->
+    0.029134, neutral donor fractions 0.95869 / 0.86610 / 0.51178 -> 0.95870 / 0.86612 /
+    0.51182 (`N_C`, `N_V`);
+  - calibration records are not re-solved: the n+-calibration inputs `eps A / C` = 1.7 /
+    9.5 um are met to 1.5e-6 um (1.6999985 / 9.4999996), its exact two-point solve is
+    2.958234e15 / 8.252737e13 cm^-3 against the stored 2.958237e15 / 8.252732e13;
+  - legacy preset: depletion edge at 0 V 1.6970381 -> 1.6970366 um, CCE at -10 V
+    0.95377860 -> 0.95377854; legacy-mesh mesa centre CCE at 10 V 0.96924012 ->
+    0.96924008; 2D calibration smoke run `final_cost` 0.0318298813 -> 0.0318300179;
+  - regenerated with their scripts: `lab/geometry2d/notes/devsim_baselines.json` and
+    `devsim_psi.npz` (potential up to 1.5e-6 V, guard-ring CCE up to 6.3e-8) and
+    `examples/measurements/data/*_synthetic.csv`.
+- **Two tests pinned numerical noise; they now say so.** (1) `run_transient` on the
+  default device at 100 Gy/s: 0.9998695 -> 0.9997313 under the 9.4e-7 change of `V_t`
+  above (20 Gy/s: 0.9997250 -> 0.9997245). The direct anode current of that path is
+  round-off limited at ~1e-4; the test now checks both values against the balanced
+  steady-state CCE 0.99981 within 1.5e-4 instead of to 1e-6. (2) devsim's
+  "non-convergence wall" of the legacy 2D geometry: at 80 V, `N_D_bulk` 5e13 the devsim
+  ramp failed before and converges now (centre CCE 0.99992), while the engine keeps
+  returning its NaN "outside model validity" row; the test accepts either devsim
+  outcome. The 1D field parity bound of the default stack at -100 V goes from 1.1e-12
+  to 5e-12 (one more 1-ULP potential difference on the smallest mesh edge).
+
 ## [5.0.0] - 2026-10-21
 
 First versioned release. `5.0.0` has been the package version since the v5.0 library

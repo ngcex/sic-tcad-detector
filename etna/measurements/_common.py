@@ -12,7 +12,7 @@ import numpy as np
 from etna._version import __version__
 
 Q = 1.602176634e-19  # C
-K_B_EV = 8.617333262e-5  # eV/K
+from etna.core.constants import K_B_EV  # noqa: E402,F401  (eV/K)
 
 # Batched-engine validated range of a tabulated donor profile (simulation._ENGINE_BOX
 # "donor_table_N_D"): fits are kept inside it so every trial solve runs on the engine.

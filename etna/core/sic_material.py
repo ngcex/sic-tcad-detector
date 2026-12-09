@@ -12,6 +12,8 @@ References:
 from dataclasses import dataclass
 import numpy as np
 
+from etna.core.constants import K_B_EV, K_B_J
+
 # Low-field mobility set of the solvers (registry: etna.core.physics_models.
 # LOW_FIELD_MOBILITY). "c_axis" (default since 2026-10-21): parallel to the c-axis, the
 # direction of the vertical current of a (0001) diode (electrons: Ishikawa 2025 drift
@@ -109,6 +111,9 @@ class SiC4H_Parameters:
     # (audit-v7 B-08; Gamma was inert before): the old value gives 37.831 pA at -60 V,
     # the refit 18.000000 pA (devsim, 31-point 0..-60 V sweep). The bias shape is now
     # f_depl x (1 + Gamma(E)).
+    # 2026-12-09: NOT refitted for the single CODATA k_B (etna.core.constants): the
+    # Hurkx F_Gamma moved +5.8e-5 (kT 0.025851 -> 0.025852 eV), so this N_t now gives
+    # 17.9994 pA at -60 V (-3.3e-5), 17.9994 pA on the n+-calibrated preset as well.
     N_t: float = 1.355575e12
     S_n: float = 1e3  # cm/s, electron surface recombination velocity
     S_p: float = 1e3  # cm/s, hole surface recombination velocity
@@ -176,7 +181,7 @@ def compute_ni(T=300):
     ----------
     Ioffe NSM Archive, TU Wien Ayalew thesis.
     """
-    k_B = 8.617e-5  # eV/K
+    k_B = K_B_EV  # eV/K (etna.core.constants)
     h = 6.626e-34  # J*s
     m0 = 9.109e-31  # kg
 
@@ -196,7 +201,7 @@ def compute_ni(T=300):
 
     # Effective density of states
     # NC = 2 * (2*pi*m_e*kB_J*T / h^2)^(3/2)  [m^-3, then convert to cm^-3]
-    kT_J = k_B * T * 1.602e-19  # eV -> J
+    kT_J = K_B_J * T  # J
     NC = 2 * (2 * np.pi * m_e * kT_J / h**2) ** 1.5 * 1e-6  # m^-3 -> cm^-3
     NV = 2 * (2 * np.pi * m_h * kT_J / h**2) ** 1.5 * 1e-6
 

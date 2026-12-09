@@ -24,6 +24,7 @@ from etna.core.drift_diffusion import (
     ramp_bias,
 )
 from etna.core.radiation_damage import get_hardness_factor
+from etna.core.constants import K_B_EV
 from etna.core.sic_material import SiC4H_Parameters, intrinsic_concentration
 
 # SR-NIEL kappa since 2026-10-20: earlier fluence pins x 0.35 / kappa(62) = same neq fluence
@@ -86,8 +87,10 @@ class TestGammaEnhancement:
 
         params = SiC4H_Parameters()
         c = tat_constants(300.0, 1.0, 3.26, params)
-        # F_Gamma = sqrt(24 m_t m0 (kT)^3) / (q hbar), m_t = 0.25, kT = 0.025851 eV
-        kT = 8.617e-5 * 300.0 * 1.602e-19
+        # F_Gamma = sqrt(24 m_t m0 (kT)^3) / (q hbar), m_t = 0.25, kT = 0.025852 eV
+        # (exact k_B / e; 8.617e-5 eV/K until the 2026-12-09 single CODATA k_B: F_Gamma 368782.65 ->
+        # 368804.05 V/cm, +5.8e-5)
+        kT = K_B_EV * 300.0 * 1.602e-19
         F_g = np.sqrt(24 * 0.25 * 9.109e-31 * kT**3) / (1.602e-19 * 1.0546e-34) / 100
         assert c["F_gamma"] == pytest.approx(F_g, rel=1e-12)
         assert c["F_gamma"] == pytest.approx(3.688e5, rel=1e-3)
@@ -116,7 +119,7 @@ class TestGammaEnhancement:
         from etna.core.dark_current import tat_constants
 
         c = tat_constants(300.0, 1.0, 3.26, SiC4H_Parameters())
-        a = SiC4H_Parameters().E_t / (8.617e-5 * 300.0)
+        a = SiC4H_Parameters().E_t / (K_B_EV * 300.0)
         u = np.linspace(0.0, 1.0, 400001)
         # measured (300 K): closed form / integral = 1.30 at 5e4, 1.32 at 1e5, 1.26 at
         # 1.7e5, 1.13 at 3e5, 1.04 at 5e5 V/cm (saddle point improves as Gamma grows)
@@ -133,7 +136,7 @@ class TestGammaEnhancement:
         params = SiC4H_Parameters()
         c = tat_constants(300.0, 1.0, 3.26, params)
         # u* = (2 E_t / (3 kT Kt))^2 = 1 at E_hurkx_max
-        kT_eV = 8.617e-5 * 300.0
+        kT_eV = K_B_EV * 300.0
         Kt = c["Kt_numerator"] / (c["Kt_denom_const"] * c["E_hurkx_max"])
         assert (2 * params.E_t / (3 * kT_eV * Kt)) ** 2 == pytest.approx(1.0, rel=1e-12)
         assert 1e6 < c["E_hurkx_max"] < 1.2e6

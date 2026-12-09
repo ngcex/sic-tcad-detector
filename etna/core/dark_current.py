@@ -23,7 +23,8 @@ What the numbers mean (read before quoting any leakage value):
     Hurkx Gamma on 2026-10-20) is FITTED so that the model equals the experimental
     UPPER BOUND
     "< 18 pA up to -60 V" at -60 V, 300 K on the 4 mm2 dosimeter
-    (AREA_DOSIMETER_CM2 = 0.04 cm2): I = 18.000 pA there by construction. A
+    (AREA_DOSIMETER_CM2 = 0.04 cm2): I = 18.000 pA there by construction (17.9994 pA
+    since the 2026-12-09 single CODATA k_B, N_t not refitted: -3.3e-5). A
     calibration input, not a prediction or a validation. Currents scale with the
     area passed in: e.g. a 0.05 cm2 area gives 1.25 x the 4 mm2 value (22.5 pA at
     -60 V), which is not a violation of the bound. The bias shape comes
@@ -95,7 +96,7 @@ AREA_DOSIMETER_CM2 = 0.04
 _HBAR_SI = 1.0546e-34  # J*s
 _M0_SI = 9.109e-31  # kg
 _Q_SI = 1.602e-19  # C (also J/eV)
-_K_B_EV = 8.617e-5  # eV/K
+from etna.core.constants import K_B_EV as _K_B_EV  # noqa: E402  (eV/K)
 
 
 # Reference field of the f_depl = min(E / E_REF_TAT, 1) effective-generation proxy (V/cm):

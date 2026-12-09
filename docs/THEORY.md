@@ -96,13 +96,18 @@ Under reverse bias electrons drift to $`+x`$ (cathode) and holes to $`-x`$ (anod
 | --- | --- | --- |
 | $`q`$ | $`1.602\times10^{-19}`$ C | `etna/core/device.py` `Q`, `etna/core/analytical.py`, `etna/core/batched/material.py` |
 | $`\varepsilon_0`$ | $`8.854\times10^{-14}`$ F/cm | `etna/core/device.py` `EPS_0` |
-| $`k_B`$ | $`1.3806503\times10^{-23}`$ J/K (solvers' $`V_t`$); $`8.617\times10^{-5}`$ eV/K (`compute_ni`, `analytical.py`, `dark_current.py`) | `etna/core/device.py` `K_B_J` |
-| $`V_t = k_BT/q`$ | 0.025855 V at 300 K | `etna/core/device.py` |
+| $`k_B`$ | $`1.380649\times10^{-23}`$ J/K (exact, SI 2019); $`k_B/e = 8.617333262\times10^{-5}`$ eV/K | `etna/core/constants.py` `K_B_J`, `K_B_EV` (single source since 2026-12-09) |
+| $`V_t = k_BT/q`$ | 0.0258549 V at 300 K in the solvers ($`q`$ as coded above) | `etna/core/device.py` |
 
-**Deviation.** The two Boltzmann constants give $`V_t = 0.025855`$ V in the solvers but
-$`k_BT = 0.025851`$ eV in `compute_ni` and the analytic formulas, a $`1.5\times10^{-4}`$ relative
-inconsistency; it is far below every other uncertainty and is kept so that pinned numbers
-stay bit-identical.
+**Deviation.** One Boltzmann constant since 2026-12-09 (before: $`1.3806503\times10^{-23}`$ and
+$`1.3806\times10^{-23}`$ J/K, $`8.617\times10^{-5}`$ eV/K, a $`1.5\times10^{-4}`$ spread; the numbers
+that moved are in `CHANGELOG.md`). What remains is the rounding of $`q`$: the solvers'
+$`V_t = k_BT/q`$ uses $`q = 1.602\times10^{-19}`$ C and is 0.0258549 V, while `compute_ni`, the
+analytic formulas and the dark-current model use the exact $`k_B/e`$, $`k_BT = 0.0258520`$ eV, a
+$`1.1\times10^{-4}`$ relative inconsistency. Removing it (exact $`V_t`$ in the solvers) moves
+$`W(0\,\text{V})`$ of the default device by $`-2.3\times10^{-4}`$ and the calibration records by
+$`10^{-4}`$ (measured 2026-12-09), so it needs a recalibration of the doping presets and of
+$`N_t`$; it is far below every other uncertainty and is kept.
 
 ### 0.4 Symbol table
 

@@ -85,7 +85,8 @@ def test_graded_mesa_is_converged_legacy_is_not(mesa_meshes):
     (50 V); the legacy mesh overestimates by 6.2e-3 / 7.9e-4 (pinned)."""
     for V, ref, tol in ((10.0, REF_10V, 6e-5), (50.0, REF_50V, 1e-5)):
         assert abs(_centre(mesa_meshes["graded"], V) - ref) < tol
-    assert _centre(mesa_meshes["legacy"], 10.0) == pytest.approx(0.96924012, abs=2e-8)
+    # 0.96924012 before the 2026-12-09 single CODATA k_B (solver V_t -9.4e-7)
+    assert _centre(mesa_meshes["legacy"], 10.0) == pytest.approx(0.96924008, abs=2e-8)
     assert _centre(mesa_meshes["legacy"], 50.0) == pytest.approx(0.99987739, abs=2e-8)
 
 
