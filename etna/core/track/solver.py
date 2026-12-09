@@ -39,7 +39,9 @@ from .kernels import (
     assemble,
     assemble_excess,
     bern_static,
+    edge_bernoulli,
     edge_power,
+    reverse_slots,
 )
 
 logger = logging.getLogger(__name__)
@@ -214,6 +216,9 @@ class TrackSystem:
         # dref-only factors of the excess kernel's Bernoulli differences
         self.bstat = np.empty(self.dref.shape + (8,))
         bern_static(self.dref, self.bstat)
+        # slot of the same edge seen from the neighbour (edge functions once per edge)
+        self.rev = np.empty(self.nb.shape, dtype=np.int64)
+        reverse_slots(self.nb, self.dref, self.rev)
         self.pref = np.ascontiguousarray(
             np.sum(np.where(self.nb >= 0, -self.pe * d * self.dev.V_t, 0.0), axis=1)
         )
@@ -242,10 +247,12 @@ class TrackSystem:
         dev = self.dev
         if self.excess is not None:
             nd, pd = self.excess
+            ew = np.empty(self.dref.shape + (4,))
+            edge_bernoulli(x, self.nb, self.dref, self.bstat, self.rev, dev.V_t, ew)
             assemble_excess(
                 x, alpha, hist, qoff, G, self.vol, nd, pd, self.nb, self.pe,
-                self.gvt, self.mun, self.mup, self.dref, self.bstat, self.bpos,
-                self.bdiag, self.brow_ptr, self.is_contact, dev.V_t, dev.n_i, self.taun,
+                self.gvt, self.mun, self.mup, self.dref, self.bstat, self.rev, ew,
+                self.bpos, self.bdiag, self.brow_ptr, self.is_contact, dev.V_t, dev.n_i, self.taun,
                 self.taup, dev.C_n, dev.C_p, *self._physics(), res, data, phi, rpsi,
                 jac,
             )  # fmt: skip
