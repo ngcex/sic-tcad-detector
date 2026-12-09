@@ -34,7 +34,13 @@ from scipy.sparse.linalg import splu
 from etna.core.device2d import Q
 
 from .grid import TrackDevice
-from .kernels import apply_update, assemble, assemble_excess, edge_power
+from .kernels import (
+    apply_update,
+    assemble,
+    assemble_excess,
+    bern_static,
+    edge_power,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -205,6 +211,9 @@ class TrackSystem:
         nbc = np.where(self.nb >= 0, self.nb, 0)
         d = (self.psi_ref[:, None] - self.psi_ref[nbc]) / self.dev.V_t
         self.dref = np.ascontiguousarray(np.where(self.nb >= 0, d, 0.0))
+        # dref-only factors of the excess kernel's Bernoulli differences
+        self.bstat = np.empty(self.dref.shape + (8,))
+        bern_static(self.dref, self.bstat)
         self.pref = np.ascontiguousarray(
             np.sum(np.where(self.nb >= 0, -self.pe * d * self.dev.V_t, 0.0), axis=1)
         )
@@ -235,8 +244,8 @@ class TrackSystem:
             nd, pd = self.excess
             assemble_excess(
                 x, alpha, hist, qoff, G, self.vol, nd, pd, self.nb, self.pe,
-                self.gvt, self.mun, self.mup, self.dref, self.bpos, self.bdiag,
-                self.brow_ptr, self.is_contact, dev.V_t, dev.n_i, self.taun,
+                self.gvt, self.mun, self.mup, self.dref, self.bstat, self.bpos,
+                self.bdiag, self.brow_ptr, self.is_contact, dev.V_t, dev.n_i, self.taun,
                 self.taup, dev.C_n, dev.C_p, *self._physics(), res, data, phi, rpsi,
                 jac,
             )  # fmt: skip
