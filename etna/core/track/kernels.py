@@ -194,12 +194,16 @@ def assemble(
             D = dref[k, s] + (psi - psil) / Vt
             Bp = bern(D)
             Bm = bern(-D)
-            dBp = dbern(D)
-            dBm = dbern(-D)
             a = gvt[k, s] * 0.5 * (mnk + node_mu(mun[l], nl, pl, ccs, cDn, cF))
             b = gvt[k, s] * 0.5 * (mpk + node_mu(mup[l], nl, pl, ccs, cDp, cF))
             Phin += a * (n * Bp - nl * Bm)
             Phip += b * (p * Bm - pl * Bp)
+            if not want_jac:
+                # residual-only call (most calls of the chord Newton): the Bernoulli
+                # derivatives below feed the Jacobian alone
+                continue
+            dBp = dbern(D)
+            dBm = dbern(-D)
             # d/dpsi_k of the fluxes (d/dpsi_l is the negative)
             dfn = a * (n * dBp + nl * dBm) / Vt
             dfp = b * (-p * dBm - pl * dBp) / Vt
@@ -207,7 +211,7 @@ def assemble(
             d_ppsi += dfp
             d_nn += a * Bp
             d_ppp += b * Bm
-            if want_jac and is_contact[k] == 0:
+            if is_contact[k] == 0:
                 bl = bpos[k, s]
                 data[_sidx(brow_ptr, k, 0, bl, 0)] += c
                 data[_sidx(brow_ptr, k, 1, bl, 0)] += -dfn
@@ -497,32 +501,42 @@ def assemble_excess(
             D = D0 + dd
             Bp = bern(D)
             Bm = bern(-D)
-            dBp = dbern(D)
-            dBm = dbern(-D)
-            Bp0 = bern(D0)
-            Bm0 = bern(-D0)
             DBp = bern_diff(D0, dd)
             DBm = bern_diff(-D0, -dd)
             a = gvt[k, s] * 0.5 * (mnk + node_mu(mun[l], nl, pl, ccs, cDn, cF))
             b = gvt[k, s] * 0.5 * (mpk + node_mu(mup[l], nl, pl, ccs, cDp, cF))
-            ad = (
-                gvt[k, s] * 0.5 * (mnk_d + node_mu(mun[l], nd[l], pdk[l], ccs, cDn, cF))
-            )
-            bd = (
-                gvt[k, s] * 0.5 * (mpk_d + node_mu(mup[l], nd[l], pdk[l], ccs, cDp, cF))
-            )
             Phin += a * (dn * Bp - dnl * Bm + nd[k] * DBp - nd[l] * DBm)
             Phip += b * (dp * Bm - dpl * Bp + pdk[k] * DBm - pdk[l] * DBp)
             if ccs != 0:
+                # the dark-mobility correction exists only with carrier-carrier
+                # scattering (a == ad, b == bd otherwise)
+                Bp0 = bern(D0)
+                Bm0 = bern(-D0)
+                ad = (
+                    gvt[k, s]
+                    * 0.5
+                    * (mnk_d + node_mu(mun[l], nd[l], pdk[l], ccs, cDn, cF))
+                )
+                bd = (
+                    gvt[k, s]
+                    * 0.5
+                    * (mpk_d + node_mu(mup[l], nd[l], pdk[l], ccs, cDp, cF))
+                )
                 Phin += (a - ad) * (nd[k] * Bp0 - nd[l] * Bm0)
                 Phip += (b - bd) * (pdk[k] * Bm0 - pdk[l] * Bp0)
+            if not want_jac:
+                # residual-only call (most calls of the chord Newton): the Bernoulli
+                # derivatives below feed the Jacobian alone
+                continue
+            dBp = dbern(D)
+            dBm = dbern(-D)
             dfn = a * (n * dBp + nl * dBm) / Vt
             dfp = b * (-p * dBm - pl * dBp) / Vt
             d_npsi += dfn
             d_ppsi += dfp
             d_nn += a * Bp
             d_ppp += b * Bm
-            if want_jac and is_contact[k] == 0:
+            if is_contact[k] == 0:
                 bl = bpos[k, s]
                 data[_sidx(brow_ptr, k, 0, bl, 0)] += c
                 data[_sidx(brow_ptr, k, 1, bl, 0)] += -dfn
