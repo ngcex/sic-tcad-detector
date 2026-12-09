@@ -14,6 +14,7 @@ followed by the same Poisson + drift-diffusion setup sequence used by
 from __future__ import annotations
 
 import math
+import numbers
 import uuid
 from dataclasses import dataclass
 from typing import Literal, Optional, Tuple, Union, get_args
@@ -46,6 +47,27 @@ DOPING_PROFILES: Tuple[str, ...] = get_args(DopingProfile)
 def _um(cm):
     """cm -> um rounded to 12 digits (0.3e-4 cm -> 0.3, not 0.30000000000000004)."""
     return None if cm is None else round(cm * 1e4, 12)
+
+
+# DeviceConfig fields that hold one real number (or None where optional)
+_NUMERIC_FIELDS = (
+    "epi_thickness_um",
+    "substrate_thickness_um",
+    "half_width_um",
+    "N_A",
+    "N_D",
+    "N_D_junction",
+    "N_D_bulk",
+    "L_transition_um",
+    "T",
+    "area_cm2",
+    "nplus_thickness_um",
+    "N_D_nplus",
+    "N_t",
+    "E_t",
+    "buffer_thickness_um",
+    "buffer_end_doping",
+)
 
 
 @dataclass
@@ -172,6 +194,19 @@ class DeviceConfig:
         "uniform" requires ``N_D``; "graded" requires ``N_D=None``.
         """
         problems = []
+        # a number read from a text file (CSV / TOML / a form) often arrives as a str:
+        # name the field instead of failing in a comparison below
+        for name in _NUMERIC_FIELDS:
+            value = getattr(self, name)
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, numbers.Real)
+            ):
+                problems.append(
+                    f"{name} must be a number (got {value!r}, a "
+                    f"{type(value).__name__}; convert it, e.g. float(...))"
+                )
+        if problems:
+            raise ValueError("Invalid DeviceConfig: " + "; ".join(problems))
 
         def _positive(name, value):
             try:

@@ -186,3 +186,26 @@ def test_default_run_all_numbers_unchanged():
 def test_preset_cv_numbers_unchanged(name, first3):
     r = run_cv(PRESETS[name](), v_stop=-20.0, n_points=21)
     assert np.asarray(r.y, float)[:3] == pytest.approx(first3, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "kwargs, field",
+    [
+        ({"epi_thickness_um": "10"}, "epi_thickness_um"),
+        ({"T": "300"}, "T"),
+        ({"E_t": "0.67"}, "E_t"),
+        ({"N_A": [1e19]}, "N_A"),
+        ({"area_cm2": True}, "area_cm2"),
+    ],
+)
+def test_non_numeric_field_is_named(kwargs, field):
+    """A number read from a text file as str used to fail in a '<' comparison."""
+    with pytest.raises(ValueError, match=f"{field} must be a number"):
+        DeviceConfig(**kwargs)
+
+
+def test_numpy_scalars_are_numbers():
+    import numpy as np
+
+    cfg = DeviceConfig(epi_thickness_um=np.float64(12.0), T=np.int64(300))
+    assert cfg.epi_thickness_um == 12.0
