@@ -405,8 +405,14 @@ def neutral_state(fields, n_i, iterations=200):
     for _ in range(iterations):
         mid = 0.5 * (lo + hi)
         pos = residual(mid) > 0.0  # root lies above mid
-        lo = np.where(pos, mid, lo)
-        hi = np.where(pos, hi, mid)
+        lo_new = np.where(pos, mid, lo)
+        hi_new = np.where(pos, hi, mid)
+        # fixed point of the halving map (brackets down to adjacent floats, ~60 of the
+        # 200 halvings): every later iteration would reproduce it, so the result is
+        # bit-identical to the full loop
+        if np.array_equal(lo_new, lo) and np.array_equal(hi_new, hi):
+            break
+        lo, hi = lo_new, hi_new
     u = 0.5 * (lo + hi)
     n = n_i * np.exp(u)
     p = n_i * np.exp(-u)

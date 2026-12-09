@@ -194,12 +194,16 @@ def assemble(
             D = dref[k, s] + (psi - psil) / Vt
             Bp = bern(D)
             Bm = bern(-D)
-            dBp = dbern(D)
-            dBm = dbern(-D)
             a = gvt[k, s] * 0.5 * (mnk + node_mu(mun[l], nl, pl, ccs, cDn, cF))
             b = gvt[k, s] * 0.5 * (mpk + node_mu(mup[l], nl, pl, ccs, cDp, cF))
             Phin += a * (n * Bp - nl * Bm)
             Phip += b * (p * Bm - pl * Bp)
+            if not want_jac:
+                # residual-only call (most calls of the chord Newton): the Bernoulli
+                # derivatives below feed the Jacobian alone
+                continue
+            dBp = dbern(D)
+            dBm = dbern(-D)
             # d/dpsi_k of the fluxes (d/dpsi_l is the negative)
             dfn = a * (n * dBp + nl * dBm) / Vt
             dfp = b * (-p * dBm - pl * dBp) / Vt
@@ -207,7 +211,7 @@ def assemble(
             d_ppsi += dfp
             d_nn += a * Bp
             d_ppp += b * Bm
-            if want_jac and is_contact[k] == 0:
+            if is_contact[k] == 0:
                 bl = bpos[k, s]
                 data[_sidx(brow_ptr, k, 0, bl, 0)] += c
                 data[_sidx(brow_ptr, k, 1, bl, 0)] += -dfn
@@ -388,6 +392,99 @@ def bern_diff(x, d):
 
 
 @njit(cache=True, inline="always")
+def _bern_diff_static(x, d, Bx, c1, ex, e_x, e_mx):
+    """``bern_diff(x, d)`` with the factors that depend on x alone taken from
+    ``bern_static``: Bx = B(x), c1 = _c1x(x), ex = _ex(x), e_x = exp(x), e_mx =
+    exp(-x). Same branches and the same operations in the same order as ``bern_diff``
+    (bit-identical); only the x-only calls are replaced by their stored values."""
+    if d == 0.0:
+        return 0.0
+    y = x + d
+    if abs(x) < 1e-3 and abs(y) < 1e-3:
+        return (
+            -0.5 * d
+            + d * (2.0 * x + d) / 12.0
+            - d * (4 * x**3 + 6 * x * x * d + 4 * x * d * d + d**3) / 720.0
+            + (y**6 - x**6) / 30240.0
+        )
+    if abs(d) > 0.5:
+        return bern(y) - Bx
+    if x < -40.0:
+        return -d * (1.0 + math.exp(y)) - x * e_x * math.expm1(d)
+    if x > 40.0:
+        return e_mx * (x * math.expm1(-d) + d * math.exp(-d))
+    if abs(y) < abs(x):
+        return -bern_diff(y, -d)  # base y: not static
+    return (d * c1 - e_x * _em2(d)) / (ex * math.expm1(y))
+
+
+@njit(cache=True)
+def bern_static(dref, out):
+    """Per slot, the factors of ``bern_diff(+-D0, .)`` that depend on the dark edge
+    drop D0 = ``dref`` alone (constant over a transient; the 22-term ``_c1x`` series
+    was the largest single cost of a residual evaluation). ``out`` (N, S, 8):
+    B(D0), B(-D0), then _c1x, _ex, exp of D0 and _c1x, _ex, exp of -D0."""
+    for k in range(dref.shape[0]):
+        for s in range(dref.shape[1]):
+            D0 = dref[k, s]
+            out[k, s, 0] = bern(D0)
+            out[k, s, 1] = bern(-D0)
+            out[k, s, 2] = _c1x(D0)
+            out[k, s, 3] = _ex(D0)
+            out[k, s, 4] = math.exp(D0)
+            out[k, s, 5] = _c1x(-D0)
+            out[k, s, 6] = _ex(-D0)
+            out[k, s, 7] = math.exp(-D0)
+
+
+@njit(cache=True)
+def reverse_slots(nb, dref, rev):
+    """``rev[k, s]`` = the slot r of node l = nb[k, s] that holds the same edge seen
+    from l (nb[l, r] == k with dref[l, r] == -dref[k, s]), -1 if there is none."""
+    N, S = nb.shape
+    for k in range(N):
+        for s in range(S):
+            rev[k, s] = -1
+            l = nb[k, s]
+            if l < 0:
+                continue
+            for r in range(S):
+                if nb[l, r] == k and dref[l, r] == -dref[k, s]:
+                    rev[k, s] = r
+                    break
+
+
+@njit(cache=True, parallel=True)
+def edge_bernoulli(x, nb, dref, bst, rev, Vt, ew):
+    """The edge functions of ``assemble_excess``, once per edge instead of once per
+    side: ``ew[k, s]`` = B(D), B(-D), dB(D0, d), dB(-D0, -d) with D0 = dref[k, s],
+    d = (dpsi_k - dpsi_l) / V_t, D = D0 + d. Seen from l the edge has -D0 and -d
+    EXACTLY (IEEE negation), so its four values are these with the pairs swapped; the
+    slot of the higher-index node is therefore left unset when ``rev`` knows the
+    lower-index twin (``assemble_excess`` reads that one: bit-identical)."""
+    N, S = nb.shape
+    for k in prange(N):
+        psi = x[3 * k]
+        for s in range(S):
+            l = nb[k, s]
+            if l < 0 or (l < k and rev[k, s] >= 0):
+                continue
+            D0 = dref[k, s]
+            dd = (psi - x[3 * l]) / Vt
+            D = D0 + dd
+            ew[k, s, 0] = bern(D)
+            ew[k, s, 1] = bern(-D)
+            ew[k, s, 2] = _bern_diff_static(
+                D0, dd, bst[k, s, 0], bst[k, s, 2], bst[k, s, 3], bst[k, s, 4],
+                bst[k, s, 7],
+            )  # fmt: skip
+            ew[k, s, 3] = _bern_diff_static(
+                -D0, -dd, bst[k, s, 1], bst[k, s, 5], bst[k, s, 6], bst[k, s, 7],
+                bst[k, s, 4],
+            )  # fmt: skip
+
+
+@njit(cache=True, inline="always")
 def recomb_g(n, p, ni, taun, taup, cn, cp, amode, aA, aB):
     """U / (n p - n_i^2) of ``recomb`` (SRH + Auger rate per unit np excess)."""
     den = taup * (n + ni) + taun * (p + ni)
@@ -417,6 +514,9 @@ def assemble_excess(
     mun,
     mup,
     dref,
+    bst,
+    rev,
+    ew,
     bpos,
     bdiag,
     brow_ptr,
@@ -441,7 +541,8 @@ def assemble_excess(
     want_jac,
 ):
     """``assemble`` in excess variables (module section above). ``nd``, ``pdk`` the
-    dark densities. Contact rows hold
+    dark densities, ``bst`` the ``bern_static`` table of ``dref``, ``rev`` / ``ew``
+    the edge functions of this state from ``edge_bernoulli``. Contact rows hold
     x = 0 (the dark contact values). ``phi`` / ``rpsi`` are the EXCESS unconstrained
     rates (zero in the dark state)."""
     N = vol.size
@@ -492,37 +593,52 @@ def assemble_excess(
             c = pe[k, s]
             Rpsi += c * (psil - psi)
             d_pp -= c
-            D0 = dref[k, s]
-            dd = (psi - psil) / Vt
-            D = D0 + dd
-            Bp = bern(D)
-            Bm = bern(-D)
-            dBp = dbern(D)
-            dBm = dbern(-D)
-            Bp0 = bern(D0)
-            Bm0 = bern(-D0)
-            DBp = bern_diff(D0, dd)
-            DBm = bern_diff(-D0, -dd)
+            r = rev[k, s]
+            if l < k and r >= 0:  # the twin slot of the lower-index node, swapped
+                Bp = ew[l, r, 1]
+                Bm = ew[l, r, 0]
+                DBp = ew[l, r, 3]
+                DBm = ew[l, r, 2]
+            else:
+                Bp = ew[k, s, 0]
+                Bm = ew[k, s, 1]
+                DBp = ew[k, s, 2]
+                DBm = ew[k, s, 3]
             a = gvt[k, s] * 0.5 * (mnk + node_mu(mun[l], nl, pl, ccs, cDn, cF))
             b = gvt[k, s] * 0.5 * (mpk + node_mu(mup[l], nl, pl, ccs, cDp, cF))
-            ad = (
-                gvt[k, s] * 0.5 * (mnk_d + node_mu(mun[l], nd[l], pdk[l], ccs, cDn, cF))
-            )
-            bd = (
-                gvt[k, s] * 0.5 * (mpk_d + node_mu(mup[l], nd[l], pdk[l], ccs, cDp, cF))
-            )
             Phin += a * (dn * Bp - dnl * Bm + nd[k] * DBp - nd[l] * DBm)
             Phip += b * (dp * Bm - dpl * Bp + pdk[k] * DBm - pdk[l] * DBp)
             if ccs != 0:
+                # the dark-mobility correction exists only with carrier-carrier
+                # scattering (a == ad, b == bd otherwise)
+                ad = (
+                    gvt[k, s]
+                    * 0.5
+                    * (mnk_d + node_mu(mun[l], nd[l], pdk[l], ccs, cDn, cF))
+                )
+                bd = (
+                    gvt[k, s]
+                    * 0.5
+                    * (mpk_d + node_mu(mup[l], nd[l], pdk[l], ccs, cDp, cF))
+                )
+                Bp0 = bst[k, s, 0]
+                Bm0 = bst[k, s, 1]
                 Phin += (a - ad) * (nd[k] * Bp0 - nd[l] * Bm0)
                 Phip += (b - bd) * (pdk[k] * Bm0 - pdk[l] * Bp0)
+            if not want_jac:
+                # residual-only call (most calls of the chord Newton): the Bernoulli
+                # derivatives below feed the Jacobian alone
+                continue
+            D = dref[k, s] + (psi - psil) / Vt
+            dBp = dbern(D)
+            dBm = dbern(-D)
             dfn = a * (n * dBp + nl * dBm) / Vt
             dfp = b * (-p * dBm - pl * dBp) / Vt
             d_npsi += dfn
             d_ppsi += dfp
             d_nn += a * Bp
             d_ppp += b * Bm
-            if want_jac and is_contact[k] == 0:
+            if is_contact[k] == 0:
                 bl = bpos[k, s]
                 data[_sidx(brow_ptr, k, 0, bl, 0)] += c
                 data[_sidx(brow_ptr, k, 1, bl, 0)] += -dfn

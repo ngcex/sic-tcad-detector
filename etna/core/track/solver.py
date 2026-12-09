@@ -34,7 +34,15 @@ from scipy.sparse.linalg import splu
 from etna.core.device2d import Q
 
 from .grid import TrackDevice
-from .kernels import apply_update, assemble, assemble_excess, edge_power
+from .kernels import (
+    apply_update,
+    assemble,
+    assemble_excess,
+    bern_static,
+    edge_bernoulli,
+    edge_power,
+    reverse_slots,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +148,49 @@ class TrackSystem:
         S = nb.shape[1]
         self.nb, self.geo = nb, geo
         self.pe = geo * (self.dev.eps / Q)
-        # block CSR pattern: sorted neighbour columns + the diagonal
+        # block CSR pattern: sorted neighbour columns + the diagonal. Column 0 of
+        # ``cand`` is the node itself, column 1 + s its slot s (N = no neighbour,
+        # sorted last)
+        valid = nb >= 0
+        cand = np.empty((N, S + 1), dtype=np.int64)
+        cand[:, 0] = np.arange(N)
+        cand[:, 1:] = np.where(valid, nb, N)
+        order = np.argsort(cand, axis=1, kind="stable")
+        scol = np.take_along_axis(cand, order, axis=1)
+        cnt = 1 + valid.sum(axis=1)
+        used = np.arange(S + 1)[None, :] < cnt[:, None]
+        if np.any((scol[:, 1:] == scol[:, :-1]) & used[:, 1:]):
+            # a node listed twice (or its own neighbour): the reference loops
+            return self._setup_pattern_loops(nb)
+        brow_ptr = np.zeros(N + 1, dtype=np.int64)
+        brow_ptr[1:] = np.cumsum(cnt)
+        g = brow_ptr[:-1, None] + np.arange(S + 1)[None, :]  # block index of (k, q)
+        bpos = -np.ones((N, S), dtype=np.int64)
+        bdiag = np.empty(N, dtype=np.int64)
+        rows = np.broadcast_to(np.arange(N)[:, None], (N, S + 1))
+        diag = used & (order == 0)
+        bdiag[rows[diag]] = g[diag]
+        off = used & (order > 0)
+        bpos[rows[off], order[off] - 1] = g[off]
+        self.brow_ptr, self.bpos, self.bdiag = brow_ptr, bpos, bdiag
+        # scalar CSR (rows 3k+a: for each block in row k, columns 3c, 3c+1, 3c+2)
+        blk = (3 * scol[used][:, None] + np.arange(3)[None, :]).ravel()
+        length = np.repeat(3 * cnt, 3)  # entries of scalar row 3k + a
+        start = np.repeat(3 * brow_ptr[:-1], 3)  # its first entry in blk
+        indptr = np.zeros(3 * N + 1, dtype=np.int64)
+        indptr[1:] = np.cumsum(length)
+        indices = blk[
+            np.arange(indptr[-1])
+            - np.repeat(indptr[:-1], length)
+            + np.repeat(start, length)
+        ]
+        self.indptr, self.indices = indptr, indices
+        self.nnz = int(indptr[-1])
+
+    def _setup_pattern_loops(self, nb):
+        """``_setup_pattern`` for neighbour lists with repeated entries (plain loops)."""
+        N = nb.shape[0]
+        S = nb.shape[1]
         cols = [sorted([k] + [l for l in nb[k] if l >= 0]) for k in range(N)]
         brow_ptr = np.zeros(N + 1, dtype=np.int64)
         brow_ptr[1:] = np.cumsum([len(c) for c in cols])
@@ -154,7 +204,6 @@ class TrackSystem:
                 else:
                     bpos[k, list(nb[k]).index(c)] = g
         self.brow_ptr, self.bpos, self.bdiag = brow_ptr, bpos, bdiag
-        # scalar CSR (rows 3k+a: for each block in row k, columns 3c, 3c+1, 3c+2)
         indptr = np.zeros(3 * N + 1, dtype=np.int64)
         indices = np.empty(9 * brow_ptr[-1], dtype=np.int64)
         pos = 0
@@ -205,6 +254,12 @@ class TrackSystem:
         nbc = np.where(self.nb >= 0, self.nb, 0)
         d = (self.psi_ref[:, None] - self.psi_ref[nbc]) / self.dev.V_t
         self.dref = np.ascontiguousarray(np.where(self.nb >= 0, d, 0.0))
+        # dref-only factors of the excess kernel's Bernoulli differences
+        self.bstat = np.empty(self.dref.shape + (8,))
+        bern_static(self.dref, self.bstat)
+        # slot of the same edge seen from the neighbour (edge functions once per edge)
+        self.rev = np.empty(self.nb.shape, dtype=np.int64)
+        reverse_slots(self.nb, self.dref, self.rev)
         self.pref = np.ascontiguousarray(
             np.sum(np.where(self.nb >= 0, -self.pe * d * self.dev.V_t, 0.0), axis=1)
         )
@@ -233,10 +288,12 @@ class TrackSystem:
         dev = self.dev
         if self.excess is not None:
             nd, pd = self.excess
+            ew = np.empty(self.dref.shape + (4,))
+            edge_bernoulli(x, self.nb, self.dref, self.bstat, self.rev, dev.V_t, ew)
             assemble_excess(
                 x, alpha, hist, qoff, G, self.vol, nd, pd, self.nb, self.pe,
-                self.gvt, self.mun, self.mup, self.dref, self.bpos, self.bdiag,
-                self.brow_ptr, self.is_contact, dev.V_t, dev.n_i, self.taun,
+                self.gvt, self.mun, self.mup, self.dref, self.bstat, self.rev, ew,
+                self.bpos, self.bdiag, self.brow_ptr, self.is_contact, dev.V_t, dev.n_i, self.taun,
                 self.taup, dev.C_n, dev.C_p, *self._physics(), res, data, phi, rpsi,
                 jac,
             )  # fmt: skip
