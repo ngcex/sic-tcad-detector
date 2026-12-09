@@ -219,6 +219,8 @@ class Report:
         for s in self.sections:
             d = {k: v for k, v in asdict_light(s).items()}
             if s.result is not None and len(np.atleast_1d(s.result.x)):
+                d["x_label"] = s.result.x_label
+                d["y_label"] = s.result.y_label
                 d["x"] = np.asarray(s.result.x, dtype=float).tolist()
                 d["y"] = np.asarray(s.result.y, dtype=float).tolist()
             out["sections"].append(d)
@@ -274,16 +276,38 @@ def _compensation_note(res: SimResult) -> str:
     phi_c = res.metadata.get("compensation_fluence")
     if res.sim_type != "damage" or phi_c is None:
         return ""
+    # the fluence scale depends on the particle energy (NIEL): say which one was run
+    energy = res.metadata.get("energy_MeV")
+    beam = (
+        ""
+        if energy is None
+        else f"; {energy:g} MeV {res.metadata.get('particle') or 'proton'}s"
+    )
     if res.metadata.get("damage_model") == "charged_traps":
         phi_l = res.metadata.get("legacy_compensation_fluence", float("nan"))
         return (
             f"; charged traps: bulk compensated at ~{phi_c:.3g} p/cm^2, solved beyond "
-            f"(legacy removal limit {phi_l:.3g})"
+            f"(legacy removal limit {phi_l:.3g})" + beam
         )
     note = res.metadata.get("damage_model_note")
-    return f"; full donor compensation at {phi_c:.3g} p/cm^2" + (
-        f" (legacy removal: {note})" if note else ""
+    return (
+        f"; full donor compensation at {phi_c:.3g} p/cm^2"
+        + (f" (legacy removal: {note})" if note else "")
+        + beam
     )
+
+
+def _axis_name(label: "str | None", fallback: str) -> str:
+    """'Bias' of 'Bias (V)' (the quantity of a SimResult axis label)."""
+    return label.split(" (")[0] if label else fallback
+
+
+def _axis_unit(label: "str | None") -> str:
+    """' V' of 'Bias (V)'; '' for a fraction or an unlabelled axis."""
+    if not label or " (" not in label:
+        return ""
+    unit = label.rsplit(" (", 1)[1].rstrip(")")
+    return "" if unit.startswith("fraction") else f" {unit}"
 
 
 def _summarize(res: SimResult) -> str:
@@ -315,8 +339,10 @@ def _summarize(res: SimResult) -> str:
         )
     return (
         (
-            f"{partial}{x.size} pts, x {np.nanmin(x):.3g}..{np.nanmax(x):.3g}, "
-            f"y {finite.min():.3g}..{finite.max():.3g}"
+            f"{partial}{x.size} pts, {_axis_name(res.x_label, 'x')} "
+            f"{np.nanmin(x):.3g}..{np.nanmax(x):.3g}{_axis_unit(res.x_label)}, "
+            f"{_axis_name(res.y_label, 'y')} "
+            f"{finite.min():.3g}..{finite.max():.3g}{_axis_unit(res.y_label)}"
         )
         + _compensation_note(res)
         + _truncation_note(res)

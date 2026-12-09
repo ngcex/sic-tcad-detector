@@ -54,6 +54,24 @@ def peak_field_1d(x_um, E, config) -> "tuple[float, float, bool] | None":
     return float(y[i]), float(x[i]), excluded
 
 
+# Quantity and unit of the primary axes, by ``sim_type``: (x label, y label). One table
+# for ``SimResult.x_label`` / ``y_label``, the ``run_all`` key figures and its JSON.
+# Bias follows the facade sign convention (reverse bias negative). A sim_type that is
+# not listed has no fixed axes (its facade docstring says what x and y are).
+AXIS_LABELS = {
+    "cv": ("Bias (V)", "Capacitance (F)"),
+    "cce": ("Bias (V)", "CCE (fraction, 0-1)"),
+    "field": ("Depth (um)", "Electric field (V/cm)"),
+    "damage": ("Proton fluence (p/cm^2)", "CCE (fraction, 0-1)"),
+    "dark_current": ("Bias (V)", "Dark current (A)"),
+    "dark_current_vs_T": ("Temperature (K)", "Dark current (A)"),
+    "temperature": ("Temperature (K)", "CCE (fraction, 0-1)"),
+    "flash": ("Dose rate (Gy/s)", "Steady-state CCE (fraction, 0-1)"),
+    "transient": ("Dose rate (Gy/s)", "Transient CCE (fraction, 0-1)"),
+    "microdosimetry": ("Lineal energy y (keV/um)", "y d(y)"),
+}
+
+
 @dataclass
 class MeshData:
     """Node-aligned mesh snapshot of a solved device (filled by ``run_field``).
@@ -93,3 +111,26 @@ class SimResult:
     y: np.ndarray  # primary output
     metadata: dict = field(default_factory=dict)  # sim-type-specific extras
     mesh: "MeshData | None" = None  # populated after build, used by geometry viewer
+
+    def _axis_label(self, i: int) -> "str | None":
+        labels = AXIS_LABELS.get(self.sim_type)
+        if labels is None:
+            return None
+        if self.sim_type == "field" and (
+            self.mesh is not None and self.mesh.y_coords is not None
+        ):
+            return None  # 2D field: x / y are empty, the map is in ``mesh``
+        if self.sim_type == "damage" and i == 0:
+            if self.metadata.get("particle") == "neutron":
+                return "Neutron fluence (n/cm^2)"
+        return labels[i]
+
+    @property
+    def x_label(self) -> "str | None":
+        """Quantity and unit of ``x`` (e.g. "Bias (V)"); None if the type has no fixed axes."""
+        return self._axis_label(0)
+
+    @property
+    def y_label(self) -> "str | None":
+        """Quantity and unit of ``y`` (e.g. "Capacitance (F)"); None if not fixed."""
+        return self._axis_label(1)

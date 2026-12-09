@@ -239,3 +239,34 @@ def test_all_nan_section_is_a_labelled_warning(monkeypatch):
 def test_ok_ignores_skipped_sections():
     rep = etna.run_all(etna.DeviceConfig(half_width_um=25.0), ("cv", "field"))
     assert rep.get("cv").status == "skipped" and rep.ok
+
+
+def test_results_and_report_name_their_axes_and_units():
+    """A printed result or report row must say what x and y are, with units."""
+    rep = etna.run_all(etna.DeviceConfig(), ("cv", "cce", "damage", "dark", "flash"))
+    cv = rep.get("cv").result
+    assert (cv.x_label, cv.y_label) == ("Bias (V)", "Capacitance (F)")
+    assert rep.get("cv").summary.startswith("40 pts, Bias -50..0 V, Capacitance ")
+    assert rep.get("cv").summary.endswith(" F")
+    assert "CCE 0." in rep.get("cce").summary  # a fraction carries no unit
+    dmg = rep.get("damage")
+    assert dmg.result.x_label == "Proton fluence (p/cm^2)"
+    assert "Proton fluence" in dmg.summary and dmg.summary.endswith("5.6 MeV protons")
+    assert rep.get("dark").summary.endswith(" A")
+    assert "Dose rate 20..230 Gy/s" in rep.get("flash").summary
+    sections = {s["name"]: s for s in json.loads(rep.to_json())["sections"]}
+    assert sections["dark"]["x_label"] == "Bias (V)"
+    assert sections["dark"]["y_label"] == "Dark current (A)"
+
+
+def test_axis_labels_cover_the_special_cases():
+    from etna.api.results import AXIS_LABELS, SimResult
+
+    cfg, a = etna.DeviceConfig(), np.array([1.0])
+    neutron = SimResult(cfg, "damage", a, a, {"particle": "neutron"})
+    assert neutron.x_label == "Neutron fluence (n/cm^2)"
+    unknown = SimResult(cfg, "design", a, a)
+    assert unknown.x_label is None and unknown.y_label is None
+    field2d = etna.run_field(etna.DeviceConfig(half_width_um=25.0), bias_V=-10.0)
+    assert field2d.x_label is None  # the 2D map is in mesh, x / y are empty
+    assert all(len(v) == 2 for v in AXIS_LABELS.values())

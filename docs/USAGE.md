@@ -226,13 +226,16 @@ Every facade returns a `SimResult` (`etna/api/results.py`):
 | `config`   | the `DeviceConfig` used                                                                                                                                                                                          |
 | `sim_type` | `"cv"`, `"cce"`, `"field"`, `"damage"`, `"dark_current"` (x = bias), `"temperature"`, `"flash"`, `"transient"`, `"microdosimetry"`; the app's Dark Current page builds a `"dark_current_vs_T"` aggregate (x = T) |
 | `x`, `y`   | primary axis and output (numpy arrays; see each facade in section 6)                                                                                                                                             |
+| `x_label`, `y_label` | quantity and unit of `x` and `y` as text, e.g. `"Bias (V)"`, `"Capacitance (F)"` (read-only; `None` for the types without fixed axes: 2D field, breakdown, uq, design, ...)                            |
 | `metadata` | dict: solver provenance (section 7) plus facade-specific arrays and scalars                                                                                                                                      |
 | `mesh`     | `MeshData` (node coordinates in cm, node values, regions, contacts) for `run_field`; `None` otherwise                                                                                                            |
 
 `run_all` returns a `Report` (`etna/api/run_all.py`). It provides `report.ok`,
 `report.rows()` (one summary dict per section), `report.get("cv").result` (the
 `SimResult`) and `report.to_json()`. A failing section becomes a labelled row; it never
-aborts the run.
+aborts the run. The key figures name each axis with its unit (`40 pts, Bias -50..0 V, Capacitance
+3.49e-11..2.08e-10 F`), the damage row adds the particle energy it ran at (5.6 MeV by
+default), and the JSON carries `x_label` / `y_label` next to `x` / `y`.
 
 ---
 
