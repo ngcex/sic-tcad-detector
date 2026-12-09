@@ -832,7 +832,8 @@ F_\Gamma = \frac{\sqrt{24\,m_t\,(k_BT)^3}}{q\hbar},
 
 **What is fitted and what is assumed.** $`N_t`$ is **calibrated** so that
 $`I(300\text{ K}, -60\text{ V}, 4\text{ mm}^2) = 18.000`$ pA, the measured *upper bound*
-"< 18 pA up to $`-60`$ V" used as an equality. The bias shape comes from the heuristic
+"< 18 pA up to $`-60`$ V" used as an equality (17.9994 pA since the single Boltzmann constant of
+2026-12-09, section 0.3: $`N_t`$ was not refitted). The bias shape comes from the heuristic
 $`f_{\rm depl} = \min(E/E_{\rm ref},1)`$ (**assumption**: $`E_{\rm ref}`$ is half the ~70 kV/cm
 built-in junction field) times $`(1+\Gamma(E))`$. The temperature law $`N_t\propto n_i(T)`$
 (activation $`E_g/2`$) is an **assumption**; with $`\Gamma(T)`$ the model gives $`\times15.1`$ from 300
