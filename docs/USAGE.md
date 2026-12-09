@@ -2266,9 +2266,9 @@ uv run pytest -n0 -x tests/test_api_cce.py        # serial, e.g. with --pdb
 uv run pytest -n auto -q --durations=20           # slowest tests
 ```
 
-- 158 modules and 2006 tests (2026-10-21). `pytest.ini` deselects the `exhaustive` marker
+- 159 modules and 2026 tests (2026-12-09). `pytest.ini` deselects the `exhaustive` marker
   (6 redundant deep variants, each implied by a kept test), so the default run collects
-  1997: all pass with `--extra dev --extra viz`; with `--extra dev` only, 1989 pass and 8
+  2017: all pass with `--extra dev --extra viz`; with `--extra dev` only, 2009 pass and 8
   skip (the manim and gdstk tests). The `slow` marker labels the devsim integration tests
   but does not deselect them.
 - `pytest.ini` adds `--dist loadgroup --no-loadscope-reorder` (inert without `-n`), so

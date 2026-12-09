@@ -97,6 +97,10 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
   affected. The parity test compares the converged points for that preset and the
   seeded-bias test uses -58 V. `examples/measurements/data/it_synthetic.csv` is
   regenerated.
+- **Stale metadata test.** `tests/test_project_metadata.py` still required
+  `.github/dependabot.yml`, removed on purpose in d1c36f4, so the suite had one
+  failure on that commit; the entry is dropped. Test counts in `README.md` / `docs/USAGE.md`: 2026
+  tests in 159 modules, 2017 in the default run (2009 pass, 8 skip with `--extra dev`).
 - **Two tests pinned numerical noise; they now say so.** (1) `run_transient` on the
   default device at 100 Gy/s: 0.9998695 -> 0.9997313 under the 9.4e-7 change of `V_t`
   above (20 Gy/s: 0.9997250 -> 0.9997245). The direct anode current of that path is
