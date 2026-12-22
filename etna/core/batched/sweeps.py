@@ -31,7 +31,10 @@ from etna.core.device import (
     ionized_acceptor_concentration_for,
 )
 from etna.core.devsim_lock import serialized
-from etna.core.generation_profiles import alpha_generation_profile
+from etna.core.generation_profiles import (
+    alpha_generation_profile,
+    arriving_alpha_profile,
+)
 from etna.core.incomplete_ionization import (
     ionized_acceptor_concentration,
     resolve_ionization,
@@ -289,14 +292,26 @@ class CCEResult:
     converged: np.ndarray  # (K, B) bool
 
 
-def alpha_generation(x, junction_pos, alpha_range_cm, generation_rate, epi_end=None):
+def alpha_generation(
+    x,
+    junction_pos,
+    alpha_range_cm,
+    generation_rate,
+    epi_end=None,
+    alpha_energy_MeV=None,
+    dead_layer_um=0.0,
+):
     """Generation profile G(x) (cm^-3 s^-1) exactly as ``cce_vs_bias`` builds it.
 
     ``epi_end`` (n+ layer present, generation confined to the epi as
     ``confine_generation_to_epi`` with nplus_generation=False): G = 0 beyond it.
+    ``alpha_energy_MeV`` / ``dead_layer_um``: as ``cce_vs_bias``.
     """
     x_epi = np.asarray(x, dtype=float) - junction_pos
-    profile = alpha_generation_profile(x_epi, alpha_range_cm=alpha_range_cm)
+    if alpha_energy_MeV is None:
+        profile = alpha_generation_profile(x_epi, alpha_range_cm=alpha_range_cm)
+    else:
+        profile = arriving_alpha_profile(x, alpha_energy_MeV, dead_layer_um * 1e-4)
     peak = np.max(profile)
     G = profile * (generation_rate / peak) if peak > 0 else np.zeros_like(x_epi)
     G[x_epi < 0] = 0.0

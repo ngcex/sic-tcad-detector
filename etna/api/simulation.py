@@ -13,6 +13,7 @@ import math
 import operator
 import os
 import warnings
+from functools import partial
 from typing import IO
 
 import numpy as np
@@ -55,6 +56,7 @@ from etna.core.flash_recombination import (
     flash_load_line,
 )
 from etna.core.generation_profiles import dose_rate_to_generation
+from etna.core.stopping_power import residual_energy_MeV
 from etna.core.schottky import saturation_current_density
 from etna.core.mc_coupling import load_mc_events_csv
 from etna.core.mc_response import chord_model_l_bar_um, lineal_moments, pulse_heights
@@ -664,7 +666,26 @@ def run_cv_batch(
     return _cv_batch(configs, v_start, v_stop, n_points, capture=True)
 
 
-def _cce_batch(configs, v_start, v_stop, n_points, capture):
+def _epi_alpha_energy_MeV(config, alpha_energy_MeV, dead_layer_um) -> float:
+    """Energy (CSDA) that an alpha arriving at the SiC surface leaves in the n- epi."""
+    if not (np.isfinite(dead_layer_um) and dead_layer_um >= 0):
+        raise ValueError(
+            f"run_cce: dead_layer_um must be finite and >= 0 (got {dead_layer_um!r})"
+        )
+    front = dead_layer_um + config.substrate_thickness_um
+    depth_cm = np.array([front, front + config.epi_thickness_um]) * 1e-4
+    entry, end = residual_energy_MeV("alpha", "sic", alpha_energy_MeV, depth_cm)
+    if not entry > 0:
+        raise ValueError(
+            f"run_cce: an alpha of {alpha_energy_MeV:g} MeV does not reach the epi (dead "
+            f"layer {dead_layer_um:g} um + p+ {config.substrate_thickness_um:g} um)"
+        )
+    return float(entry - end)
+
+
+def _cce_batch(configs, v_start, v_stop, n_points, capture, source=None):
+    """``source``: extra keywords of the alpha source (``run_cce``), None = default."""
+    source = source or {}
     configs = list(configs)
     _reject_2d(configs, _RUN_CCE_2D)
     bias_array = _bias_grid("run_cce", v_start, v_stop, n_points)
@@ -694,7 +715,9 @@ def _cce_batch(configs, v_start, v_stop, n_points, capture):
             if kws[0].get("nplus_thickness_cm")
             else None
         )
-        G = alpha_generation(x, sub, ALPHA_RANGE_SIC_CM, 1e18, epi_end=epi_end)
+        G = alpha_generation(
+            x, sub, ALPHA_RANGE_SIC_CM, 1e18, epi_end=epi_end, **source
+        )
         # Local per-node mobility from the batch doping, as cce_vs_bias (A-03).
         res = cce_sweep(
             pb,
@@ -732,7 +755,7 @@ def _cce_batch(configs, v_start, v_stop, n_points, capture):
             r
             if r is not None
             else _devsim_or_failed(
-                _run_cce_devsim,
+                partial(_run_cce_devsim, **source),
                 c,
                 bias_array,
                 "cce",
@@ -1479,6 +1502,8 @@ def run_cce(
     v_start: float = -10.0,
     v_stop: float = -40.0,
     n_points: int = 30,
+    alpha_energy_MeV: "float | None" = None,
+    dead_layer_um: float = 0.0,
 ) -> SimResult:
     """Run a charge-collection-efficiency (CCE) vs bias sweep and return a SimResult.
 
@@ -1545,6 +1570,15 @@ def run_cce(
         deeper v_stop than converges.
     n_points : int
         Number of bias points in the sweep. Default 30.
+    alpha_energy_MeV : float or None
+        Energy (MeV) of the alphas ARRIVING at the SiC surface, normal incidence, e.g.
+        the mean printed by ``scripts/geant4_alpha_source.py`` run without
+        ``--p-plus-um``. The track then starts at the surface and crosses the p+ of the
+        device before the epi. None (default): 5.486 MeV starting at the junction (no p+
+        loss), so 5.486 here is close to the default but not identical. Both solvers.
+    dead_layer_um : float
+        SiC-equivalent layer (um) crossed before the p+, only with ``alpha_energy_MeV``.
+        Leave it 0 if the entered energy already includes the metal and passivation.
 
     Returns
     -------
@@ -1557,12 +1591,22 @@ def run_cce(
         point, A/cm^2), "I_generated" (total generated current, A/cm^2),
         "truncated" (True if the sweep stopped before v_stop), and
         "requested_v_stop" (the originally requested v_stop, for comparison
-        against x.min() when truncated).
+        against x.min() when truncated). With ``alpha_energy_MeV`` also
+        "alpha_energy_MeV", "dead_layer_um" and "epi_energy_MeV" (energy left in the
+        epi, to which the CCE is relative).
     """
-    return _cce_batch([config], v_start, v_stop, n_points, capture=False)[0]
+    if alpha_energy_MeV is None:
+        if dead_layer_um != 0:
+            raise ValueError("run_cce: dead_layer_um needs alpha_energy_MeV")
+        return _cce_batch([config], v_start, v_stop, n_points, capture=False)[0]
+    epi_energy = _epi_alpha_energy_MeV(config, alpha_energy_MeV, dead_layer_um)
+    source = dict(alpha_energy_MeV=alpha_energy_MeV, dead_layer_um=dead_layer_um)
+    r = _cce_batch([config], v_start, v_stop, n_points, capture=False, source=source)[0]
+    r.metadata.update(source, epi_energy_MeV=epi_energy)
+    return r
 
 
-def _run_cce_devsim(config: DeviceConfig, bias_array) -> SimResult:
+def _run_cce_devsim(config: DeviceConfig, bias_array, **source) -> SimResult:
     """CCE on a devsim device via `cce_vs_bias` (reference path and fallback)."""
     # Bucket-a: cce_vs_bias builds AND deletes its own devsim device. Forward
     # config doping via device_kwargs (D-01) so run_cce(DeviceConfig()) is
@@ -1573,6 +1617,7 @@ def _run_cce_devsim(config: DeviceConfig, bias_array) -> SimResult:
         V_range=bias_array,
         epi_thickness_cm=kw.pop("epi_thickness_cm"),
         device_kwargs=kw,
+        **source,
     )
 
     return SimResult(

@@ -162,6 +162,23 @@ def test_cce_tab_states_the_source_and_compares_the_sidebar_device():
     assert any(m.label == "rms CCE" for m in at.metric)
 
 
+def test_cce_tab_passes_the_typed_alpha_source():
+    at = _app(DeviceConfig())
+    at.run()
+    raw = b"V_V,CCE_fraction\n-10,0.98\n-20,0.99\n"
+    _uploader(at, "meas_cce_file").set_value(("c.csv", raw, "text/csv"))
+    at.run()
+    at.number_input(key="meas_cce_energy").set_value(4.76)
+    at.number_input(key="meas_cce_dead").set_value(0.5)
+    at.run()
+    assert any("4.76 MeV" in (i.value or "") for i in at.info)
+    _button(at, "meas_cce_compare").click()
+    at.run()
+    assert at.exception == []
+    model = at.session_state["meas_cce_cmp"].model_provenance
+    assert model["alpha_energy_MeV"] == 4.76 and model["dead_layer_um"] == 0.5
+
+
 def test_cce_percent_file_shows_the_reason():
     at = _app(DeviceConfig())
     at.run()
