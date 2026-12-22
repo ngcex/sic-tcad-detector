@@ -351,6 +351,19 @@ def tilted_alpha_generation(
     return G, lost
 
 
+def arriving_alpha_profile(x_cm, energy_MeV, dead_layer_cm=0.0):
+    """e-h pairs per cm of depth per alpha at normal incidence, for an alpha that arrives
+    at the SiC surface (x = 0) with ``energy_MeV``: ``tilted_alpha_generation`` at 0 deg,
+    with the NIST CSDA range of that energy."""
+    return tilted_alpha_generation(
+        x_cm,
+        theta_deg=0.0,
+        alpha_range_cm=float(csda_range_cm("alpha", "sic", energy_MeV)),
+        dead_layer_cm=dead_layer_cm,
+        E0_eV=energy_MeV * 1e6,
+    )[0]
+
+
 # ---------------------------------------------------------------------------
 # Proton Bragg peak generation profile
 # ---------------------------------------------------------------------------

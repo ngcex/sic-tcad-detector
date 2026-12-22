@@ -232,9 +232,31 @@ def _cv_tab(cfg) -> None:
 
 
 def _cce_tab(cfg) -> None:
-    from etna.measurements.cce import CCE_SOURCE
+    from etna.measurements.cce import cce_source
 
-    st.info(CCE_SOURCE + " The sidebar device is simulated; nothing is fitted.")
+    c1, c2 = st.columns(2)
+    energy = c1.number_input(
+        "Alpha energy at the SiC surface (MeV, 0 = default source)",
+        value=0.0,
+        min_value=0.0,
+        step=0.01,
+        key="meas_cce_energy",
+        help="Energy left after the source cover, the gap and the contact layers, e.g. "
+        "the mean printed by scripts/geant4_alpha_source.py without --p-plus-um (the "
+        "model crosses the p+ itself).",
+    )
+    dead = c2.number_input(
+        "Dead layer (µm, SiC-equivalent)",
+        value=0.0,
+        min_value=0.0,
+        step=0.05,
+        key="meas_cce_dead",
+        disabled=energy == 0,
+        help="Crossed before the p+. Keep 0 if the energy already includes the metal "
+        "and passivation, or their loss is counted twice.",
+    )
+    source = (float(energy), float(dead)) if energy else (None, 0.0)
+    st.info(cce_source(*source) + " The sidebar device is simulated; nothing is fitted.")
     _template_button("cce_template.csv", "Download the CCE template", "meas_cce_tpl")
     up = st.file_uploader("CCE(V) file (CSV)", type=["csv", "txt"], key="meas_cce_file")
     if up is None:
@@ -250,11 +272,13 @@ def _cce_tab(cfg) -> None:
         f"{data.cce.min():.4g} .. {data.cce.max():.4g}."
     )
     _show_plausibility(data)
-    token = _token(data.sha256, cfg)
+    token = _token(data.sha256, cfg, *source)
     if st.button("Compare with the model", key="meas_cce_compare"):
         try:
             with st.spinner("Running the model CCE..."):
-                st.session_state["meas_cce_cmp"] = M.compare_cce(data, cfg)
+                st.session_state["meas_cce_cmp"] = M.compare_cce(
+                    data, cfg, *source
+                )
             st.session_state["meas_cce_cmp_token"] = token
         except Exception as e:  # model failure is shown, not raised
             st.error(f"Model CCE failed: {e}")

@@ -32,6 +32,7 @@ import numpy as np
 from etna.core.generation_profiles import (
     ALPHA_RANGE_SIC_CM,
     alpha_generation_profile,
+    arriving_alpha_profile,
     confine_generation_to_epi,
 )
 from etna.core.physics_models import resolve_models
@@ -456,6 +457,8 @@ def cce_vs_bias(
     alpha_range_cm=ALPHA_RANGE_SIC_CM,
     generation_rate=1e18,
     device_kwargs=None,
+    alpha_energy_MeV=None,
+    dead_layer_um=0.0,
 ):
     """Compute CCE vs reverse bias voltage for alpha particle irradiation.
 
@@ -476,6 +479,13 @@ def cce_vs_bias(
         Low injection since N_D ~ 1e13-1e15.
     device_kwargs : dict or None
         Additional keyword arguments for create_dd_device.
+    alpha_energy_MeV : float or None
+        Energy of the alpha at the SiC surface (MeV). None: the profile of
+        ``alpha_range_cm`` starting at the junction. A value replaces ``alpha_range_cm``:
+        the track starts at the surface and crosses ``dead_layer_um`` (SiC-equivalent)
+        and the p+ first (``arriving_alpha_profile``).
+    dead_layer_um : float
+        See ``alpha_energy_MeV``.
 
     Returns
     -------
@@ -535,7 +545,12 @@ def cce_vs_bias(
     x_epi = x_nodes - junction_pos  # relative to junction (epi start)
 
     # Alpha generation profile (pairs/cm per alpha)
-    gen_profile = alpha_generation_profile(x_epi, alpha_range_cm=alpha_range_cm)
+    if alpha_energy_MeV is None:
+        gen_profile = alpha_generation_profile(x_epi, alpha_range_cm=alpha_range_cm)
+    else:
+        gen_profile = arriving_alpha_profile(
+            x_nodes, alpha_energy_MeV, dead_layer_um * 1e-4
+        )
 
     # Scale to generation rate (cm^-3 s^-1)
     # gen_profile is in pairs/cm; to get cm^-3 s^-1 we need to scale

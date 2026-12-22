@@ -1633,12 +1633,13 @@ uv run python scripts/geant4_alpha_source.py --output-prefix mine --source mixed
 - **Output.** Mean and most probable arriving energy (printed), `mine_spectrum.csv` and
   `mine_depth_dose.csv` (z from the SiC surface, p+ included), one set per nuclide.
   `mixed` is ²³⁹Pu / ²⁴¹Am / ²⁴⁴Cm with equal activities; lines from LNHB / DDEP.
-- **Use: one CCE point.** Measure the alpha peak with a charge-calibrated chain. CCE =
-  (peak charge × E_pair / q) / most probable arriving energy, at that bias. The charge
-  calibration and E_pair must not come from the same peak, or the CCE is 1 by construction. For
-  the matching ETNA curve pass
-  `alpha_range_um = 1e4 * csda_range_cm("alpha", "sic", E)` (`etna.core.stopping_power`)
-  to `run_cce_tilted_alpha`. If the p+ also collects, the CCE from this energy is too high.
+- **Use: one CCE point.** Run the script without `--p-plus-um` (ETNA crosses the p+ itself)
+  and take the mean arriving energy E. Then `r = etna.run_cce(cfg, alpha_energy_MeV=E)`.
+  Measure the alpha peak with a charge-calibrated chain: measured CCE = (peak charge ×
+  E_pair / q) / `r.metadata["epi_energy_MeV"]`, at that bias. Do not divide by E: a 4.76 MeV
+  alpha leaves only 2.78 MeV in the default 10 µm epi. The charge calibration and E_pair must
+  not come from the same peak, or the CCE is 1 by construction. If the p+ also collects, this
+  CCE is too high. For a CCE(V) file use `compare_cce` (section "CCE vs bias").
 - **Emission.** By default all alphas are at normal incidence (a collimated source).
   `--source-diameter-mm` makes an isotropic disc facing `--detector-width-mm`: the slanted
   paths lower the peak by about 0.08 MeV in the geometry below.
@@ -2812,6 +2813,25 @@ normal incidence from the p+/n- junction, no air, contact or p+ loss, generation
 to the epi, CCE relative to the epi charge. A measurement normalised to the full alpha
 energy, or with a tilted or in-air source, is not comparable. Nothing is fitted (`run_cce`
 has no lifetime input) and the model runs at `config.T`. Percent files are refused.
+
+For your own source, give the energy that arrives at the SiC surface (also on the CCE tab):
+
+```python
+cmp = M.compare_cce(d, cfg, alpha_energy_MeV=4.76)  # 241Am through 8 mm of air
+r = etna.run_cce(cfg, alpha_energy_MeV=5.486, dead_layer_um=0.5)  # layer not in the energy
+r.metadata["epi_energy_MeV"]                        # energy left in the epi
+```
+
+- The track starts at the surface, at normal incidence, and crosses `dead_layer_um`
+  (SiC-equivalent) and then the p+ of the device. The default source starts at the junction,
+  so `alpha_energy_MeV=5.486` is close to the default but not equal.
+- **Count each layer once.** `scripts/geant4_alpha_source.py` prints this energy when run
+  without `--p-plus-um`. If you gave it `--metal` / `--passivation`, that loss is already in
+  the energy: keep `dead_layer_um=0`.
+- The CCE stays relative to the charge generated in the epi. One energy only: the spread of
+  the source is not modelled. Both solvers (engine and devsim) take the option.
+- Check: for ²⁴¹Am through 8 mm of air the mean deposition depth is 8.38 µm, against
+  8.34 µm in Geant4 (gate 3 %).
 
 ### Unit and plausibility checks, examples, data request
 

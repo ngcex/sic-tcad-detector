@@ -102,7 +102,8 @@ The model (`run_cce`) is an Am-241 alpha (5.486 MeV) at normal incidence whose 1
 Bragg profile starts at the p+/n- junction, with no air, contact or p+ loss, generation
 confined to the epi, and **CCE relative to the charge generated in the epi**. A measured
 CCE normalised to the full alpha energy, or taken with a tilted or in-air source, is not
-directly comparable.
+directly comparable. For a source with another energy at the SiC surface (e.g. after air),
+pass `alpha_energy_MeV` and `dead_layer_um` to `compare_cce` (`docs/USAGE.md`, "CCE vs bias").
 
 ## Outputs
 

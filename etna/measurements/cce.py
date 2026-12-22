@@ -13,8 +13,9 @@ the ETNA convention (reverse bias NEGATIVE); forward bias is refused.
 ``compare_cce(data, config)`` runs ``etna.run_cce`` on the device given, on a grid
 0 .. min(V) (exactly at the measured biases when they lie on a uniform grid from 0 V,
 otherwise linear interpolation). Nothing is fitted or renormalised: the source is the
-one ``run_cce`` models (``CCE_SOURCE``), and a measurement normalised differently is
-not comparable (``CCE_LIMITS``).
+one ``run_cce`` models (``CCE_SOURCE``, or ``cce_source(E, dead_layer)`` when the energy
+arriving at the SiC surface is given), and a measurement normalised differently is not
+comparable (``CCE_LIMITS``).
 """
 
 from __future__ import annotations
@@ -59,16 +60,46 @@ CCE_SOURCE = (
     "the p+/n- junction (no air, contact or p+ energy loss), generation confined to the "
     "n- epi; CCE is relative to the charge generated in the epi."
 )
+_MODEL_LIMITS = (
+    "Steady-state 1D drift-diffusion with temperature-dependent default SRH lifetimes: "
+    "no lifetime is fitted; no track plasma recombination, ballistic deficit or 2D edges.",
+    "The model CCE is not validated against a measured CCE(V) curve.",
+)
 CCE_LIMITS = (
     CCE_SOURCE,
     f"The range ({ALPHA_RANGE_SIC_CM * 1e4:.2f} um) exceeds a thin epi: a measured CCE "
     "normalised to the full alpha energy is not comparable with this CCE relative to "
     "the epi charge.",
     "Tilted or in-air sources, collimation and dead layers are not modelled here.",
-    "Steady-state 1D drift-diffusion with temperature-dependent default SRH lifetimes: "
-    "no lifetime is fitted; no track plasma recombination, ballistic deficit or 2D edges.",
-    "The model CCE is not validated against a measured CCE(V) curve.",
+    *_MODEL_LIMITS,
 )
+# run_cce metadata that describe a source given by its arriving energy
+_SOURCE_KEYS = ("alpha_energy_MeV", "dead_layer_um", "epi_energy_MeV")
+
+
+def cce_source(alpha_energy_MeV=None, dead_layer_um=0.0) -> str:
+    """The model source of ``compare_cce`` with these arguments, in words."""
+    if alpha_energy_MeV is None:
+        return CCE_SOURCE
+    return (
+        f"Model source: alphas arriving at the SiC surface with {alpha_energy_MeV:g} MeV "
+        f"at normal incidence, NIST Bragg profile, through a {dead_layer_um:g} um "
+        "SiC-equivalent dead layer and the p+ of the device; generation confined to the "
+        "n- epi; CCE is relative to the charge generated in the epi."
+    )
+
+
+def _limits(alpha_energy_MeV, dead_layer_um) -> tuple:
+    if alpha_energy_MeV is None:
+        return CCE_LIMITS
+    return (
+        cce_source(alpha_energy_MeV, dead_layer_um),
+        "A measured CCE normalised to the arriving energy is not comparable: the energy "
+        "lost in the dead layer and p+, or beyond a thin epi, is not in this CCE.",
+        "One energy and normal incidence: the energy spread of the source and tilted "
+        "tracks are not modelled here.",
+        *_MODEL_LIMITS,
+    )
 
 
 @dataclass
@@ -222,8 +253,17 @@ class CCEComparison:
         return dumps(self.to_dict())
 
 
-def compare_cce(data: CCEData, config) -> CCEComparison:
-    """``etna.run_cce`` of ``config`` (as given, at ``config.T``) on the measured biases."""
+def compare_cce(
+    data: CCEData,
+    config,
+    alpha_energy_MeV: "float | None" = None,
+    dead_layer_um: float = 0.0,
+) -> CCEComparison:
+    """``etna.run_cce`` of ``config`` (as given, at ``config.T``) on the measured biases.
+
+    ``alpha_energy_MeV`` (arriving at the SiC surface) and ``dead_layer_um``: the source,
+    as in ``run_cce``; None = its default source.
+    """
     import etna
 
     if config.half_width_um is not None:
@@ -234,7 +274,14 @@ def compare_cce(data: CCEData, config) -> CCEComparison:
     n, exact = bias_grid(V, MODEL_STEP_V)
     if n > MAX_GRID_POINTS:
         n, exact = MAX_GRID_POINTS, False
-    r = etna.run_cce(config, v_start=0.0, v_stop=float(V.min()), n_points=n)
+    r = etna.run_cce(
+        config,
+        v_start=0.0,
+        v_stop=float(V.min()),
+        n_points=n,
+        alpha_energy_MeV=alpha_energy_MeV,
+        dead_layer_um=dead_layer_um,
+    )
     md = r.metadata
     x = np.asarray(r.x, float)
     notes = []
@@ -296,6 +343,10 @@ def compare_cce(data: CCEData, config) -> CCEComparison:
             )
         },
         data_provenance=data.provenance(),
-        model_provenance=model_provenance(config, str(md.get("solver", ""))),
+        model_provenance={
+            **model_provenance(config, str(md.get("solver", ""))),
+            **{k: md[k] for k in _SOURCE_KEYS if k in md},
+        },
         notes=notes,
+        limits=_limits(alpha_energy_MeV, dead_layer_um),
     )
