@@ -134,6 +134,27 @@ def crosses(im7):
         print(f"Fig. 7 crosses, {e} MeV: " + " ".join(f"{axes[e](x):.2f}" for x in xs))
 
 
+def ranges(im7):
+    """Distal 80, 50, 10 % depths of the depth-dose curve (the paper's Geant4) of Fig. 7,
+    +-1 px (0.03, 0.09, 0.38 mm). Added after the runs. The row of the maximum is read by
+    eye (markers cover it); reference-detector panels, where fewer lines cross."""
+    panels = {  # x of depth 0 and of the last tick, its depth, rows of maximum and zero
+        "30": (740.5, 1234.5, 14, 141, 466),
+        "70": (740.5, 1269.5, 50, 701, 1008.5),
+        "150": (740.5, 1269.5, 200, 1236, 1551.5),
+    }
+    dark = (im7.sum(2) < 420) & (np.ptp(im7, axis=2) < 60)
+    for energy, (x0, x1, last, top, zero) in panels.items():
+        depth = line(x0, 0, x1, last)
+        found = []
+        for level in (0.8, 0.5, 0.1):
+            row = round(zero - level * (zero - top))
+            xs = np.where(dark[row, : int(x1) - 50])[0]
+            run = xs[xs > xs[-1] - 6]  # the last dark run: the falling edge
+            found.append(f"{depth(run.mean()):.2f}")
+        print(f"Fig. 7 dose curve, {energy} MeV: distal 80, 50, 10 % at", *found, "mm")
+
+
 def spectra(im8):
     """Moments and proton edge of the SiC spectra of Fig. 8 (dark blue lines)."""
     r, g, b = (im8[..., i] for i in range(3))
@@ -170,6 +191,7 @@ def spectra(im8):
 def main():
     im7, im8, im9 = figures(sys.argv[1])
     crosses(im7)
+    ranges(im7)
     spectra(im8)
     rows = []
     for (energy, quantity), points in markers(im9).items():

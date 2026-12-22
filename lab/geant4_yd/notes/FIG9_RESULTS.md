@@ -15,26 +15,48 @@ Full tables: `fig9_compare.out` (Geant4 11.5, Apple M4, 65 CPU-min for the depth
 | mean sim / paper, y_D | 0.77 | 0.69 | 0.86 |
 | mean sim / paper, y_F | 0.77 | 0.70 | 1.11 |
 
-The comparison does not validate y_F or y_D. It does not refute the Geant4 script either,
-because G0 failed: the printed beam energy and the printed range do not belong together.
+Nothing here validates y_F or y_D of the script. The causes differ by beam, and at 150 MeV
+the disagreement on the rise is not explained.
 
 ## Reading
 
-- **Before the rise the 30 MeV points agree** (6.0 and 9.2 mm: y_D 4.05 and 3.99 against
-  3.79 and 4.27; y_F 3.60 and 3.78 against 3.60 and 3.76), and y_D at 150 MeV at 142 and
-  147 mm (5.3, 5.2 against 4.8, 4.7). This is a weak test: only 13 % (30 MeV, 6 mm) and 3-4 %
-  (150 MeV) of the events pass the threshold there, so the threshold sets most of the value.
-- **On the rise the simulation is 20-40 % low**, the sign of a simulated range too long.
-- **The simulated range is right for the printed energies.** Its distal 80 % depth is within
-  0.6 % of the NIST CSDA range (11.34 / 11.28, 39.75 / 39.55, 158.6 / 157.7 mm; this check
-  was added after the runs). The printed 10 % ranges are shorter than the CSDA ranges
-  of the printed energies for 30 and 150 MeV, which no positive range spread allows. Energy lost
-  upstream (window, air, metal), or a "range" that is not at 10 %, would do it; the paper
-  does not say.
-- **Range-matched depths (secondary e, not a verdict)** bring the mean ratio to 1.14, 1.11,
-  1.18 (y_D) and 1.08, 0.99 (y_F, 30 and 70 MeV): the deficit changes sign. So the depth
-  scale alone is worth more than the whole disagreement, and Fig. 9 cannot test y on the
-  rise to better than about 20 % without the true energy at the phantom.
+Depths of the simulation against three things in the paper (mm). The Fig. 7 column is the
+paper's own Geant4 dose curve, read from the figure (+-1 px = 0.03, 0.09, 0.38 mm); it and
+the NIST check were **added after the runs** and change no verdict.
+
+| Beam | sim 80 % / 10 % | Fig. 7 curve 80 % / 10 % | printed 10 % | NIST CSDA |
+| ---- | --------------- | ------------------------ | ------------ | --------- |
+| 30 | 11.34 / 11.92 | 10.90 / 11.46 | 11.2 | 11.28 |
+| 70 | 39.75 / 41.09 | 39.27 / 40.64 | 39.7 | 39.55 |
+| 150 | 158.6 / 162.1 | 158.0 / 162.6 | 156.4 | 157.70 |
+
+- **The printed ranges are not those of the paper's own curves** at 70 and 150 MeV (0.9 and
+  6 mm short), so there G0 fails mostly on the paper's side. At 30 MeV the measured film
+  points lie about 0.3 mm shallower than the paper's curve and agree with the printed 11.2.
+- **At 30 and 70 MeV a depth offset of about 0.45 mm is real**: the paper's Geant4 curve
+  stops that much before ours, for the same printed energies. Something upstream (air,
+  window, detector layers) that is not printed would do it. At 150 MeV there is no offset
+  within the read-off.
+- **30 MeV.** Before the rise the points agree (6.0 and 9.2 mm: y_D 4.05, 3.99 / 3.79, 4.27;
+  y_F 3.60, 3.78 / 3.60, 3.76). On the rise the simulation is 29-39 % low in y_D; the three
+  deepest points would need 0.46-0.48 mm of extra water, the offset found above. So the
+  depth can explain them (post-hoc; the point at 9.94 mm needs 0.68).
+- **70 MeV.** Low everywhere in y_D, by 25 % already at the first point, on the plateau
+  (3.87 / 5.19), where a depth shift hardly helps (4.04 when range-matched): unexplained.
+  At the depths of Fig. 7 instead of Fig. 9 (0.7 mm deeper) the mean ratio is 0.87 for y_D
+  and 0.82 for y_F: part of the rise is depth, not all is accounted for.
+- **150 MeV.** The first two y_D points agree (5.3, 5.2 / 4.8, 4.7); the last four are 19-32 %
+  low, and no depth offset supports a shift: **unexplained**. At the last point the
+  simulation (y_F 5.90, y_D 8.53) is instead close to the moments of the measured "distal"
+  spectrum of Fig. 8 (6.15, 8.98), while Fig. 9 gives 7.14, 11.40. This assumes that "distal"
+  is the last point, and it does not hold elsewhere: 30 distal is 8.66, 11.08 against
+  14.4, 16.7, and 70 proximal 3.59, 3.87 against 5.7, 6.5.
+- **The agreement before the rise is a weak test.** Only 13 % (30 MeV, 6 mm) and 3-4 %
+  (150 MeV) of the events pass the threshold there: the threshold sets most of the value.
+- **Range-matched depths (secondary e)** use the printed ranges, as the protocol says: mean
+  1.14, 1.11, 1.18 (y_D), 1.08, 0.99 (y_F, 30 and 70). Since those ranges are contradicted by
+  Fig. 7, this is not an explanation; at 150 MeV it is unphysical (5.7 mm; 8.4 against 5.4 at
+  152.5 mm), and the mean hides it.
 - **The y scale does not explain it.** Chord 22.3 um gives 0.87, 0.76, 0.84 (y_D);
   edge-matched chords (29.9, 25.0, 25.4 um) 0.73, 0.72, 0.85. The simulated edge is at
   973 keV (ETNA's tables: 957), not the printed 848 keV.
@@ -62,6 +84,7 @@ Few nuclear events decide these numbers and their errors are themselves unreliab
 
 ## What would settle it
 
-From the authors: the energy at the water surface (or the measured depth-dose curves), what
-"range" means in s2.3, the event lists or MCA spectra behind Fig. 9 with the keV and chord
-used in each campaign, and how y_F was computed below the threshold.
+From the authors: what lies between the beam exit and the SV; which depths are right at
+70 MeV (Fig. 7 or Fig. 9); what "range" means in s2.3; the event lists or MCA spectra behind
+Fig. 9, with the keV scale and chord of each campaign; how y_F was computed below the
+threshold.

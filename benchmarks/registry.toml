@@ -670,7 +670,7 @@ golden_S = 111.7
 fail_threshold = 28.9
 speed = "record"
 reference = { value = 0.0, source = "Petringa et al. 2025, Physica Medica 140, 105675, Fig. 9, digitised (data/validation/micro_fig9_yd_yf.csv, 10 % bars)" }
-provenance = "lab/geant4_yd/notes/FIG9_RESULTS.md: mean sim / paper 0.77, 0.69, 0.86. The printed beam energies and ranges disagree by 0.7-5.7 mm, which is enough to change the sign of the deficit: not a verdict on y_D alone. fail_threshold = the chi2(18) 95 % point. Recorded 2026-12-23, not recomputed by the runner"
+provenance = "lab/geant4_yd/notes/FIG9_RESULTS.md: mean sim / paper 0.77, 0.69, 0.86. Causes differ: a 0.45 mm depth offset can explain the rise at 30 MeV; 70 MeV only in part; 150 MeV unexplained. The paper's y scale, ranges and 70 MeV depths are not consistent with each other. fail_threshold = the chi2(18) 95 % point. Recorded 2026-12-23, not recomputed by the runner"
 command = "uv run --extra geant4 python lab/geant4_yd/fig9/compare.py --save DIR"
 
 [[benchmark]]
