@@ -117,3 +117,31 @@ about 4.7 MeV at the diode (estimate), range 14.7 um.
 Reading: the failure is not one wrong cross section. Uniform field plus linear trapping
 cannot give the measured alpha-to-uniform ratio above 1e15 or the measured bias
 dependence. The benchmark stays EXPECTED-FAIL; nothing was fitted.
+
+## 8. Capture cross sections used by the trap presets (2026-12-22)
+
+All values in cm^2. No parameter was changed. "Checked" means read in the paper's own
+table on 2026-12-22; "repo" means recorded in the repository as read, not re-opened;
+"not verified" means the primary source was not opened.
+
+| Level (presets) | sigma_n | sigma_p | Source | Published spread | Status |
+| --- | --- | --- | --- | --- | --- |
+| Z1/2, single level (`burin_steady`, `burin_kinetic`, `RadiationDamageParams`) | 2e-14 | 3.5e-14 | Burin arXiv:2407.16710 Table I, cited there to Klein, PSS A 206 (2009) 2257 | sigma_n: Capan's values below, 2e-16 to 6.3e-15; sigma_p: none found | Burin table checked; Klein not verified |
+| Z1(-/0) (`literature_kinetic`, `radmanovac_calibrated*`) | 2.95e-15 | 3.5e-14 | sigma_n from Capan's emission A (1); sigma_p from Burin | Capan arXiv:1812.06462 Table I: apparent 1.8e-15, direct capture > 1e-15 | A, E_a, sigma_n spread checked; sigma_p: Burin table checked, Klein not verified, applied to both levels by assumption |
+| Z1(=/0) (same) | 4.39e-15 | 3.5e-14 | same | apparent 2.7e-15, direct > 1e-15 | same |
+| Z2(-/0) (same) | 8.57e-16 | 3.5e-14 | same | apparent 5.25e-16, direct > 1e-15 | same |
+| Z2(=/0) (same) | 1.02e-14 | 3.5e-14 | same | apparent 6.3e-15, direct 2e-16 (x exp(-0.03 eV / kT)) | same |
+| EH4 (all presets, `RadiationDamageParams`) | 5e-13 | 5e-14 | Burin Table I, cited there to Alfieri et al., JAP 98 (2005) 043518 | sigma_n: 6e-14 for the Hazdra pair at 1.04 eV (`bench/mechanisms.py` M3a); sigma_p: none found | Burin table checked; Alfieri and Hazdra value not verified |
+| EH6/7 (`burin_*`, `RadiationDamageParams`, legacy K_tau) | 1.4e-14 | 3.8e-14 | sigma_n: audit C-4 estimate, no primary source (Burin prints 9e-12); sigma_p: Burin Table I, cited there to Megherbi et al. (2018) and Zhang et al., JAP 93 (2003) 4708 | sigma_n: 6e-14 to 9e-12 across the entries of the next row and Burin; sigma_p: none found | Burin table checked (9e-12, 3.8e-14); primaries not verified |
+| EH6/7 (`literature_kinetic`, `radmanovac_calibrated*`) | 1e-13 | 3.8e-14 | emission-consistent at 1.60 eV (`MECHANISMS.md` section 4); sigma_p: Burin | 6e-14 to 2e-13 emission-consistent; Hazdra SSP 242 (2016) 421: 3e-13 at 1.64 eV | repo (Hazdra); not a capture measurement |
+| deep acceptor (`radmanovac_calibrated_deep_acceptor`) | 1e-14 | 1e-14 | assumed (`trap_presets.deep_acceptor_trap`) | unmeasured | not verified |
+
+(1) The Z1/Z2 and 1e-13 EH6/7 numbers are EMISSION cross sections used also for capture
+(detailed balance, one sigma per level). `arrhenius_sigma` converts Capan's A into this
+code's v_th N_C prefactor, so sigma_n is about 1.6x Capan's apparent value. The largest
+gap is Z2(=/0): 1.02e-14 used against 2e-16 (prefactor of the direct capture measurement,
+lower still with its barrier).
+
+`compute_single_defect_params` only derives an effective sigma from the
+`RadiationDamageParams` rows. Lab-only trial levels (EH4 6e-14, EH5 5e-15 / 5e-14) are
+in no preset.
