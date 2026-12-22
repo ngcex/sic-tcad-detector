@@ -124,3 +124,58 @@ def test_finite_sv_cauchy_chord_length_uses_the_width():
     assert rect.metadata["l_bar_um"] != default.metadata["l_bar_um"]
     with pytest.raises(ValueError, match="chord_model"):
         run_microdosimetry(DeviceConfig(), mc_csv_path=str(MC_CSV_PATH), chord_model="x")
+
+
+# ------------------------------------------------------- opt-in detector response
+def _events(n=4000, seed=1):
+    rng = np.random.default_rng(seed)
+    e = rng.uniform(20.0, 200.0, n)
+    rows = "".join(f"{i},0,0,0,{v!r}\n" for i, v in enumerate(e.tolist()))
+    return e, "event_id,x,y,z,edep\n" + rows
+
+
+def _run(csv, **kw):
+    import io
+
+    return run_microdosimetry(DeviceConfig(), mc_csv_path=io.StringIO(csv), **kw)
+
+
+def test_constant_cce_and_kappa_scale_the_means():
+    _, csv = _events()
+    base = _run(csv)
+    for kw, factor in (
+        (dict(cce_interp=lambda let: 0.5), 0.5),
+        (dict(kappa_constant=0.4), 0.4),
+    ):
+        got = _run(csv, **kw)
+        assert got.metadata["y_F"] == pytest.approx(factor * base.metadata["y_F"], rel=1e-3)
+        assert got.metadata["y_D"] == pytest.approx(factor * base.metadata["y_D"], rel=1e-3)
+    assert "response" not in base.metadata
+    assert _run(csv, kappa_constant=0.4).metadata["response"]["kappa_constant"] == 0.4
+
+
+def test_threshold_removes_exactly_the_events_below_it():
+    e, csv = _events()
+    got = _run(csv, threshold_keV=50.0)
+    assert got.metadata["n_events"] == int(np.sum(e > 50.0))
+    assert got.metadata["response"]["n_below_threshold"] == int(np.sum(e <= 50.0))
+
+
+def test_electronic_noise_has_the_requested_width():
+    n = 20000
+    csv = "event_id,x,y,z,edep\n" + "".join(f"{i},0,0,0,100.0\n" for i in range(n))
+    base = _run(csv)
+    enc = 500.0  # e- rms -> 3.9 keV
+    got = _run(csv, enc_electrons=enc, seed=3)
+    sigma = enc * 7.8e-3
+    l_bar = base.metadata["l_bar_um"]
+    # y_D / y_F = 1 + (sigma / mean)^2 for the noisy delta line (binning ~1e-4)
+    ratio = got.metadata["y_D"] / got.metadata["y_F"] - base.metadata["y_D"] / base.metadata["y_F"]
+    assert got.metadata["y_F"] == pytest.approx(100.0 / l_bar, rel=2e-2)
+    assert ratio == pytest.approx((sigma / 100.0) ** 2, abs=5e-4)
+
+
+def test_particle_energy_without_a_kappa_source_is_refused():
+    _, csv = _events(10)
+    with pytest.raises(ValueError, match="kappa"):
+        _run(csv, particle_energy_MeV=62.0)

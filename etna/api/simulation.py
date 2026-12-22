@@ -51,7 +51,12 @@ from etna.core.devsim_reset import reset_devsim_fully, delete_device_and_mesh
 from etna.core.drift_diffusion import seeded_bias
 from etna.core.flash_recombination import cce_vs_dose_rate, flash_engine_reason
 from etna.core.mc_coupling import load_mc_events_csv
-from etna.core.microdosimetry import lineal_energy_spectrum, mean_chord_length
+from etna.core.mc_response import pulse_heights
+from etna.core.microdosimetry import (
+    lineal_energy_spectrum,
+    mean_chord_length,
+    tissue_equivalence_correction,
+)
 from etna.core.poisson import extract_electric_field
 from etna.core.temperature_sweep import sweep_cce_vs_temperature
 from etna.core.transient import transient_cce_vs_dose_rate
@@ -2668,6 +2673,15 @@ def run_microdosimetry(
     sv_width_um: float = 100.0,
     sv_depth_um: "float | None" = None,
     chord_model: str = "cauchy",
+    *,
+    cce_interp=None,
+    fano: "float | None" = None,
+    enc_electrons: float = 0.0,
+    threshold_keV: float = 0.0,
+    seed: int = 0,
+    kappa_table: "dict | None" = None,
+    kappa_constant: "float | None" = None,
+    particle_energy_MeV: "float | None" = None,
 ) -> SimResult:
     """Compute an ICRU-36 lineal energy spectrum from MC events (bucket-c).
 
@@ -2719,6 +2733,16 @@ def run_microdosimetry(
         itself, which neither model gives. With the "cauchy" model y scales by
         2 t / l_bar (x1.2 for the 100 x 100 x 10 um SV) relative to the slab value.
 
+    cce_interp, fano, enc_electrons, threshold_keV, seed
+        Opt-in detector response per EVENT (``etna.core.mc_response.pulse_heights``,
+        LET = energy / sv_thickness_um): CCE(LET), pair statistics, electronic noise
+        (rms e-) and the threshold on the measured SiC energy. Defaults: the ideal
+        detector (the spectrum of the deposited energies).
+    kappa_table, kappa_constant, particle_energy_MeV
+        Opt-in SiC -> water conversion of y
+        (``etna.core.microdosimetry.tissue_equivalence_correction``; scalar primary
+        kinetic energy), applied after the threshold.
+
     Returns
     -------
     SimResult
@@ -2768,6 +2792,50 @@ def run_microdosimetry(
     if not np.any(collected_energies_keV > 0):
         raise ValueError("no event in the MC events CSV deposits any energy")
 
+    if particle_energy_MeV is not None and kappa_table is None:
+        raise ValueError("particle_energy_MeV needs a kappa_table")
+    response = {}
+    if (
+        cce_interp is not None
+        or fano is not None
+        or enc_electrons != 0.0
+        or threshold_keV != 0.0
+    ):
+        pulses = pulse_heights(
+            collected_energies_keV,
+            let_mode="thickness",
+            sv_thickness_um=sv_thickness_um,
+            cce_interp=cce_interp,
+            fano=fano,
+            enc_electrons=enc_electrons,
+            threshold_keV=threshold_keV,
+            seed=seed,
+        )
+        collected_energies_keV = pulses["measured_keV"][pulses["triggered"]]
+        if collected_energies_keV.size == 0:
+            raise ValueError("no event is above the threshold")
+        response = {
+            "cce_applied": cce_interp is not None,
+            "fano": fano,
+            "enc_electrons": float(enc_electrons),
+            "threshold_keV": float(threshold_keV),
+            "seed": seed,
+            "n_below_threshold": int((~pulses["triggered"]).sum()),
+            "n_cce_clamped": pulses["n_clamped"],
+        }
+    if kappa_table is not None or kappa_constant is not None:
+        kappa_kw = {"kappa_table": kappa_table}
+        if kappa_constant is not None:
+            kappa_kw["kappa_constant"] = kappa_constant
+        # y is linear in the energy, so kappa applies to the energies directly
+        collected_energies_keV = tissue_equivalence_correction(
+            collected_energies_keV,
+            particle_energy_MeV=particle_energy_MeV,
+            **kappa_kw,
+        )
+        response["kappa_constant"] = kappa_constant
+        response["particle_energy_MeV"] = particle_energy_MeV
+
     if chord_model == "cauchy":
         l_bar = mean_chord_length(
             sv_thickness_um, sv_width_um=sv_width_um, sv_depth_um=sv_depth_um
@@ -2791,6 +2859,7 @@ def run_microdosimetry(
             "n_events": spec["n_events"],
             "n_zero_events": spec["n_zero"],  # excluded from f(y)
             "n_out_of_range": spec["n_out_of_range"],
+            **({"response": response} if response else {}),
         },
         mesh=None,
     )
