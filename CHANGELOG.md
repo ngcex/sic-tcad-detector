@@ -28,6 +28,9 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 - `scripts/geant4_microdosimeter.py` and the optional extra `geant4` (`geant4-pybind`): a
   minimal Geant4 11.5 simulation of the SiC sensitive volume that writes the event CSV of
   `run_microdosimetry`. First Geant4 check of the ETNA sampler (62 MeV protons).
+- `scripts/geant4_alpha_source.py` (extra `geant4`): energy of ²⁴¹Am or mixed-source alphas
+  at the epi after cover foil, gap, metal, passivation and p+, with the depth-dose in SiC.
+  Code-to-code checks against ASTAR and the GATE simulation of arXiv:2210.08570.
 - `run_microdosimetry(chord_model="normal")` and the same choice on the Microdosimetry page:
   l̄ = thickness, for a beam along the thickness. The default stays `"cauchy"`. The
   `microdosimetry` UQ observable accepts it too and refuses an unknown `chord_model` (it

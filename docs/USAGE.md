@@ -125,8 +125,9 @@ uv sync --extra dev --extra viz     # library + dev tools + optional animation/G
   On macOS manim's pycairo needs `brew install pkgconf cairo pango` first. Without
   `viz`, the Export page hides the animation section and the GDS button, and the
   matching tests skip themselves.
-- `geant4` (optional) adds `geant4-pybind` for `scripts/geant4_microdosimeter.py`
-  (section 6, "Geant4 event files"). Nothing in `etna/` or `app/` needs it.
+- `geant4` (optional) adds `geant4-pybind` for `scripts/geant4_microdosimeter.py` and
+  `scripts/geant4_alpha_source.py` (section 6, "Geant4 event files" and "Geant4 alpha
+  source"). Nothing in `etna/` or `app/` needs it.
 - **Always sync with `--extra dev`.** A plain `uv sync` installs no extras and removes
   pytest from `.venv`. `uv run pytest` can then fall through to a system pytest with the
   wrong interpreter (audit C-15).
@@ -1613,6 +1614,46 @@ clipped), 5e7 primaries each (5.6e6 events in the SV, about 1300 of them above 2
 - **Only an experiment can settle** which hadronic model is right for these rare events, and how much
   of the charge of a short, dense heavy-recoil track is collected. The table assumes full
   collection; recombination in such tracks would lower the full value most.
+
+#### Geant4 alpha source (`scripts/geant4_alpha_source.py`, same extra)
+
+The energy of the alphas when they enter the epi, after source cover, gap, metal,
+passivation and p+. Every thickness is an option; a layer you do not give is absent.
+
+```bash
+uv run python scripts/geant4_alpha_source.py --output-prefix am241   # 8 mm of air, bare SiC
+uv run python scripts/geant4_alpha_source.py --output-prefix mine --source mixed \
+    --foil G4_Au:1.4 --gap-mm 8.5 --metal G4_Al:0.235 --p-plus-um 0.3 \
+    --passivation Si3N4:0.1 G4_SILICON_DIOXIDE:0.05 --source-diameter-mm 8
+```
+
+- **Output.** Mean and most probable arriving energy (printed), `mine_spectrum.csv` and
+  `mine_depth_dose.csv` (z from the SiC surface, p+ included), one set per nuclide.
+  `mixed` is ²³⁹Pu / ²⁴¹Am / ²⁴⁴Cm with equal activities; lines from LNHB / DDEP.
+- **Use: one CCE point.** Measure the alpha peak with a charge-calibrated chain. CCE =
+  (peak charge × E_pair / q) / most probable arriving energy, at that bias. The charge
+  calibration and E_pair must not come from the same peak, or the CCE is 1 by construction. For
+  the matching ETNA curve pass
+  `alpha_range_um = 1e4 * csda_range_cm("alpha", "sic", E)` (`etna.core.stopping_power`)
+  to `run_cce_tilted_alpha`. If the p+ also collects, the CCE from this energy is too high.
+- **Emission.** By default all alphas are at normal incidence (a collimated source).
+  `--source-diameter-mm` makes an isotropic disc facing `--detector-width-mm`: the slanted
+  paths lower the peak by about 0.08 MeV in the geometry below.
+- **Not modelled:** self-absorption in the source, collimator, tilt, channeling, charge
+  collection. The Si₃N₄ density (3.17 g/cm³, bulk) is an assumption.
+
+Checks (2e4 alphas, tolerances fixed beforehand; energy balance within 1e-5 in all):
+
+| ²⁴¹Am through | quantity | result (MeV) | reference (MeV) | gate |
+| ------------- | -------- | ------------ | --------------- | ---- |
+| 8 mm of air | mean | 4.757 (most probable 4.763) | 4.765, ASTAR, main line only | ± 0.03, pass |
+| Gaggl et al., arXiv:2210.08570 | most probable | 3.86 (metal all Al), 3.79 (all W) | 3.83, their GATE simulation | ± 0.10, pass |
+
+**These are code-to-code checks, not measurements.** GATE is Geant4, and `G4_AIR` carries the
+ASTAR stopping data. The Gaggl case uses their printed 8 mm source, 1.4 µm Au, 8.5 mm of air,
+100 nm Si₃N₄, 50 nm SiO₂ and 3 mm diode. They print the 235 nm Ti/Al/Ti/W metal without
+its split, hence the two bounds, and neither collimator dimensions nor a p+ thickness:
+both are left out here. At normal incidence, all-Al metal gives 3.93, just outside the band.
 
 ### Batches and sweeps
 

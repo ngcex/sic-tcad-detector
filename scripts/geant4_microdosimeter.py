@@ -64,9 +64,7 @@ class Detector(g4.G4VUserDetectorConstruction):
     def Construct(self):
         nist = g4.G4NistManager.Instance()
         vacuum = nist.FindOrBuildMaterial("G4_Galactic")
-        sic = g4.G4Material("SiC", SiC4H_Parameters().rho * g4.g / g4.cm3, 2)
-        sic.AddElement(nist.FindOrBuildElement("Si"), 1)
-        sic.AddElement(nist.FindOrBuildElement("C"), 1)
+        sic = compound("SiC", SiC4H_Parameters().rho, Si=1, C=1)
 
         half_xy, half_z = self.width / 2, self.thickness / 2
         outer_xy, outer_z = half_xy + self.surround, half_z + self.surround
@@ -85,6 +83,15 @@ class Detector(g4.G4VUserDetectorConstruction):
         self.scorer = Scorer(self.writer)
         g4.G4SDManager.GetSDMpointer().AddNewDetector(self.scorer)
         self.sv.SetSensitiveDetector(self.scorer)
+
+
+def compound(name, density, **atoms):
+    """Material of ``density`` (g/cm3) from its chemical formula, e.g. Si=1, C=1."""
+    material = g4.G4Material(name, density * g4.g / g4.cm3, len(atoms))
+    for symbol, n in atoms.items():
+        element = g4.G4NistManager.Instance().FindOrBuildElement(symbol)
+        material.AddElement(element, n)
+    return material
 
 
 def place(name, material, half_xy, half_z, mother, z):
@@ -149,33 +156,39 @@ class Actions(g4.G4VUserActionInitialization):
         self.SetUserAction(self.beam)
 
 
+def run_beam(detector, hadronic, make_actions, seed, events, commands=()):
+    """One Geant4 run (one per process). ``make_actions`` is called once the particles
+    exist; ``commands`` are UI commands applied before the initialisation."""
+    g4.G4Random.setTheSeed(seed)
+    run = g4.G4RunManagerFactory.CreateRunManager(g4.G4RunManagerType.SerialOnly)
+    run.SetUserInitialization(detector)
+    physics = Physics(hadronic)
+    run.SetUserInitialization(physics)
+    physics.ConstructParticle()
+    actions = make_actions()
+    run.SetUserInitialization(actions)
+
+    for command in ("/process/em/verbose 0", "/process/had/verbose 0", *commands):
+        g4.G4UImanager.GetUIpointer().ApplyCommand(command)
+    run.Initialize()
+    run.BeamOn(events)
+
+
 def simulate(args, writer):
     width, thickness = args.sv_width_um * g4.um, args.sv_thickness_um * g4.um
     surround = args.surround_um * g4.um
 
-    g4.G4Random.setTheSeed(args.seed)
-    run = g4.G4RunManagerFactory.CreateRunManager(g4.G4RunManagerType.SerialOnly)
-    detector = Detector(width, thickness, surround, writer)
-    run.SetUserInitialization(detector)
-    physics = Physics(args.hadronic)
-    run.SetUserInitialization(physics)
-    physics.ConstructParticle()
-    particle = g4.G4ParticleTable.GetParticleTable().FindParticle(args.particle)
-    if particle is None:
-        raise SystemExit(f"Geant4 has no particle named {args.particle!r}")
-    beam = (particle, args.energy_MeV * g4.MeV, width / 2 + surround, -surround)
-    actions = Actions(beam)
-    run.SetUserInitialization(actions)
+    def make_actions():
+        particle = g4.G4ParticleTable.GetParticleTable().FindParticle(args.particle)
+        if particle is None:
+            raise SystemExit(f"Geant4 has no particle named {args.particle!r}")
+        energy = args.energy_MeV * g4.MeV
+        return Actions((particle, energy, width / 2 + surround, -surround))
 
-    for command in (
-        "/process/em/verbose 0",
-        "/process/had/verbose 0",
-        # the UI command, because SetDefaultCutValue() in Python is reset by Initialize()
-        f"/run/setCut {CUT_FRACTION * min(width, thickness) / g4.um} um",
-    ):
-        g4.G4UImanager.GetUIpointer().ApplyCommand(command)
-    run.Initialize()
-    run.BeamOn(args.events)
+    # the UI command, because SetDefaultCutValue() in Python is reset by Initialize()
+    cut = f"/run/setCut {CUT_FRACTION * min(width, thickness) / g4.um} um"
+    detector = Detector(width, thickness, surround, writer)
+    run_beam(detector, args.hadronic, make_actions, args.seed, args.events, [cut])
 
 
 def parse_args():
