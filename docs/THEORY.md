@@ -1563,14 +1563,17 @@ y_F = \frac{\langle\epsilon\rangle}{\bar l},\qquad y_D = \frac{\langle\epsilon^2
 
 (delta method, $`m_{1,2}`$ the sample means of $`y`$, $`y^2`$, $`v`$ their variances, $`c_{12}`$ their
 covariance); `adaptive_lineal_energy` samples until both relative errors are below a target.
+`run_microdosimetry` reports these errors next to its binned means. $`\mathrm{var}(y_D)`$ contains the
+fourth moment of $`\epsilon`$: with rare high-energy events (nuclear reactions) it rests on the same few
+events as $`y_D`$, so it is itself unreliable, and too small in a sample that has none of them.
 
 ### 14.2 Mean chord length
 
 `mean_chord_length`: Cauchy's theorem for a convex body under isotropic (µ-random) irradiation,
 $`\bar l = 4V/S`$, for a rectangular SV $`w\times t\times d`$:
 $`\bar l = 4wtd/[2(wt+wd+td)]`$; without width and depth the slab limit $`\bar l = 2t`$.
-`run_microdosimetry(chord_model="cauchy" | "slab")` chooses (depth defaults to the width).
-For a parallel beam the event chord is $`t/\cos\theta`$ (`mc_response`, `irradiation="normal"` or an
+`run_microdosimetry(chord_model="cauchy" | "slab" | "normal")` chooses (depth defaults to the
+width); `"normal"` is $`\bar l = t`$, a beam along the thickness. For a parallel beam the event chord is $`t/\cos\theta`$ (`mc_response`, `irradiation="normal"` or an
 angle), and the MC sampler returns each event's own chord. Using the isotropic $`\bar l`$ for a
 normally incident beam is a convention, not geometry; the choice changes $`y`$ by $`\bar l`$ ratios
 (16.67 vs 10 µm for 100 × 100 × 10 µm).

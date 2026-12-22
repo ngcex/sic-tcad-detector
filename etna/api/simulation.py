@@ -57,10 +57,9 @@ from etna.core.flash_recombination import (
 from etna.core.generation_profiles import dose_rate_to_generation
 from etna.core.schottky import saturation_current_density
 from etna.core.mc_coupling import load_mc_events_csv
-from etna.core.mc_response import pulse_heights
+from etna.core.mc_response import chord_model_l_bar_um, lineal_moments, pulse_heights
 from etna.core.microdosimetry import (
     lineal_energy_spectrum,
-    mean_chord_length,
     tissue_equivalence_correction,
 )
 from etna.core.poisson import extract_electric_field
@@ -2848,6 +2847,12 @@ def run_transient(
     )
 
 
+# run_microdosimetry counts the rare events above this multiple of y_F. For
+# 62 MeV protons in 10 um of SiC it is 280 keV, twice the largest single delta ray (139 keV):
+# what lies above is almost all nuclear.
+HIGH_Y_FACTOR = 10.0
+
+
 def run_microdosimetry(
     config: DeviceConfig,
     mc_csv_path: "str | os.PathLike | IO",
@@ -2903,7 +2908,7 @@ def run_microdosimetry(
     sv_depth_um : float, optional
         Sensitive-volume depth (um), finite and > 0. Default None = ``sv_width_um``
         (square footprint).
-    chord_model : {"cauchy", "slab"}
+    chord_model : {"cauchy", "slab", "normal"}
         Mean chord length l_bar of the lineal energy y = epsilon / l_bar.
         ``"cauchy"`` (default since 2026-10-20, audit-v7 D-15): Cauchy's theorem for
         the finite box, l_bar = 4 V / S with V = w t d, S = 2 (w t + w d + t d)
@@ -2911,8 +2916,8 @@ def run_microdosimetry(
         17.65 um for 150 x 150 x 10 um. ``"slab"``: the infinite-slab limit
         l_bar = 2 t (20 um at t = 10 um; the value used before 2026-10-20, when the
         width had no effect). Both are mean chords for ISOTROPIC (mu-randomness)
-        irradiation of a convex body; for a normally incident beam the chord is t
-        itself, which neither model gives. With the "cauchy" model y scales by
+        irradiation of a convex body. ``"normal"``: a beam along the thickness,
+        l_bar = t (10 um), whatever the footprint. With the "cauchy" model y scales by
         2 t / l_bar (x1.2 for the 100 x 100 x 10 um SV) relative to the slab value.
 
     cce_interp, fano, enc_electrons, threshold_keV, seed
@@ -2934,6 +2939,12 @@ def run_microdosimetry(
         y=y*d(y) (the dose-weighted representation per design spec 3.4),
         metadata contains "y_F", "y_D" (frequency-/dose-mean lineal energy),
         "f_y" (frequency distribution), and "l_bar_um" (mean chord length).
+        "se_y_F", "se_y_D": standard errors of the means over the events of the
+        spectrum (``etna.core.mc_response.lineal_moments``; NaN for one event).
+        "n_high_y": events with y > 10 y_F, "high_y_share_of_y_D": their share of
+        sum(y^2), the numerator of y_D. When a handful of events carries much of y_D,
+        se_y_D is itself unreliable: it is estimated from those same events, and a
+        sample that by chance has none of them gives a low y_D with a small error.
 
     Raises
     ------
@@ -2954,10 +2965,8 @@ def run_microdosimetry(
     ):
         if not (np.isfinite(value) and value > 0):
             raise ValueError(f"{name} must be finite and > 0 (got {value!r})")
-    if chord_model not in ("cauchy", "slab"):
-        raise ValueError(
-            f"chord_model must be 'cauchy' or 'slab' (got {chord_model!r})"
-        )
+    sv_dimensions_um = (sv_width_um, sv_depth_um, sv_thickness_um)
+    l_bar = chord_model_l_bar_um(chord_model, sv_dimensions_um)
 
     # Bucket-c: no TCAD solve at all. Load per-step events, aggregate to
     # per-event collected energy (this sum-by-event_id has no core analog).
@@ -3020,13 +3029,12 @@ def run_microdosimetry(
         response["kappa_constant"] = kappa_constant
         response["particle_energy_MeV"] = particle_energy_MeV
 
-    if chord_model == "cauchy":
-        l_bar = mean_chord_length(
-            sv_thickness_um, sv_width_um=sv_width_um, sv_depth_um=sv_depth_um
-        )
-    else:
-        l_bar = mean_chord_length(sv_thickness_um)
     spec = lineal_energy_spectrum(collected_energies_keV, l_bar)
+    # the events in f(y): same y range as the binned means
+    y, edges = spec["y_values"], spec["bin_edges"]
+    y = y[(y >= edges[0]) & (y <= edges[-1])]
+    moments = lineal_moments(y, 1.0)
+    high = y[y > HIGH_Y_FACTOR * spec["y_F"]]
 
     return SimResult(
         config=config,
@@ -3039,7 +3047,11 @@ def run_microdosimetry(
             "f_y": spec["f_y"],
             "l_bar_um": l_bar,
             "chord_model": chord_model,
-            "sv_dimensions_um": (sv_width_um, sv_depth_um, sv_thickness_um),
+            "sv_dimensions_um": sv_dimensions_um,
+            "se_y_F": moments["se_y_F"],
+            "se_y_D": moments["se_y_D"],
+            "n_high_y": int(high.size),
+            "high_y_share_of_y_D": float(np.sum(high**2) / np.sum(y**2)),
             "n_events": spec["n_events"],
             "n_zero_events": spec["n_zero"],  # excluded from f(y)
             "n_out_of_range": spec["n_out_of_range"],

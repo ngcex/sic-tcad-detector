@@ -568,15 +568,14 @@ def eval_microdosimetry(config, values, space, *, mc_csv_path=None, sv_width_um=
     exact event moments y_F = <eps>/l, y_D = <eps^2>/(<eps> l) (the facade's binned
     values differ by the 50-bins-per-decade histogram); SV thickness = the epi thickness.
     The deposits are held fixed (events not re-transported for each thickness)."""
-    from etna.core.microdosimetry import mean_chord_length
+    from etna.core.mc_response import chord_model_l_bar_um
 
     e = _event_energies(mc_csv_path)
     m1, m2 = e.mean(), (e**2).mean()
     configs, _ = sample_configs(config, values, space, 0)
     depth = sv_width_um if sv_depth_um is None else sv_depth_um
     lbar = np.array([
-        mean_chord_length(c.epi_thickness_um, sv_width_um=sv_width_um, sv_depth_um=depth)
-        if chord_model == "cauchy" else mean_chord_length(c.epi_thickness_um)
+        chord_model_l_bar_um(chord_model, (sv_width_um, depth, c.epi_thickness_um))
         for c in configs
     ])  # fmt: skip
     Y = np.column_stack([m1 / lbar, (m2 / m1) / lbar])

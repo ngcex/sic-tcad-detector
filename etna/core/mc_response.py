@@ -21,6 +21,7 @@ import math
 
 import numpy as np
 
+from etna.core.microdosimetry import mean_chord_length
 from etna.core.sic_material import SiC4H_Parameters
 
 E_PAIR_SIC_EV = SiC4H_Parameters().E_pair_eV
@@ -82,6 +83,21 @@ def default_l_bar_um(sv_um, irradiation):
         return t
     th = math.radians(float(irradiation))
     return V / (wx * wy * math.cos(th) + wy * t * math.sin(th))
+
+
+def chord_model_l_bar_um(chord_model, sv_um):
+    """Mean chord (um) of the SV (width, depth, thickness) for a ``chord_model`` of
+    ``run_microdosimetry``: "cauchy" 4V/S, "slab" 2t (both isotropic), "normal" t."""
+    width, depth, thickness = sv_um
+    if chord_model == "cauchy":
+        return mean_chord_length(thickness, sv_width_um=width, sv_depth_um=depth)
+    if chord_model == "slab":
+        return mean_chord_length(thickness)
+    if chord_model == "normal":
+        return default_l_bar_um(sv_um, "normal")
+    raise ValueError(
+        f"chord_model must be 'cauchy', 'slab' or 'normal' (got {chord_model!r})"
+    )
 
 
 def adaptive_lineal_energy(
