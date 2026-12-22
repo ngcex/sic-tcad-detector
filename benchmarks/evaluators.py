@@ -727,6 +727,32 @@ def an_schottky_emission_devsim():
     return _schottky_emission("devsim")
 
 
+def schottky_wkb_current(phi, E, T):
+    """Numerical triangular-barrier WKB integral in SI, independent of the closed form:
+    J = A* T / k  int T(eps) ln(1 + exp(-(eps - E_F) / kT)) d eps, unit transmission above
+    the barrier top (Hatakeyama, arXiv:2611.32146, Eqs. 2 and 4)."""
+    from etna.core.schottky import TUNNELLING_MASS
+
+    q, hbar = 1.602e-19, 1.054571817e-34  # the solvers' rounded q
+    kT, m = 1.380649e-23 * T, TUNNELLING_MASS * 9.1093837e-31
+    b = phi * q / kT
+    eps = np.linspace(-60.0, b + 60.0, 200_001)  # energy above E_F, in kT
+    depth = np.clip(b - eps, 0.0, None) * kT  # J, below the barrier top
+    G = 4 * np.sqrt(2 * m) * depth**1.5 / (3 * hbar * q * E * 100)
+    y = np.exp(-G) * np.logaddexp(0.0, -eps)
+    return 146.0 * T**2 * np.trapezoid(y, eps)
+
+
+def an_schottky_tfe_wkb():
+    """Opt-in thermionic-field emission closed form at 1 MV/cm vs the WKB integral."""
+    from etna.core.schottky import reverse_leakage
+
+    phi, E, T = 1.32, 1e6, 300.0
+    return {"S": float(reverse_leakage(phi, E, T, "tfe")),
+            "D": float(schottky_wkb_current(phi, E, T)),
+            "details": {"J_te": float(reverse_leakage(phi, E, T))}}  # fmt: skip
+
+
 def an_pulse_cce_hecht():
     """pulse_cce (independent single-carrier trapping, Ramo charge) in a uniform-field
     slab (10 um, 100 V), constant tau_n and tau_p, carriers generated at x0 = 0.3 L vs

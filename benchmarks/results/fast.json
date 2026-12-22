@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T20:22:26+0100",
+ "generated": "2026-12-22T21:02:18+0100",
  "environment": {
   "python": "3.13.18",
   "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
@@ -11,7 +11,7 @@
   "devsim": "2.10.0",
   "uv_lock_sha256": "b855101a889ff9e1"
  },
- "wall_s": 12.66,
+ "wall_s": 28.93,
  "n_failed": 0,
  "rows": [
   {
@@ -34,7 +34,7 @@
     "V_bi": 2.959854209477456,
     "V": -40.0
    },
-   "runtime_s": 0.336
+   "runtime_s": 0.37
   },
   {
    "id": "AN-MS-ND",
@@ -74,7 +74,7 @@
    "details": {
     "V_fd_no_kT": 6.426227402555222
    },
-   "runtime_s": 0.007
+   "runtime_s": 0.008
   },
   {
    "id": "AN-MCINTYRE-AB",
@@ -95,7 +95,7 @@
    "details": {
     "I_n": 0.4999999999999992
    },
-   "runtime_s": 0.008
+   "runtime_s": 0.535
   },
   {
    "id": "AN-MCINTYRE-N",
@@ -133,7 +133,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.02
+   "runtime_s": 0.024
   },
   {
    "id": "AN-HECHT",
@@ -175,7 +175,7 @@
     "uniform_generation": 0.41107815210026316,
     "uniform_generation_hecht": 0.41136245506968333
    },
-   "runtime_s": 0.011
+   "runtime_s": 0.354
   },
   {
    "id": "AN-SCHOTTKY-TE",
@@ -221,7 +221,28 @@
     "v_R_over_v_D": 0.03575627903414969,
     "J_generation": 2.77855714605239e-10
    },
-   "runtime_s": 0.069
+   "runtime_s": 0.075
+  },
+  {
+   "id": "AN-SCHOTTKY-TFE",
+   "status": "VERIFIED",
+   "quantity": "opt-in thermionic-field emission current density, 1.32 eV, 1 MV/cm, 300 K",
+   "unit": "A/cm^2",
+   "metric": "rel",
+   "tolerance": 0.05,
+   "speed": "fast",
+   "reference_source": "WKB integral with Fermi-Dirac supply, triangular barrier, m_tun = 0.31 m0 (Hatakeyama, arXiv:2611.32146, sec. 2-3)",
+   "u_D": null,
+   "golden_E": null,
+   "S": 4.942014960329465e-12,
+   "D": 4.922425155293597e-12,
+   "E": 0.003979706022508189,
+   "ok": true,
+   "verdict": "ok",
+   "details": {
+    "J_te": 8.831125639324139e-16
+   },
+   "runtime_s": 0.004
   },
   {
    "id": "AN-SRH-GEN",
@@ -261,7 +282,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.015
+   "runtime_s": 7.098
   },
   {
    "id": "AN-MEAN-DEP",
@@ -299,7 +320,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.626
+   "runtime_s": 0.793
   },
   {
    "id": "AN-FV2D-ORDER",
@@ -325,7 +346,7 @@
     ],
     "geometric_mesh_error_V": 8.881784197001252e-16
    },
-   "runtime_s": 0.012
+   "runtime_s": 0.168
   },
   {
    "id": "CC-CV-DEVSIM",
@@ -347,7 +368,7 @@
     "max_rel_dC": 3.955111849140991e-08,
     "max_rel_dW": 8.881784197001252e-16
    },
-   "runtime_s": 0.787
+   "runtime_s": 0.921
   },
   {
    "id": "CC-CCE-DEVSIM",
@@ -373,7 +394,7 @@
      0.9998467478974488
     ]
    },
-   "runtime_s": 0.17
+   "runtime_s": 0.199
   },
   {
    "id": "CC-DARK-DEVSIM",
@@ -401,7 +422,7 @@
      2.4872344065363266e-11
     ]
    },
-   "runtime_s": 0.127
+   "runtime_s": 0.143
   },
   {
    "id": "CC-E2D-PSI",
@@ -422,7 +443,7 @@
    "details": {
     "max_rel_dE": 7.650546356301557e-15
    },
-   "runtime_s": 0.879
+   "runtime_s": 1.257
   },
   {
    "id": "CC-FV2D-MESA",
@@ -441,7 +462,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.096
+   "runtime_s": 1.761
   },
   {
    "id": "CC-FV2D-E2D",
@@ -460,7 +481,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.211
+   "runtime_s": 2.705
   },
   {
    "id": "CC-AVAL-MCINTYRE",
@@ -483,7 +504,7 @@
     "M": 34.486325277508335,
     "V": 2203.522991057647
    },
-   "runtime_s": 0.045
+   "runtime_s": 0.735
   },
   {
    "id": "CC-CSDA-P62",
@@ -502,7 +523,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.005
+   "runtime_s": 0.004
   },
   {
    "id": "CC-CSDA-A55",
@@ -562,7 +583,7 @@
     "n_points": 208,
     "max_abs_um": 0.0361303388288583
    },
-   "runtime_s": 0.026
+   "runtime_s": 0.03
   },
   {
    "id": "CA-W-LABEL-0",
@@ -581,7 +602,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.199
+   "runtime_s": 0.21
   },
   {
    "id": "CA-W-LABEL-10",
@@ -659,7 +680,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.875
+   "runtime_s": 1.898
   },
   {
    "id": "CA-HATAKEYAMA-1E17",
@@ -678,7 +699,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.026
+   "runtime_s": 0.19
   },
   {
    "id": "CA-BRUZZI-W40-MATCHED",
@@ -700,7 +721,7 @@
     "W_at_minus40_um": 4.330311583842153,
     "V_bi_pn": 2.9318857589384497
    },
-   "runtime_s": 0.012
+   "runtime_s": 0.013
   },
   {
    "id": "CA-BRUZZI-W40-RAW",
@@ -719,7 +740,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.012
+   "runtime_s": 0.014
   },
   {
    "id": "CA-TILTED-TAU-SCALE",
@@ -757,7 +778,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.023
+   "runtime_s": 0.026
   },
   {
    "id": "VA-NIWA-1E17",
@@ -776,7 +797,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.022
+   "runtime_s": 0.026
   },
   {
    "id": "VA-SIC-STOPPING-HE",
@@ -822,7 +843,7 @@
      "stated": 0.04
     }
    },
-   "runtime_s": 0.0
+   "runtime_s": 0.001
   },
   {
    "id": "VA-SIC-STOPPING-H",
@@ -886,7 +907,7 @@
     "I_peak_A": 0.08021441471219785,
     "cce_pulse": 0.9999269438878953
    },
-   "runtime_s": 3.409
+   "runtime_s": 3.787
   },
   {
    "id": "EF-PHOTONS-KNEE",
@@ -907,7 +928,7 @@
    "details": {
     "n_points": 13
    },
-   "runtime_s": 0.002
+   "runtime_s": 0.001
   },
   {
    "id": "EF-TILTED-ALPHA-RMS",
@@ -928,7 +949,7 @@
    "details": {
     "model_at_0V": 0.9927941045544816
    },
-   "runtime_s": 0.03
+   "runtime_s": 0.035
   },
   {
    "id": "EF-TILTED-ALPHA-0V",
@@ -987,7 +1008,7 @@
    "details": {
     "uniform": 0.5565296853991822
    },
-   "runtime_s": 0.547
+   "runtime_s": 1.122
   },
   {
    "id": "EF-GAGGL-PULSE-ALPHA-5E14",
@@ -1017,7 +1038,7 @@
      0.2545818026593566
     ]
    },
-   "runtime_s": 2.102
+   "runtime_s": 2.358
   },
   {
    "id": "EF-GAGGL-PULSE-ALPHA-1E15",
@@ -1068,7 +1089,7 @@
    "details": {
     "kappa_neq_per_n": 1.5353288004329284
    },
-   "runtime_s": 0.098
+   "runtime_s": 0.116
   },
   {
    "id": "EF-DENAPOLI-LOSS-131",
@@ -1111,7 +1132,7 @@
     "sic_per_water": 0.825,
     "uC_per_Gy_to_SiC": 0.4115714192868789
    },
-   "runtime_s": 0.867
+   "runtime_s": 0.932
   },
   {
    "id": "EF-MZ-ZERO-BIAS",
@@ -1147,7 +1168,7 @@
     "uC_per_Gy_0V": 0.01511119704951339,
     "uC_per_Gy_80V": 0.015278936143802985
    },
-   "runtime_s": 0.944
+   "runtime_s": 0.97
   }
  ]
 }

@@ -489,7 +489,7 @@ def render_device_sidebar() -> None:
         J_sat = float(saturation_current_density(cfg.schottky_barrier_eV, cfg.T))
         st.sidebar.caption(
             f"Schottky anode (opt-in): thermionic saturation current {J_sat:.2e} A/cm² "
-            "(A* 146 A cm⁻² K⁻², ideal contact: a lower bound of a real leakage). "
+            "(A* 146 A cm⁻² K⁻², ideal uniform contact: a lower bound for this barrier). "
             "Solver cross-check only, not validated against a measurement."
         )
     if cfg.half_width_um is None:

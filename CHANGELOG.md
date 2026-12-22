@@ -17,6 +17,12 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 - Measured CCE-vs-bias input: `etna.measurements.load_cce_csv` / `compare_cce`, template
   `cce_template.csv` and a CCE tab on the Measurements page (no fit).
+- Opt-in field-dependent Schottky emission, API only: `barrier_lowering` and
+  `reverse_leakage(model="te"|"image_force"|"tfe")` in `etna/core/schottky.py`, applied to a
+  solved surface field; the solvers are unchanged. `"tfe"` is within 5 % of the numerical WKB
+  integral from 0.33 to 1.19 MV/cm (1.32 eV, 300 K), up to 11 % low below, refused above.
+  Registry row AN-SCHOTTKY-TFE. Not validated (`docs/USAGE.md` section 22). The "lower bound"
+  wording now says it holds for a given uniform barrier and A*.
 - Registry rows AN-PULSE-HECHT (pulse CCE vs two-carrier Hecht) and AN-SCHOTTKY-TE /
   AN-SCHOTTKY-TE-DEVSIM (Schottky emission current vs the closed form), all VERIFIED.
   `docs/USAGE.md` section 22 gives the size of the neglected image-force lowering.

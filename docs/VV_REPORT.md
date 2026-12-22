@@ -182,6 +182,7 @@ Other parity results, recorded but not re-run here:
 | AN-HECHT            | Hecht closed form vs quadrature                                               | +4.4e-9         | 1e-6  |
 | AN-PULSE-HECHT      | pulse-mode CCE vs two-carrier Hecht, constant τ, uniform field, off-centre generation | −1.7e-4 (abs) | 2e-3 |
 | AN-SCHOTTKY-TE / -DEVSIM | thermionic emission-diffusion current over a 0.9 eV barrier, −40 V | −4.4e-6 (both) | 5e-3 |
+| AN-SCHOTTKY-TFE | opt-in thermionic-field closed form vs numerical WKB integral, 1.32 eV, 1 MV/cm | +4.0e-3 | 5e-2 |
 | AN-SRH-GEN          | q n_i W_eff/(τ_n + τ_p), pure midgap SRH                                      | +6.9e-3         | 3e-2  |
 | AN-BOHR-VAR         | sampler variance vs ξ T_max (1 − β²/2), κ ≈ 22                                | +3.9e-2         | 0.2   |
 | AN-MEAN-DEP         | sampler mean vs CSDA integral                                                 | −5.0e-6         | 2e-3  |
@@ -254,6 +255,7 @@ Columns:
 | AN-PULSE-HECHT | **VERIFIED** | pulse-mode CCE, constant tau_n and tau_p, uniform field (10 um, 100 V), generation at x0 = 0.3 L | computed | see results | \|E\| <= 2e-03 (abs) | fast |
 | AN-SCHOTTKY-TE | **VERIFIED** | thermionic emission current density of a 0.9 eV Schottky anode at -40 V, uniform 1e15, 10 um (batched engine) [A/cm^2] | computed | see results | \|E\| <= 5e-03 (rel) | fast |
 | AN-SCHOTTKY-TE-DEVSIM | **VERIFIED** | as AN-SCHOTTKY-TE, devsim [A/cm^2] | computed | see results | \|E\| <= 5e-03 (rel) | fast |
+| AN-SCHOTTKY-TFE | **VERIFIED** | opt-in thermionic-field emission current density, 1.32 eV, 1 MV/cm, 300 K [A/cm^2] | computed | see results | \|E\| <= 5e-02 (rel) | fast |
 | AN-SRH-GEN | **VERIFIED** | midgap SRH generation current density at -40 V, p+/1e15/10 um, n_i inflated to 1e8 [A/cm^2] | computed | see results | \|E\| <= 3e-02 (rel) | fast |
 | AN-BOHR-VAR | **VERIFIED** | energy-loss variance, 5.486 MeV alpha, 2 um SiC (kappa ~ 22), 50k events, seed 2 [keV^2] | computed | see results | \|E\| <= 2e-01 (rel) | fast |
 | AN-MEAN-DEP | **VERIFIED** | mean energy deposit, same sample as AN-BOHR-VAR [keV] | computed | see results | \|E\| <= 2e-03 (rel) | fast |
