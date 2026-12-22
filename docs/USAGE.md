@@ -825,7 +825,8 @@ assumption). It reproduces the DC CCE on a pristine device. After irradiation it
 do not quote its numbers as predictions. Cause (demonstrated): electrons are trapped in
 62 ps by EH4 and holes in 1.4 ns, the reverse of what the data need, and no pair of
 trapping times in a uniform field fits the alpha and proton data at all fluences and
-biases ([VV_REPORT.md](VV_REPORT.md) section 5).
+biases ([VV_REPORT.md](VV_REPORT.md) section 5). In the app: **Radiation Damage**, "Charge collection"
+(default DC).
 
 **Main assumption (read before using numbers beyond compensation).** In a depleted
 region, steady-state occupancy empties both acceptors (emission times: Z1/2 about 40 ms,

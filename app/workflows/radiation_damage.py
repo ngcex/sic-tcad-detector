@@ -39,6 +39,7 @@ from etna.api.simulation import (
     damage_model_of,
     legacy_compensation_fluence,
 )
+from etna.core.physics_models import PhysicsModels
 from etna.core.radiation_damage import (
     DEFAULT_NIEL_CONVENTION,
     NIEL_CONVENTIONS,
@@ -52,6 +53,15 @@ DAMAGE_MODELS = {
     "Legacy carrier removal": "legacy",
     "Burin Table I traps (steady state)": True,
 }
+COLLECTION_MODES = {
+    "dc": "DC (steady state, default)",
+    "pulse": "Pulse (single event), NOT VALIDATED",
+}
+PULSE_WARNING = (
+    "Pulse mode is NOT VALIDATED and not predictive. Gsponer 2023 at 1e15 neq, "
+    "-1000 V: alpha CCE 0.37 simulated against 0.83 measured; uniform (proton-like) "
+    "generation at -400 V 0.52 against 0.30. See docs/VV_REPORT.md section 5."
+)
 from app.components.page_utils import (
     about,
     require_config,
@@ -207,6 +217,37 @@ def render() -> None:
     v_pre = float(st.session_state.get("rad_v_bias", -20.0))
     model, note = damage_model_of(run_cfg, proton_energy_MeV, V_bias=v_pre, **niel_kw)
     use_traps = model is not None
+    # pulse mode needs trap occupancies (core: _pulse_inputs)
+    pulse_ok = use_traps and model.lifetimes == "occupancy"
+    collection = st.selectbox(
+        "Charge collection",
+        list(COLLECTION_MODES),
+        format_func=COLLECTION_MODES.get,
+        key="rad_collection",
+        disabled=not pulse_ok,
+        help="DC: current-mode CCE. Pulse: one event, electrons and holes trapped "
+        "independently within the integration time, high-field mobility "
+        "(ishikawa2025). Needs a charged-trap damage model with occupancy lifetimes.",
+    )
+    if not pulse_ok:
+        collection = "dc"
+    pulse_kw = {}
+    if collection == "pulse":
+        st.warning(PULSE_WARNING)
+        integration_us = st.number_input(
+            "Integration time (µs)",
+            value=1.2,
+            min_value=0.0,
+            format="%g",
+            key="rad_integration_us",
+            help="Shaping time of the readout: a carrier re-emitted within it is not "
+            "lost. 1.2 µs: the Gsponer 2023 readout.",
+        )
+        pulse_kw = dict(
+            collection="pulse",
+            integration_time_s=integration_us * 1e-6,
+            models=PhysicsModels(high_field_mobility="ishikawa2025"),
+        )
     phi_c = compensation_fluence(run_cfg, proton_energy_MeV, V_bias=v_pre, **niel_kw)
     phi_legacy = legacy_compensation_fluence(cfg, proton_energy_MeV, **niel_kw)
     st.caption(
@@ -285,6 +326,8 @@ def render() -> None:
         # always recorded: a proton -> neutron switch must flag the result stale
         **niel,
         "V_bias": float(V_bias),
+        "charge collection": collection,
+        "integration time": pulse_kw.get("integration_time_s"),
     }
     if st.button("Run simulation"):
         if not (0 < fluence_min <= fluence_max):
@@ -301,6 +344,7 @@ def render() -> None:
                         V_bias=V_bias,
                         proton_energy_MeV=proton_energy_MeV,
                         **niel_kw,
+                        **pulse_kw,
                     )
                 st.session_state["damage_inputs"] = inputs
             except Exception as e:  # incl. devsim.error (not a RuntimeError)
@@ -358,6 +402,13 @@ def render() -> None:
                 "No valid fluence point: lower the fluence range below the "
                 "compensation fluence shown above"
                 + ("." if use_traps else ", or choose a charged-trap damage model.")
+            )
+        # trapping can only lose charge: above 1 the pulse solve is not converged
+        pulsed = result.metadata.get("collection") == "pulse"
+        if pulsed and np.any(result.y[valid] > 1.001):
+            st.warning(
+                "Some points give a pulse CCE above 1: they are not converged, do not "
+                "use them."
             )
         st.plotly_chart(build_damage_figure(result))
         st.download_button(

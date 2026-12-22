@@ -543,6 +543,11 @@ def to_csv_bytes(result: SimResult) -> bytes:
             f"# V_bias: {md['V_bias']}",
             f"# energy_MeV: {md['energy_MeV']}",
             *(
+                ["# collection: pulse (NOT VALIDATED, see docs/VV_REPORT.md)"]
+                if md.get("collection") == "pulse"
+                else []
+            ),
+            *(
                 [
                     f"# damage_model: {md['damage_model']}"
                     + (f" ({md['damage_model_label']})" if md.get("damage_model_label") else "")

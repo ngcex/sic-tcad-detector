@@ -313,3 +313,81 @@ def test_default_run_passes_no_niel_keywords(monkeypatch):
     at.run()
     assert at.exception == []
     assert "particle" not in seen and "niel_convention" not in seen
+
+
+def _spy(monkeypatch, y=(0.9, 0.8)):
+    seen = []
+
+    def run(cfg, **kwargs):
+        seen.append(kwargs)
+        return SimResult(
+            config=cfg,
+            sim_type="damage",
+            x=np.array([1e13, 1e14]),
+            y=np.array(y),
+            metadata={
+                "V_bias": -20.0,
+                "energy_MeV": 62.0,
+                "collection": kwargs.get("collection", "dc"),
+            },
+        )
+
+    monkeypatch.setattr(etna, "run_radiation_damage", run)
+    at = AppTest.from_function(_run_radiation_damage_page)
+    at.session_state["device_config"] = DeviceConfig()
+    at.run()
+    return at, seen
+
+
+def _click_run(at):
+    at.button[0].click()
+    at.run()
+    assert at.exception == []
+
+
+def test_dc_is_the_default_and_passes_no_pulse_arguments(monkeypatch):
+    at, seen = _spy(monkeypatch)
+    _click_run(at)
+    assert not {"collection", "integration_time_s", "models"} & set(seen[0])
+
+
+def test_pulse_mode_passes_its_arguments_and_warns(monkeypatch):
+    at, seen = _spy(monkeypatch)
+    _click_run(at)
+    at.selectbox(key="rad_collection").set_value("pulse").run()
+    at.number_input(key="rad_integration_us").set_value(2.0).run()
+    assert any("different page inputs" in w.value for w in at.warning)
+    _click_run(at)
+    kw = seen[1]
+    assert kw["collection"] == "pulse"
+    assert kw["integration_time_s"] == pytest.approx(2e-6)
+    assert kw["models"].high_field_mobility == "ishikawa2025"
+    assert any("NOT VALIDATED" in w.value and "0.37" in w.value for w in at.warning)
+
+
+def test_pulse_mode_needs_a_charged_trap_model(monkeypatch):
+    at, seen = _spy(monkeypatch)
+    at.selectbox(key="rad_collection").set_value("pulse").run()
+    at.selectbox(key="rad_damage_model").set_value("Legacy carrier removal").run()
+    assert at.selectbox(key="rad_collection").disabled
+    _click_run(at)
+    assert "collection" not in seen[0]
+
+
+def test_pulse_cce_above_one_is_flagged(monkeypatch):
+    at, _ = _spy(monkeypatch, y=(1.2, 0.8))
+    at.selectbox(key="rad_collection").set_value("pulse").run()
+    _click_run(at)
+    assert any("CCE above 1" in w.value for w in at.warning)
+
+
+def test_real_pulse_run(monkeypatch):
+    at = AppTest.from_function(_run_radiation_damage_page)
+    at.session_state["device_config"] = DeviceConfig()
+    at.run()
+    at.selectbox(key="rad_collection").set_value("pulse").run()
+    at.number_input(key="rad_n_points").set_value(2).run()
+    at.button[0].click()
+    at.run(timeout=120)
+    assert at.exception == [] and at.error == []
+    assert at.session_state["damage_result"].metadata["collection"] == "pulse"
