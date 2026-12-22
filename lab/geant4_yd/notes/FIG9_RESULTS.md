@@ -55,7 +55,7 @@ Few nuclear events decide these numbers and their errors are themselves unreliab
 
 ## Deviations from the protocol
 
-- Standard error of y_D: 2.2-2.8 % at the two shallow 150 MeV points and 2.3 % at the first
+- Standard error of y_D: 2.7-2.8 % at the two shallow 150 MeV points and 2.2 % at the first
   30 MeV point, above the 2 % target (statistics fixed before the run, to limit the cost).
   The bars of the paper are 10 %.
 - y_F is compared at the depth read from the y_D panel (differences <= 0.1 mm).
