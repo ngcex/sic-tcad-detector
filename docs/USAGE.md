@@ -1236,7 +1236,11 @@ print(f.metadata["pulse"])  # Q_collected_C, cce_pulse, V_min, I_peak_A, collaps
 
 It solves the quasi-static load line `I = I_gen(t) CCE(V_d)`,
 `V_d = V_bias - R I - (1/C) int I dt` on the static CCE(V), with the capacitor fully
-recharged between pulses. `collapsed=True` (charges NaN) means the voltage across the
+recharged between pulses. `R` is the resistance crossed by the pulse current
+(detector, capacitor, readout): a bias resistor upstream of the capacitor at the
+detector does not count; with no capacitor there, it does.
+`metadata["pulse"]["quasi_static"]` is False when R times the diode capacitance
+exceeds 10 % of the pulse, where this model does not apply. `collapsed=True` (charges NaN) means the voltage across the
 diode reached zero; forward bias and stored plasma are not modelled. `x`, `y` are
 unchanged, and so is everything when `dose_per_pulse_Gy` is not given.
 

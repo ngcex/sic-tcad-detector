@@ -43,7 +43,7 @@ def calls(monkeypatch):
         if "dose_per_pulse_Gy" in kw:
             md["pulse"] = dict(
                 Q_collected_C=1e-9, cce_pulse=0.9, V_min=10.0, I_peak_A=1e-3,
-                collapsed=False,
+                collapsed=False, quasi_static=kw["series_resistance_ohm"] < 5e3,
             )  # fmt: skip
         return SimResult(
             config=cfg,
@@ -161,3 +161,12 @@ def test_dose_rates_are_not_read_as_biases():
 
     assert cross_check_text(result(-30.0)) == ""
     assert "beyond |V| = 50 V" in cross_check_text(result(-60.0))
+
+
+@pytest.mark.parametrize("R, warned", [(0.0, False), (1e4, True)])
+def test_single_run_warns_when_the_load_line_does_not_apply(R, warned):
+    at = _at()
+    at.selectbox(key="flash_R").set_value(_label(O.SERIES_RESISTANCE_OHM, R))
+    at.run()
+    _run(at)
+    assert any("not quasi-static" in w.value for w in at.warning) is warned

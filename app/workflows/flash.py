@@ -67,6 +67,11 @@ def render() -> None:
     pulse = _beam()
     circuit = {}
     if pulse is not None:
+        st.caption(
+            "R is the resistance crossed by the pulse current (detector, capacitor, "
+            "readout). A bias resistor upstream of the capacitor at the detector does "
+            "not count; with no capacitor there, it does."
+        )
         R = choice(
             "Series resistance", O.SERIES_RESISTANCE_OHM, "flash_R",
             "Series resistance (Ω)", value=0.0, min_value=0.0,
@@ -112,6 +117,12 @@ def render() -> None:
                 f"{p['V_min']:.3g} V    peak current = {p['I_peak_A'] * 1e3:.3g} mA"
             )
         st.plotly_chart(build_result_figure(result, title="FLASH CCE vs dose rate"))
+        if p is not None and not p["quasi_static"]:
+            st.warning(
+                "R times the diode capacitance is not short against the pulse: the "
+                "model is not quasi-static here, so the per-pulse result is not "
+                "meaningful."
+            )
         show_result_notes(result)
         st.download_button(
             "Download CSV",

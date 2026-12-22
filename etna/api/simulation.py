@@ -2238,6 +2238,13 @@ def _pulse_readout(V_grid, cce_grid, I_gen, V_bias, dose, width, R, C):
     }  # fmt: skip
 
 
+def _quasi_static(config, R, width):
+    """True if R times the geometrical diode capacitance is <= 10 % of the pulse, the
+    condition of the flash_load_line quasi-static model."""
+    C_geom = EPS * config.area_cm2 / device_kwargs(config)["epi_thickness_cm"]
+    return bool(R * C_geom <= 0.1 * width)
+
+
 @serialized
 def run_flash_pulse_scan(
     config: DeviceConfig,
@@ -2275,7 +2282,6 @@ def run_flash_pulse_scan(
             "pulse scan needs doses > 0, widths > 0, resistances >= 0, "
             "capacitances > 0 or None, V_bias < 0"
         )
-    C_geom = EPS * config.area_cm2 / device_kwargs(config)["epi_thickness_cm"]
     grids, rows = {}, []
     for dose, width in pulses:
         rate = dose / width
@@ -2301,7 +2307,7 @@ def run_flash_pulse_scan(
                     )
                 row["dose_rate_Gy_s"] = rate
                 row["solved"] = grids[rate] is not None
-                row["quasi_static"] = bool(R * C_geom <= 0.1 * width)
+                row["quasi_static"] = _quasi_static(config, R, width)
                 rows.append(row)
     return rows
 
@@ -2440,6 +2446,9 @@ def run_flash_recombination(
             V_grid, cce_grid, I_gen, V_bias, dose_per_pulse_Gy, pulse_width_s,
             series_resistance_ohm, bias_capacitance_F,
         )  # fmt: skip
+        md["pulse"]["quasi_static"] = _quasi_static(
+            config, series_resistance_ohm, pulse_width_s
+        )
     return SimResult(
         config=config,
         sim_type="flash",

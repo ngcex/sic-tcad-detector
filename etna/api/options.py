@@ -22,13 +22,15 @@ FLASH_BEAMS = {
     ),
 }
 
+# resistance crossed by the pulse current: a bias resistor upstream of the capacitor
+# at the detector is not in this path
 SERIES_RESISTANCE_OHM = {
     "0 Ω (ideal)": (0.0, "no series resistance"),
     "50 Ω (matched coax or scope input)": (50.0, "standard input impedance"),
     "1 kΩ": (1e3, _ASSUMED),
     "10 kΩ": (1e4, _ASSUMED),
-    "100 kΩ (bias filter / protection)": (1e5, _ASSUMED),
-    "1 MΩ (bias filter / protection)": (1e6, _ASSUMED),
+    "100 kΩ": (1e5, _ASSUMED),
+    "1 MΩ": (1e6, _ASSUMED),
 }
 
 BIAS_CAPACITANCE_F = {

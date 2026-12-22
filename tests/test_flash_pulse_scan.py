@@ -105,3 +105,16 @@ def test_pinned_charge():
         series_resistance_ohm=50.0,
     ).metadata["pulse"]
     assert p["Q_collected_C"] == pytest.approx(16.46e-9, rel=1e-3)
+
+
+def test_single_run_flags_a_circuit_slower_than_the_pulse():
+    """R C_diode (10 kohm x ~34 pF) above 10 % of a 2 us pulse: load line invalid."""
+
+    def pulse(R):
+        return etna.run_flash_recombination(
+            DeviceConfig(), dose_per_pulse_Gy=1e-3, pulse_width_s=2e-6,
+            series_resistance_ohm=R,
+        ).metadata["pulse"]  # fmt: skip
+
+    assert pulse(1e3)["quasi_static"] is True
+    assert pulse(1e4)["quasi_static"] is False
