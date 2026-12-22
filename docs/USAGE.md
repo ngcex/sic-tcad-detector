@@ -1218,6 +1218,34 @@ t = run_transient(DeviceConfig())
 print(f.y.round(6), t.metadata["transient_cce_raw"].round(6))
 ```
 
+#### FLASH external circuit (opt-in, pulsed beams; NOT validated)
+
+The sweep above ignores the readout chain. For a pulsed beam, give
+`run_flash_recombination` a rectangular pulse and the circuit:
+
+```python
+f = run_flash_recombination(
+    DeviceConfig(),
+    dose_per_pulse_Gy=1.0,
+    pulse_width_s=1e-6,
+    series_resistance_ohm=1000.0,  # default 0
+    bias_capacitance_F=1e-9,  # default None = ideal source
+)
+print(f.metadata["pulse"])  # Q_collected_C, cce_pulse, V_min, I_peak_A, collapsed
+```
+
+It solves the quasi-static load line `I = I_gen(t) CCE(V_d)`,
+`V_d = V_bias - R I - (1/C) int I dt` on the static CCE(V), with the capacitor fully
+recharged between pulses. `collapsed=True` (charges NaN) means the voltage across the
+diode reached zero; forward bias and stored plasma are not modelled. `x`, `y` are
+unchanged, and so is everything when `dose_per_pulse_Gy` is not given.
+
+Default detector (10 um epi, 0.04 cm^2, -30 V), 1 us pulse: 16.5 nC and 16.5 mA per
+Gy (per Gy/us). At 1 Gy per pulse the pulse CCE stays above 0.997 up to R = 1.6 kohm
+(alone) or down to C = 0.55 nF (alone); it collapses at R = 2 kohm or C = 0.5 nF. The
+limits scale as 1 / (dose rate within the pulse) for R and as the dose per pulse for C.
+No values of R, C or pulse shape are built in: use those of the real setup.
+
 #### Transient terminal current (conduction + displacement)
 
 The transient drivers (`TransientSolver.simulate_pulse`, `simulate_pulse_train`,
