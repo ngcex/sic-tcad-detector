@@ -493,9 +493,12 @@ def cce_vs_dose_rate(
             gen_values[x_nodes < junction_pos] = 0.0
             gen_values = confine_generation_to_epi(device_info, x_nodes, gen_values)
 
-            converged = solve_with_continuation(
-                device_info, gen_values, n_steps=n_continuation_steps
-            )
+            try:
+                converged = solve_with_continuation(
+                    device_info, gen_values, n_steps=n_continuation_steps
+                )
+            except devsim.error:  # raised, not returned, at extreme rates
+                converged = False
 
             if converged:
                 cce = compute_cce_from_dd(device_info, gen_values, contact="cathode")
@@ -583,6 +586,54 @@ def cce_vs_dose_rate(
         "solver": "devsim",
         **({"fallback_reason": fallback} if fallback else {}),
     }
+
+
+def flash_load_line(V_grid, cce_grid, I_gen, t, V_bias, R_series=0.0, C_bias=None):
+    """Detector in series with ``R_series`` (ohm), fed by a supply capacitor ``C_bias``
+    (F; None = ideal source), during one beam pulse.
+
+    Quasi-static (diode RC and transit time << pulse): I = I_gen(t) CCE(V_d),
+    V_d = V_bias - R I - (1/C) int I dt. All voltages are reverse-bias MAGNITUDES.
+    ``V_grid`` (ascending) / ``cce_grid``: the static CCE(V) at the pulse dose rate,
+    increasing in V. ``I_gen`` (A, one value per time ``t`` in s): generated current.
+
+    Returns Q_collected_C, cce_pulse (collected / generated charge), V_min, I_peak_A
+    and ``collapsed``: V_d fell below V_grid[0]; the charges are then NaN (forward
+    bias and the stored plasma are not modelled)."""
+    V_grid, I_gen, t = (np.asarray(a, dtype=float) for a in (V_grid, I_gen, t))
+    Q, I_prev, I_peak, V_min = 0.0, None, 0.0, float(V_bias)
+    for k in range(t.size):
+        dt = 0.0 if k == 0 else t[k] - t[k - 1]
+
+        def excess(v):  # > 0 while the circuit can hold more than v across the diode
+            current = I_gen[k] * np.interp(v, V_grid, cce_grid)
+            droop = 0.0
+            if C_bias is not None:
+                droop = (Q + 0.5 * dt * ((I_prev or 0.0) + current)) / C_bias
+            return V_bias - R_series * current - droop - v
+
+        lo, hi = float(V_grid[0]), float(V_bias)
+        if excess(lo) < 0:
+            nan = float("nan")
+            return dict(Q_collected_C=nan, cce_pulse=nan, V_min=lo, I_peak_A=nan,
+                        collapsed=True)  # fmt: skip
+        if excess(hi) >= 0:
+            lo = hi
+        while hi - lo > 1e-12 * max(1.0, V_bias):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (mid, hi) if excess(mid) >= 0 else (lo, mid)
+        current = I_gen[k] * np.interp(lo, V_grid, cce_grid)
+        if I_prev is not None:
+            Q += 0.5 * dt * (I_prev + current)
+        I_prev = current
+        I_peak, V_min = max(I_peak, current), min(V_min, lo)
+    return dict(
+        Q_collected_C=float(Q),
+        cce_pulse=float(Q / np.trapezoid(I_gen, t)),
+        V_min=float(V_min),
+        I_peak_A=float(I_peak),
+        collapsed=False,
+    )
 
 
 # Doping scope of the FLASH engine path: the C-V/CCE engine box

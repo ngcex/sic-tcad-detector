@@ -49,7 +49,12 @@ from etna.core.device import (
 )
 from etna.core.devsim_reset import reset_devsim_fully, delete_device_and_mesh
 from etna.core.drift_diffusion import seeded_bias
-from etna.core.flash_recombination import cce_vs_dose_rate, flash_engine_reason
+from etna.core.flash_recombination import (
+    cce_vs_dose_rate,
+    flash_engine_reason,
+    flash_load_line,
+)
+from etna.core.generation_profiles import dose_rate_to_generation
 from etna.core.mc_coupling import load_mc_events_csv
 from etna.core.mc_response import pulse_heights
 from etna.core.microdosimetry import (
@@ -2205,6 +2210,11 @@ def run_flash_recombination(
     V_bias: float = -30.0,
     E_MeV: float = 62,
     solver: str = "auto",
+    *,
+    dose_per_pulse_Gy: "float | None" = None,
+    pulse_width_s: "float | None" = None,
+    series_resistance_ohm: float = 0.0,
+    bias_capacitance_F: "float | None" = None,
 ) -> SimResult:
     """Run a steady-state CCE-vs-dose-rate FLASH sweep and return a SimResult.
 
@@ -2228,6 +2238,14 @@ def run_flash_recombination(
 
     Config-forwarding (D-01): epi geometry + doping are forwarded so this
     facade is self-consistent with run_cce. Axis (D-04): x=dose_rate, y=CCE.
+
+    External circuit (opt-in, pulsed beams): with ``dose_per_pulse_Gy`` and
+    ``pulse_width_s`` (rectangular pulse) ``metadata["pulse"]`` holds the result of
+    ``flash_recombination.flash_load_line`` for a series resistance
+    ``series_resistance_ohm`` and a supply capacitor ``bias_capacitance_F`` (None =
+    ideal; fully recharged between pulses), on ``config.area_cm2``, with CCE(V) at the
+    plateau dose rate and uniform generation over the epi (62 MeV proton-like). NOT
+    VALIDATED against measured charge per pulse.
 
     Parameters
     ----------
@@ -2266,6 +2284,25 @@ def run_flash_recombination(
             zero_ok=False,
         )
 
+    pulsed = dose_per_pulse_Gy is not None
+    if not pulsed and (
+        pulse_width_s is not None
+        or series_resistance_ohm != 0.0
+        or bias_capacitance_F is not None
+    ):
+        raise ValueError("the external circuit needs dose_per_pulse_Gy and pulse_width_s")
+    if pulsed and not (
+        dose_per_pulse_Gy > 0
+        and pulse_width_s is not None
+        and pulse_width_s > 0
+        and series_resistance_ohm >= 0
+        and (bias_capacitance_F is None or bias_capacitance_F > 0)
+        and V_bias < 0
+    ):
+        raise ValueError(
+            "pulse circuit needs dose_per_pulse_Gy > 0, pulse_width_s > 0, "
+            "series_resistance_ohm >= 0, bias_capacitance_F > 0 or None, V_bias < 0"
+        )
     if dose_rates_Gy_s is None:
         dose_rates_Gy_s = np.array([20.0, 50.0, 100.0, 150.0, 200.0, 230.0])
 
@@ -2293,6 +2330,33 @@ def run_flash_recombination(
         md["cross_checked_to_V"] = FLASH_CROSS_CHECKED_TO_V
     if "fallback_reason" in result:
         md["fallback_reason"] = result["fallback_reason"]
+    if pulsed:
+        rate = dose_per_pulse_Gy / pulse_width_s
+        # denser at low bias, where CCE(V) bends
+        V_grid = abs(V_bias) * np.linspace(0.0, 1.0, 13) ** 2
+        cce_grid = [
+            cce_vs_dose_rate(
+                [rate], V_bias=-v, epi_thickness_cm=epi, E_MeV=E_MeV,
+                device_kwargs=kw, solver=solver,
+            )["cce_values"][0]
+            for v in V_grid
+        ]  # fmt: skip
+        if not np.all(np.isfinite(cce_grid)):
+            raise RuntimeError(f"CCE(V) not solved at the pulse dose rate {rate:g} Gy/s")
+        I_gen = (
+            1.602176634e-19 * config.area_cm2 * epi * dose_rate_to_generation(rate)
+        )
+        t = np.linspace(0.0, pulse_width_s, 201)
+        md["pulse"] = {
+            "dose_per_pulse_Gy": float(dose_per_pulse_Gy),
+            "pulse_width_s": float(pulse_width_s),
+            "series_resistance_ohm": float(series_resistance_ohm),
+            "bias_capacitance_F": bias_capacitance_F,
+            **flash_load_line(
+                V_grid, cce_grid, np.full(t.size, I_gen), t, abs(V_bias),
+                R_series=series_resistance_ohm, C_bias=bias_capacitance_F,
+            ),
+        }  # fmt: skip
     return SimResult(
         config=config,
         sim_type="flash",
