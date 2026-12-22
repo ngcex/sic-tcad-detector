@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from etna.core.mc_response import lineal_moments
+from etna.core.stopping_power import csda_range_cm
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -70,7 +71,7 @@ def run_point(job):
 
 
 def run_range(job):
-    """Depth (mm) of the distal 10 % of the dose maximum in water, pencil beam."""
+    """Depths (mm) of the dose maximum and of its distal 80 % and 10 %, pencil beam."""
     import geant4_microdosimeter as script
     import geant4_pybind as g4
 
@@ -114,9 +115,14 @@ def run_range(job):
     run.BeamOn(events)
     dose = np.convolve(bins, np.ones(3) / 3, mode="same")
     z = (np.arange(bins.size) + 0.5) * length / bins.size
-    last = np.where(dose > 0.1 * dose.max())[0][-1]
-    f = (dose[last] - 0.1 * dose.max()) / (dose[last] - dose[last + 1])
-    return z[last] + f * (z[1] - z[0])
+
+    def distal(level):
+        cut = level * dose.max()
+        last = np.where(dose > cut)[0][-1]
+        f = (dose[last] - cut) / (dose[last] - dose[last + 1])
+        return z[last] + f * (z[1] - z[0])
+
+    return z[dose.argmax()], distal(0.8), distal(0.1)
 
 
 def moments(eps, chord=CHORD, low=Y_MIN, high=Y_MAX):
@@ -158,7 +164,7 @@ def simulate(events, workers, save):
 
 
 def ranges(events, workers, save):
-    path = save / f"r10_n{events}.npy"
+    path = save / f"range_n{events}.npy"
     if not path.exists():
         context = multiprocessing.get_context("spawn")
         with context.Pool(workers, maxtasksperchild=1) as pool:
@@ -178,12 +184,19 @@ def main():
 
     csv = ROOT / "data/validation/micro_fig9_yd_yf.csv"
     paper = pd.read_csv(csv, comment="#")
-    r10 = ranges(args.range_events, args.workers, args.save)
+    found = ranges(args.range_events, args.workers, args.save)
+    r10 = {beam: r[2] for beam, r in found.items()}
     print("G0, distal 10 % depth in water (mm)")
     for beam, printed in PRINTED_R10.items():
         off = r10[beam] / printed - 1
         verdict = "PASS" if abs(off) <= 0.02 else "FAIL"
         print(f"  {beam}: sim {r10[beam]:.2f}, printed {printed}, {off:+.1%} {verdict}")
+        # Not in the protocol: is the simulated range itself right?
+        csda = 10 * csda_range_cm("proton", "water", BEAMS[beam][0])
+        peak, r80, _ = found[beam]
+        print(
+            f"      peak {peak:.2f}, distal 80 % {r80:.2f}, NIST CSDA range {csda:.2f}"
+        )
 
     # The two quantities were read at depths that differ by < the read-off error: one run.
     depth = paper[paper["quantity"] == "y_D"].set_index(["nominal_MeV", "point"])

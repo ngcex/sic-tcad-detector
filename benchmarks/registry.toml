@@ -659,6 +659,21 @@ provenance = "lab/track_plasma/notes/LOG.md §12: chi2 371 for 5 dof (tau_scale 
 command = "uv run python lab/track_plasma/bench/tilted_bench.py"
 
 [[benchmark]]
+id = "EF-PETRINGA-FIG9-YD"
+quantity = "chi2 of truncated y_D (3-38 keV/um) against depth in water, SiC microdosimeter, 34.3 / 68.8 / 150 MeV protons, 18 points"
+method = "scripts/geant4_microdosimeter.py --water-mm (Geant4 11.5, QGSP_BIC + EM option4), y = eps_SiC / 27.0 um, the paper's water-equivalent chord"
+status = "EXPECTED-FAIL"
+metric = "abs"
+tolerance = 0.0
+golden_E = 111.7
+golden_S = 111.7
+fail_threshold = 28.9
+speed = "record"
+reference = { value = 0.0, source = "Petringa et al. 2025, Physica Medica 140, 105675, Fig. 9, digitised (data/validation/micro_fig9_yd_yf.csv, 10 % bars)" }
+provenance = "lab/geant4_yd/notes/FIG9_RESULTS.md: mean sim / paper 0.77, 0.69, 0.86. The printed beam energies and ranges disagree by 0.7-5.7 mm, which is enough to change the sign of the deficit: not a verdict on y_D alone. fail_threshold = the chi2(18) 95 % point. Recorded 2026-12-23, not recomputed by the runner"
+command = "uv run --extra geant4 python lab/geant4_yd/fig9/compare.py --save DIR"
+
+[[benchmark]]
 id = "EF-GSPONER-PULSE-ALPHA-1E15"
 quantity = "pulse-mode alpha CCE at 1e15 neq, -1000 V, Gsponer diode (50 um, uniform 1.5e14), calibrated kinetic traps"
 method = "cce_vs_fluence(collection='pulse', integration_time_s=1.2e-6, ishikawa2025), 1 MeV neutrons; 241Am alpha after 8 mm of air (4.765 MeV, range 14.99 um)"
