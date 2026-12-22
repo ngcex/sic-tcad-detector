@@ -3654,7 +3654,7 @@ reverse_leakage(1.32, E_s, 300.0, "image_force")   # 4.9 times that
 reverse_leakage(1.32, E_s, 300.0, "tfe")           # 2.2 times that
 ```
 
-Post-processing of a solved surface field; no solver or page uses it. `"tfe"` is the closed form of Li, Jena and Xing (J. Appl. Phys. 131, 015702, 2022) for a triangular barrier without image force, with a constant tunnelling mass of 0.31 m0 (Hatakeyama, arXiv:2611.32146). The two corrections are not combined, so at low field `"image_force"` is the larger one. Do not pass a lowered barrier to `"tfe"`: it overestimates the current.
+Post-processing of a solved surface field; no solver or page uses it. `"tfe"` is the closed form of Li, Jena and Xing (J. Appl. Phys. 131, 015702, 2022) for a triangular barrier without image force, with a constant tunnelling mass of 0.31 m0 (Hatakeyama, arXiv:2611.32146). The two corrections are not combined, so at low field `"image_force"` is the larger one. The default device's surface field (0.06-0.17 MV/cm, -1 to -100 V) is below the range where `"tfe"` is within 5 %, and there `"image_force"` is the larger correction: `"tfe"` is not the more complete model. Do not pass a lowered barrier to `"tfe"`: it overestimates the current.
 
 Accuracy of `"tfe"` against the numerical WKB integral (0.8-2.0 eV, 100-600 K):
 
