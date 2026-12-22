@@ -399,3 +399,25 @@ def test_info_box_names_the_selected_damage_model(monkeypatch):
     at, _ = _spy(monkeypatch)
     info = " ".join(i.value for i in at.info)
     assert "Calibrated kinetic traps" in info and "literature_kinetic" not in info
+
+
+def _underestimate_warnings(at):
+    return [w.value for w in at.warning if "De Napoli" in w.value]
+
+
+def test_default_dc_model_warns_it_underestimates_the_loss(monkeypatch):
+    """VV_REPORT section 6, EF-DENAPOLI-LOSS-*: only the default model in DC."""
+    at, _ = _spy(monkeypatch)
+    (w,) = _underestimate_warnings(at)
+    assert "10x" in w and "7.0 %" in w and "22.5 %" in w and "14 MeV" in w
+    assert "Pulse mode" in w and "not validated" in w
+    for label in ("Legacy carrier removal", "Burin Table I traps (steady state)"):
+        at.selectbox(key="rad_damage_model").set_value(label).run()
+        assert _underestimate_warnings(at) == []
+    at.selectbox(key="rad_damage_model").set_value(
+        "Calibrated kinetic traps (default)"
+    ).run()
+    at.selectbox(key="rad_collection").set_value("pulse").run()
+    # pulse mode has its own warning instead
+    assert _underestimate_warnings(at) == []
+    assert sum("NOT VALIDATED" in w.value for w in at.warning) == 1
