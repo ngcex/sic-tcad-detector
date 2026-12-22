@@ -474,8 +474,8 @@ def render_device_sidebar() -> None:
         if anode == "schottky" and (legacy_on or nplus_cal_on):
             # the field the validator names is hidden for a Schottky anode
             msg = (
-                "the historical and previous calibrated presets are p+ devices: untick "
-                "them, or set 'Anode contact' to p+."
+                "the historical preset (no n+ layer) and the previous calibrated preset "
+                "are p+ devices: untick them, or set 'Anode contact' to p+."
             )
         st.session_state["device_config_error"] = msg
         st.sidebar.error(f"Invalid device configuration: {msg}")
