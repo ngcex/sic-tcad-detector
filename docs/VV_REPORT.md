@@ -85,7 +85,7 @@ credibility score (issue #3, open question 5).
 | factor                    | evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | assessment                                                                                                                                                                                       |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Verification**          | 15 analytic-limit and 12 code-to-code registry entries (sections 4 and 5). devsim parity gates across the unit tests. The mesh and time-step studies of section 4                                                                                                                                                                                                                                                                                                                                              | Strong for the numerics inside the boxes. Gaps: no method-of-manufactured-solutions (MMS) test for the 1D Poisson / drift-diffusion solvers; the 1D production mesh is first order (section 4.2) |
-| **Validation**            | One electrostatic fit (CALIBRATED), one leakage bound (CALIBRATED), damage removal fitted to other devices (CALIBRATED). Independent comparisons exist only for the opt-in breakdown library (other diodes), the low-energy SiC stopping power (material data) and damage CCE on other devices (which fails). The one device-level comparison that was not fitted, microdosimeter CCE(V), fails (EXPECTED-FAIL)                                                                                                                                                     | **Weak.** No output is validated on the modelled devices                                                                                                                                         |
+| **Validation**            | One electrostatic fit (CALIBRATED), one leakage bound (CALIBRATED), damage removal fitted to other devices (CALIBRATED). Independent comparisons exist only for the opt-in breakdown library (other diodes), the low-energy SiC stopping power (material data) and damage CCE on other devices (which fails). The device-level comparisons that were not fitted fail (EXPECTED-FAIL): microdosimeter CCE(V), and FLASH charge per Gy and at 0 V on other detectors, where only the absence of a bias collapse is reproduced                                                                                                                                                     | **Weak.** No output is validated on the modelled devices                                                                                                                                         |
 | **Input pedigree**        | NIST PSTAR/ASTAR tables with SHA-256 of the raw responses ([data/nist_star/README.md](https://github.com/ngcex/sic-tcad-detector/blob/main/data/nist_star/README.md)). SR-NIEL and NJOY SiC NIEL ([data/niel/README.md](https://github.com/ngcex/sic-tcad-detector/blob/main/data/niel/README.md)). Literature parameter sets labelled primary / secondary ([USAGE §18](USAGE.md#provenance-what-was-opened)). Doping from one digitised C-V figure. Layout dimensions classed DOCUMENTED / MEASURED-FROM-FIGURE / PLACEHOLDER ([deliverables/DIMENSIONS-provenance.md](https://github.com/ngcex/sic-tcad-detector/blob/main/deliverables/DIMENSIONS-provenance.md)) | Mixed. Material data are traceable. Device inputs (doping, lifetimes, area, mask) are inferred or placeholders, so a SIMS profile and mask data are the main missing items (section 7)           |
 | **Results uncertainty**   | Numerical error estimates exist for C, W and CCE (section 4) and for V_BD (`mesh_error_V`). Parameter spreads are documented for impact ionization (about ±20 % between sets), the NIEL convention, the doping inversion (V_fd 2.7 vs 3.9-7.6 V if the bulk is at the documented doping) and τ (17-42 ns band)                                                                                                                                                                                                 | Partial. No propagated input-uncertainty analysis (UQ) of any output                                                                                                                             |
 | **Results robustness**    | Default flips are pinned before and after: the mobility, damage-model and NIEL-convention flips of 2026-10-21 ([lab/README.md](https://github.com/ngcex/sic-tcad-detector/blob/main/lab/README.md)). Sensitivity studies in the lab LOGs                                                                                                                                                                                                                                                                                                                         | Partial. Sensitivities are documented per study, not as a systematic analysis                                                                                                                    |
@@ -106,6 +106,7 @@ credibility score (issue #3, open question 5).
 | dark current                                        | VERIFIED: SRH generation limit; CROSS-CHECKED vs devsim                                | **CALIBRATED**: N_t fitted to the < 18 pA bound at −60 V. Bias and T shape not validated                                                                 | AN-SRH-GEN, CC-DARK-DEVSIM, CA-DARK-60                                                                           |
 | damage: C-V removal                                 | —                                                                                      | **CALIBRATED** to the Radmanovac Table 2 slopes (other devices, 252.7 MeV)                                                                               | CA-RADMANOVAC-ONSEMI                                                                                             |
 | damage: CCE vs fluence                              | engine vs devsim (tests/test_fluence_engine.py)                                        | **EXPECTED-FAIL**: De Napoli-like device (default DC path, loss about 10-20x too small) and the irradiated CNM diodes, two alpha-CCE measurements: Gsponer, Gaggl (opt-in pulse mode). No validated damage-CCE comparison | EF-GSPONER-PULSE-*, EF-GAGGL-PULSE-*, EF-DENAPOLI-LOSS-* |
+| FLASH charge per pulse | steady CCE vs devsim (tests/test_flash_engine.py) | other detectors (Milluzzo 2024): charge per Gy −6.7 % and 0 V ratio **EXPECTED-FAIL**; no bias collapse at 21 Gy per pulse **VALIDATED**. No plasma physics | EF-MZ-*, VA-MZ-NO-COLLAPSE |
 | breakdown (opt-in library)                          | VERIFIED: uniform-field limit; McIntyre closed forms; DD gain vs McIntyre              | hatakeyama2004 **CALIBRATED** (fitted on those diodes); niwa2015 **VALIDATED** on Hatakeyama's diodes (−6.4 / +5.2 %)                                    | AN-BD-UNIFORM, AN-MCINTYRE-_, CC-AVAL-MCINTYRE, CA-HATAKEYAMA-1E17, VA-NIWA-_                                    |
 | stopping power, κ(E)                                | CROSS-CHECKED: CSDA integral vs NIST, κ pipeline                                       | data (NIST) + Bragg additivity for SiC: electronic stopping **VALIDATED** for ⁴He 0.06-2.42 MeV and p 0.035-0.26 MeV only; unvalidated above (alphas at 4.8-5.5 MeV, therapeutic protons, κ)                                                                                                   | CC-CSDA-*, CC-KAPPA-62, VA-SIC-STOPPING-*                                                                                           |
 | energy-loss straggling (MC sampler)                 | VERIFIED: Bohr variance (+3.9 %, model form), CSDA mean, Vavilov cumulant              | not compared with a measured spectrum                                                                                                                    | AN-BOHR-VAR, AN-MEAN-DEP, AN-VAVILOV                                                                             |
@@ -284,6 +285,7 @@ Columns:
 | VA-NIWA-1E17 | **VALIDATED** | avalanche V_BD at N_D 1e17, niwa2015 set (opt-in) [V] | 307.5 | 0.05236 | regression +-1e-03 (rel) | fast |
 | VA-SIC-STOPPING-HE | **VALIDATED** | electronic stopping of SiC for 4He, 0.060-2.42 MeV: rms of (ETNA / measured - 1) / stated error, 54 points | 0 (+-1) | 0.5817 | regression +-1e-03 (abs) | fast |
 | VA-SIC-STOPPING-H | **VALIDATED** | electronic stopping of SiC for protons, 0.035-0.26 MeV: rms of (ETNA / measured - 1) / stated error, 9 points | 0 (+-1) | 0.892 | regression +-1e-03 (abs) | fast |
+| VA-MZ-NO-COLLAPSE | **VALIDATED** | FLASH pulse, 21 Gy in 4 us, S4.5-10 at 80 V: charge with the paper's readout / charge with an ideal bias source | 1 | -1.6e-07 | regression +-1e-04 (abs) | fast |
 | EF-PHOTONS-KNEE | **EXPECTED-FAIL** | rms residual of eps*A/C vs the 13 digitised knee markers (-3.25..-0.25 V) [um] | 0 (+-0.03) | 0.2365 | regression +-1e-02 (abs) | fast |
 | EF-TILTED-ALPHA-RMS | **EXPECTED-FAIL** | rms shape residual, microdosimeter tilted-alpha CCE(V) normalised at -50 V vs Micro Fig. 4b (7 points) | 0 (+-0.0005) | 0.03538 | regression +-2e-03 (abs) | fast |
 | EF-TILTED-ALPHA-0V | **EXPECTED-FAIL** | normalised tilted-alpha CCE at 0 V | 0.9083 (+-0.0005) | 0.08449 | regression +-3e-03 (abs) | fast |
@@ -293,6 +295,8 @@ Columns:
 | EF-GAGGL-PULSE-ALPHA-1E15 | **EXPECTED-FAIL** | as EF-GAGGL-PULSE-ALPHA-5E14, at 1e15 neq | 0.51 (+-0.1) | -0.2099 | regression +-1e-02 (abs) | fast |
 | EF-DENAPOLI-LOSS-729 | **EXPECTED-FAIL** | relative alpha-CCE loss at 7.29e14 n/cm2 (14 MeV neutrons), 20 um uniform 1e14, -300 V, default damage model | 0.225 | -0.9064 | regression +-2e-02 (rel) | fast |
 | EF-DENAPOLI-LOSS-131 | **EXPECTED-FAIL** | relative alpha-CCE loss at 1.31e14 n/cm2 (14 MeV neutrons), same device and model | 0.07 | -0.9375 | regression +-2e-02 (rel) | fast |
+| EF-MZ-SENSITIVITY | **EXPECTED-FAIL** | charge per Gy to water, SiC p-i-n of 100 mm2 x 10 um at 200 V, 9 MeV electron pulses of 0.04-5.33 Gy in 4 us [uC/Gy] | 0.364 (+-0.008) | -0.06718 | regression +-1e-03 (rel) | fast |
+| EF-MZ-ZERO-BIAS | **EXPECTED-FAIL** | charge at 0 V / charge at 80 V, SiC p-i-n of 4.5 mm2 x 10 um, 9 MeV electron pulses of 0.5-21 Gy in 4 us | 0.917 (+-0.041) | 0.07202 | regression +-2e-03 (abs) | fast |
 
 <!-- END benchmark-registry -->
 
@@ -409,6 +413,44 @@ How to read the non-verification rows:
     fluence read directly as neq) gave about 10 % at 7.3e14. That is the basis of
     USAGE's "same decade". **That statement no longer holds for the default model**
     (section 6).
+- **FLASH charge per pulse** (*-MZ-*). Milluzzo et al., Med. Phys. 2024
+  (doi:10.1002/mp.17172, full text opened 2026-12-22): 10 µm p-i-n detectors, 9 MeV
+  electrons, 4 µs pulses. Device values are the paper's nominal ones, the gates were fixed
+  before the run, nothing was tuned.
+
+  | quantity                        | measured | model | E       | gate   | verdict  |
+  | ------------------------------- | -------- | ----- | ------- | ------ | -------- |
+  | µC/Gy, 100 mm², 200 V           | 0.364    | 0.340 | −6.7 %  | ±5 %   | **fail** |
+  | Q(0 V) / Q(80 V), 4.5 mm²       | 0.917    | 0.989 | +0.072  | ±0.04  | **fail** |
+  | bias at 21 Gy per pulse, 80 V   | linear   | −0.32 V | —     | no collapse | pass |
+
+  - *Dose.* The Gy are alanine readings at the detector position, behind 13 mm of solid
+    water. The paper does not write "dose to water"; it is inferred from the calibration.
+    The model needs dose to SiC: the ratio is 0.825 ± 0.002 (Geant4, EM only, thin slab at 13 mm of water,
+    two seeds; 0.819 at 20 mm).
+  - *The sensitivity verdict depends on that ratio.* It passes between 0.840 and 0.929.
+
+    | dose to SiC / dose to water                         | E      | ±5 % |
+    | --------------------------------------------------- | ------ | ---- |
+    | 0.825, Geant4 slab, 13 mm (used)                    | −6.7 % | fail |
+    | 0.819, Geant4 slab, 20 mm                           | −7.4 % | fail |
+    | 0.844, Geant4 unrestricted stopping powers, 5 MeV   | −4.6 % | pass |
+    | 0.862, ESTAR with Bragg additivity, 5 MeV           | −2.5 % | pass |
+    | 1, no conversion                                    | +13 %  | fail |
+
+    A pair energy of 7.6 eV instead of 7.8 (the paper quotes 7.6-8.4) would also bring it
+    inside (−4.3 %). Substrate, package and air gap are not in the Geant4 geometry. CCE is
+    1 here, so the row does not test transport.
+  - *The data do not scale with area.* Per mm² the 4.5 mm² detector (Table 3, 80 V) gives
+    27 % less charge than the 100 mm² one. The model, which scales, is 27 % above it. This
+    was not gated.
+  - *0 V.* The model collects 99 % at 0 V; the cause of the missing
+    8 % was not investigated. The 0 V charge varies between the paper's own detectors
+    (Fig. 4a: about 0.53 for 100 mm², 0.88 for 4.5 mm²).
+  - *Circuit.* In Fig. 1c the 1 µF shunts the detector and the 2 kΩ follows it, so the
+    pulse current does not cross the resistor. With the resistor in series the model
+    collapses, but so would the measurement (70 mA × 2 kΩ = 140 V). The pass excludes
+    a collapse; it does not validate plasma physics.
 - **Microdosimeter tilted alpha** (EF-TILTED-ALPHA-*, CA-TILTED-TAU-SCALE,
   EF-TILTED-TRACK-ALL7). The steady drift-diffusion shape misses the data by rms 0.035
   against σ 0.0005: model 0.993 vs data 0.908 at 0 V.
@@ -425,7 +467,7 @@ How to read the non-verification rows:
 Physics limits are listed in [USAGE §8 "Not modelled"](USAGE.md#8-validity-and-limits)
 and are not repeated here. Open items for credibility:
 
-1. **No validation on the modelled devices.** The only device-level comparison that was
+1. **No validation on the modelled devices.** The only comparison on them that was
    not fitted fails (microdosimeter CCE(V)). A CCE-vs-bias measurement on the dosimeter,
    SIMS, and C-V to −100..−200 V would change this (section 7).
 2. **Damage CCE vs De Napoli** (new, from this registry): under the defaults of

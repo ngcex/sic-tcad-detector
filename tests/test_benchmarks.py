@@ -16,6 +16,7 @@ import dataclasses
 
 import pytest
 
+from benchmarks.evaluators import milluzzo_data, va_milluzzo_no_collapse
 from benchmarks.runner import (
     STATUSES,
     _resolve,
@@ -52,6 +53,8 @@ FROZEN_LABELS = {
     "EF-GSPONER-PULSE-ALPHA-1E15": "EXPECTED-FAIL",
     "EF-GAGGL-PULSE-ALPHA-5E14": "EXPECTED-FAIL",
     "EF-GAGGL-PULSE-ALPHA-1E15": "EXPECTED-FAIL",
+    "EF-MZ-SENSITIVITY": "EXPECTED-FAIL",
+    "EF-MZ-ZERO-BIAS": "EXPECTED-FAIL",
 }
 
 
@@ -104,3 +107,39 @@ def test_gate_semantics():
 def test_benchmark(entry):
     row = evaluate(entry)
     assert row["ok"], (row["verdict"], row.get("S"), row.get("D"), row.get("E"))
+
+
+# ---- FLASH charge per pulse, Milluzzo et al. 2024 (data/validation/milluzzo2024_flash.csv)
+# Gates fixed on 2026-12-22 BEFORE the first run. Do not change them to fit a result.
+MILLUZZO_GATES = {
+    "MZ-SENSITIVITY": 0.05,  # relative, S100-10 at 200 V
+    "MZ-ZERO-BIAS": 0.04,  # absolute, Q(0 V) / Q(80 V) of S4.5-10
+}
+
+
+@pytest.mark.parametrize("suffix", MILLUZZO_GATES)
+def test_milluzzo_label_follows_the_fixed_gate(suffix):
+    """|E| inside the gate = VALIDATED, outside = EXPECTED-FAIL with that threshold."""
+    e = next(x for x in ENTRIES if x.id[3:] == suffix)
+    gate = MILLUZZO_GATES[suffix]
+    if abs(e.golden_E) <= gate:
+        assert e.id.startswith("VA-") and e.status == "VALIDATED"
+    else:
+        assert e.id.startswith("EF-") and e.status == "EXPECTED-FAIL"
+        assert e.fail_threshold == gate
+
+
+def test_milluzzo_references_are_the_data_file():
+    ref = {
+        e.id[3:]: e.reference["value"] for e in ENTRIES if e.id[3:] in MILLUZZO_GATES
+    }
+    data = milluzzo_data()
+    assert ref["MZ-SENSITIVITY"] == data["S100-10", 200.0, "sensitivity"]
+    q80, q0 = (1 / data["S4.5-10", v, "calibration"] for v in (80.0, 0.0))
+    assert ref["MZ-ZERO-BIAS"] == pytest.approx(q0 / q80, abs=5e-4)
+
+
+def test_milluzzo_no_bias_collapse():
+    """The third gate: the bias survives a 21 Gy pulse with the paper's readout."""
+    details = va_milluzzo_no_collapse()["details"]
+    assert not details["collapsed"] and details["V_min"] > 0

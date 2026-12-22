@@ -25,6 +25,10 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
   (0.06-2.42 MeV) and VA-SIC-STOPPING-H (0.035-0.26 MeV). Higher energies stay unvalidated.
 - Registry rows EF-GAGGL-PULSE-ALPHA-5E14 / -1E15 (arXiv:2210.08570, the Gsponer diodes with
   a fast amplifier): the pulse mode fails these too.
+- FLASH charge per pulse against Milluzzo et al., Med. Phys. 2024
+  (`data/validation/milluzzo2024_flash.csv`): no bias collapse at 21 Gy per pulse
+  (VA-MZ-NO-COLLAPSE); the sensitivity is 6.7 % low (EF-MZ-SENSITIVITY, the verdict
+  depends on the dose-to-SiC conversion) and the 0 V charge too high (EF-MZ-ZERO-BIAS).
 - `docs/VV_REPORT.md` section 6: SiC stopping power against Geant4. Geant4 uses Bragg
   additivity too, so this comparison does not test it.
 - `scripts/geant4_microdosimeter.py` and the optional extra `geant4` (`geant4-pybind`): a

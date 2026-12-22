@@ -1,0 +1,27 @@
+# SiC p-i-n detectors (STLab) in 9 MeV ultra-high dose rate electron pulses (ElectronFlash linac,
+# 4 us pulses): numbers of the text and tables, nothing digitised.
+# Milluzzo et al., "Comprehensive dosimetric characterization of novel silicon carbide detectors
+# with UHDR electron beams for FLASH radiotherapy", Med. Phys. (2024), doi:10.1002/mp.17172
+# (open access; full text opened 2026-12-22).
+# DOSE: alanine pellets (4.8 mm x 3 mm) at the detector position, behind 13 mm of solid water
+# (R_max), after a 2 cm air gap with an applicator and no gap without. The pellets were
+# calibrated in conventional electron beams of similar energy. The paper never writes "dose to
+# water": this is INFERRED from that calibration and from the comparison with a PTW flashDiamond
+# (within 3 %). It is not dose to SiC.
+# DEVICE (section 2.1): p+ 0.3 um, 1e19; n- epi 8e13 (Fig. 1a says 1e13); n+ 370 um, 5e18 cm^-3.
+# READOUT (Fig. 1c): 1 uF from the detector output to ground, then 2 kohm to the electrometer.
+# uncertainty: k = 1. sensitivity: slope a of the linear fit Q = a x + b. calibration: Table 3.
+# INCONSISTENT IN THE PAPER, quoted as printed:
+#   S4.5-10, 80 V: Table 3 gives 0.0120 uC/Gy, 280 nC at 21 Gy gives 0.0133, and S100-10 scaled
+#     by area gives 0.0164.
+#   S100-10: "1.8 uC" at 5.329 Gy in the text; the fit gives 1.94 (Fig. 5b agrees with the fit).
+#   S25-10: "160 nC" at 0.17 Gy in the text; the fit gives about 15 nC. Not used.
+detector,area_mm2,epi_um,bias_V,quantity,value,uncertainty,unit,source
+S100-10,100,10,200,sensitivity,0.364,0.002,uC/Gy,"Table 2, all applicators"
+S100-10,100,10,200,calibration,2.75,0.06,Gy/uC,Table 3
+S25-10,25,10,200,sensitivity,0.088,0.001,uC/Gy,"Table 2, all applicators"
+S25-10,25,10,200,calibration,11.4,0.25,Gy/uC,Table 3
+S25-20,25,20,80,calibration,5.81,0.11,Gy/uC,Table 3
+S4.5-10,4.5,10,80,calibration,83.33,2.63,Gy/uC,Table 3
+S4.5-10,4.5,10,0,calibration,90.9,2.87,Gy/uC,Table 3
+S4.5-10,4.5,10,80,charge_at_21_Gy,0.280,,uC,section 3

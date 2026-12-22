@@ -371,6 +371,84 @@ def va_sic_stopping_proton():
     return _sic_stopping_vs_measured("proton")
 
 
+# ------------------------------- FLASH charge per pulse (Milluzzo et al. 2024)
+# Dose to a 10 um SiC slab / dose to water, 9 MeV electrons behind 13 mm of water (the depth
+# of the paper): scripts/geant4_dosimeter_response.py --particle e- --energy-MeV 9
+# --depth-mm 13 --hadronic none --events 500000, seeds 1 and 2: 0.8246, 0.8256 (+-0.0028).
+MILLUZZO_SIC_PER_WATER = 0.825
+MILLUZZO_PULSE_S = 4e-6
+
+
+def milluzzo_data():
+    """{(detector, bias_V, quantity): value} of data/validation/milluzzo2024_flash.csv."""
+    import csv
+
+    from etna._paths import data_path
+
+    path = data_path("validation", "milluzzo2024_flash.csv")
+    lines = [s for s in path.read_text(encoding="utf-8").splitlines() if s[0] != "#"]
+    return {(r["detector"], float(r["bias_V"]), r["quantity"]): float(r["value"])
+            for r in csv.DictReader(lines)}  # fmt: skip
+
+
+def _milluzzo_config(area_cm2):
+    """The 10 um detectors with the nominal values of section 2.1 of the paper."""
+    from etna import DeviceConfig
+
+    return DeviceConfig(epi_thickness_um=10.0, substrate_thickness_um=0.3, N_A=1e19,
+                        doping_profile="uniform", N_D=8e13, N_D_nplus=5e18,
+                        area_cm2=area_cm2)  # fmt: skip
+
+
+def _milluzzo_charge_uC(area_cm2, V_bias, doses_Gy):
+    """Collected charge (uC) per pulse for doses to WATER, steady CCE at the dose rate of
+    the pulse and an ideal bias source; only pairs made in the epi are counted."""
+    from etna import run_flash_recombination
+    from etna.core.generation_profiles import dose_rate_to_generation
+
+    cfg = _milluzzo_config(area_cm2)
+    dose_sic = MILLUZZO_SIC_PER_WATER * np.asarray(doses_Gy)
+    cce = run_flash_recombination(cfg, dose_sic / MILLUZZO_PULSE_S, V_bias=V_bias).y
+    pairs = dose_rate_to_generation(dose_sic) * area_cm2 * cfg.epi_thickness_um * 1e-4
+    return Q * pairs * cce * 1e6
+
+
+def ef_milluzzo_sensitivity():
+    """S100-10 at 200 V: slope (uC per Gy to water) of the charge over the measured
+    0.04-5.33 Gy per pulse, as in Table 2 of the paper."""
+    doses = np.linspace(0.04, 5.33, 5)
+    S = float(np.polyfit(doses, _milluzzo_charge_uC(1.0, -200.0, doses), 1)[0])
+    return {"S": S, "details": {"sic_per_water": MILLUZZO_SIC_PER_WATER,
+                                "uC_per_Gy_to_SiC": S / MILLUZZO_SIC_PER_WATER}}  # fmt: skip
+
+
+def ef_milluzzo_zero_bias():
+    """S4.5-10: ratio of the slopes at 0 V and 80 V over 0.5-21 Gy per pulse. Details:
+    the ratio at each dose and the slopes, which are not gated."""
+    doses = np.linspace(0.5, 21.0, 5)
+    q0, q80 = (_milluzzo_charge_uC(0.045, v, doses) for v in (0.0, -80.0))
+    a0, a80 = (float(np.polyfit(doses, q, 1)[0]) for q in (q0, q80))
+    return {"S": a0 / a80,
+            "details": {"dose_Gy": doses.tolist(), "ratio": (q0 / q80).tolist(),
+                        "uC_per_Gy_0V": a0, "uC_per_Gy_80V": a80}}  # fmt: skip
+
+
+def va_milluzzo_no_collapse():
+    """S4.5-10 at 80 V, 21 Gy per pulse: charge with the readout / charge with an ideal
+    source (NaN if the bias collapses). In Fig. 1c the 1 uF shunts the detector and the
+    2 kohm follows it, so the pulse current charges C and does not cross R: R_series = 0."""
+    from etna import run_flash_pulse_scan
+
+    ideal, readout = run_flash_pulse_scan(
+        _milluzzo_config(0.045), V_bias=-80.0, pulse_widths_s=[MILLUZZO_PULSE_S],
+        doses_per_pulse_Gy=[MILLUZZO_SIC_PER_WATER * 21.0],
+        bias_capacitances_F=(None, 1e-6),
+    )  # fmt: skip
+    return {"S": readout["Q_collected_C"] / ideal["Q_collected_C"], "D": 1.0,
+            "details": {k: readout[k] for k in
+                        ("collapsed", "V_min", "Q_collected_C", "I_peak_A", "cce_pulse")}}  # fmt: skip
+
+
 # ------------------------------------------- CALIBRATED: agreement with fit data
 def ca_photons_plateau_rms():
     """Default stack eps*A/C vs the digitised Photons Fig. 4b plateau (-5..-59 V,

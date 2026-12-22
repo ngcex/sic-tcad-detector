@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T18:56:55+0100",
+ "generated": "2026-12-22T20:22:26+0100",
  "environment": {
   "python": "3.13.18",
   "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
@@ -11,7 +11,7 @@
   "devsim": "2.10.0",
   "uv_lock_sha256": "b855101a889ff9e1"
  },
- "wall_s": 47.01,
+ "wall_s": 12.66,
  "n_failed": 0,
  "rows": [
   {
@@ -34,7 +34,7 @@
     "V_bi": 2.959854209477456,
     "V": -40.0
    },
-   "runtime_s": 0.778
+   "runtime_s": 0.336
   },
   {
    "id": "AN-MS-ND",
@@ -74,7 +74,7 @@
    "details": {
     "V_fd_no_kT": 6.426227402555222
    },
-   "runtime_s": 0.011
+   "runtime_s": 0.007
   },
   {
    "id": "AN-MCINTYRE-AB",
@@ -95,7 +95,7 @@
    "details": {
     "I_n": 0.4999999999999992
    },
-   "runtime_s": 0.844
+   "runtime_s": 0.008
   },
   {
    "id": "AN-MCINTYRE-N",
@@ -133,7 +133,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.046
+   "runtime_s": 0.02
   },
   {
    "id": "AN-HECHT",
@@ -152,7 +152,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.001
+   "runtime_s": 0.0
   },
   {
    "id": "AN-PULSE-HECHT",
@@ -175,7 +175,7 @@
     "uniform_generation": 0.41107815210026316,
     "uniform_generation_hecht": 0.41136245506968333
    },
-   "runtime_s": 0.579
+   "runtime_s": 0.011
   },
   {
    "id": "AN-SCHOTTKY-TE",
@@ -198,7 +198,7 @@
     "v_R_over_v_D": 0.03575627903414969,
     "J_generation": 2.778557146052387e-10
    },
-   "runtime_s": 0.209
+   "runtime_s": 0.006
   },
   {
    "id": "AN-SCHOTTKY-TE-DEVSIM",
@@ -221,7 +221,7 @@
     "v_R_over_v_D": 0.03575627903414969,
     "J_generation": 2.77855714605239e-10
    },
-   "runtime_s": 0.404
+   "runtime_s": 0.069
   },
   {
    "id": "AN-SRH-GEN",
@@ -242,7 +242,7 @@
    "details": {
     "ratio_to_naive_qniW_2tau": 0.8980083419497596
    },
-   "runtime_s": 0.005
+   "runtime_s": 0.003
   },
   {
    "id": "AN-BOHR-VAR",
@@ -261,7 +261,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 12.141
+   "runtime_s": 0.015
   },
   {
    "id": "AN-MEAN-DEP",
@@ -299,7 +299,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 4.295
+   "runtime_s": 0.626
   },
   {
    "id": "AN-FV2D-ORDER",
@@ -325,7 +325,7 @@
     ],
     "geometric_mesh_error_V": 8.881784197001252e-16
    },
-   "runtime_s": 0.289
+   "runtime_s": 0.012
   },
   {
    "id": "CC-CV-DEVSIM",
@@ -347,7 +347,7 @@
     "max_rel_dC": 3.955111849140991e-08,
     "max_rel_dW": 8.881784197001252e-16
    },
-   "runtime_s": 1.628
+   "runtime_s": 0.787
   },
   {
    "id": "CC-CCE-DEVSIM",
@@ -373,7 +373,7 @@
      0.9998467478974488
     ]
    },
-   "runtime_s": 0.359
+   "runtime_s": 0.17
   },
   {
    "id": "CC-DARK-DEVSIM",
@@ -401,7 +401,7 @@
      2.4872344065363266e-11
     ]
    },
-   "runtime_s": 0.238
+   "runtime_s": 0.127
   },
   {
    "id": "CC-E2D-PSI",
@@ -422,7 +422,7 @@
    "details": {
     "max_rel_dE": 7.650546356301557e-15
    },
-   "runtime_s": 2.413
+   "runtime_s": 0.879
   },
   {
    "id": "CC-FV2D-MESA",
@@ -441,7 +441,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 3.268
+   "runtime_s": 0.096
   },
   {
    "id": "CC-FV2D-E2D",
@@ -460,7 +460,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 4.711
+   "runtime_s": 0.211
   },
   {
    "id": "CC-AVAL-MCINTYRE",
@@ -483,7 +483,7 @@
     "M": 34.486325277508335,
     "V": 2203.522991057647
    },
-   "runtime_s": 1.295
+   "runtime_s": 0.045
   },
   {
    "id": "CC-CSDA-P62",
@@ -502,7 +502,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.006
+   "runtime_s": 0.005
   },
   {
    "id": "CC-CSDA-A55",
@@ -521,7 +521,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.005
+   "runtime_s": 0.004
   },
   {
    "id": "CC-KAPPA-62",
@@ -540,7 +540,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.001
+   "runtime_s": 0.0
   },
   {
    "id": "CA-PHOTONS-PLATEAU",
@@ -562,7 +562,7 @@
     "n_points": 208,
     "max_abs_um": 0.0361303388288583
    },
-   "runtime_s": 0.05
+   "runtime_s": 0.026
   },
   {
    "id": "CA-W-LABEL-0",
@@ -581,7 +581,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 1.675
+   "runtime_s": 0.199
   },
   {
    "id": "CA-W-LABEL-10",
@@ -640,7 +640,7 @@
    "details": {
     "N_t": 1355575000000.0
    },
-   "runtime_s": 0.009
+   "runtime_s": 0.004
   },
   {
    "id": "CA-RADMANOVAC-ONSEMI",
@@ -659,7 +659,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 2.739
+   "runtime_s": 0.875
   },
   {
    "id": "CA-HATAKEYAMA-1E17",
@@ -678,7 +678,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.482
+   "runtime_s": 0.026
   },
   {
    "id": "CA-BRUZZI-W40-MATCHED",
@@ -700,7 +700,7 @@
     "W_at_minus40_um": 4.330311583842153,
     "V_bi_pn": 2.9318857589384497
    },
-   "runtime_s": 0.024
+   "runtime_s": 0.012
   },
   {
    "id": "CA-BRUZZI-W40-RAW",
@@ -719,7 +719,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.024
+   "runtime_s": 0.012
   },
   {
    "id": "CA-TILTED-TAU-SCALE",
@@ -757,7 +757,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.048
+   "runtime_s": 0.023
   },
   {
    "id": "VA-NIWA-1E17",
@@ -776,7 +776,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.048
+   "runtime_s": 0.022
   },
   {
    "id": "VA-SIC-STOPPING-HE",
@@ -822,7 +822,7 @@
      "stated": 0.04
     }
    },
-   "runtime_s": 0.001
+   "runtime_s": 0.0
   },
   {
    "id": "VA-SIC-STOPPING-H",
@@ -864,6 +864,31 @@
    "runtime_s": 0.0
   },
   {
+   "id": "VA-MZ-NO-COLLAPSE",
+   "status": "VALIDATED",
+   "quantity": "FLASH pulse, 21 Gy in 4 us, S4.5-10 at 80 V: charge with the paper's readout / charge with an ideal bias source",
+   "unit": "",
+   "metric": "abs",
+   "tolerance": 0.0001,
+   "speed": "fast",
+   "reference_source": "Milluzzo et al., Med. Phys. (2024), doi:10.1002/mp.17172, Fig. 8: linear response (R2 = 0.99) up to 21 Gy per pulse at 80 V, i.e. no collapse of the bias",
+   "u_D": null,
+   "golden_E": -1.6e-07,
+   "S": 0.9999998374527025,
+   "D": 1.0,
+   "E": -1.6254729751086217e-07,
+   "ok": true,
+   "verdict": "ok (regression)",
+   "details": {
+    "collapsed": false,
+    "V_min": 79.6791423932882,
+    "Q_collected_C": 3.2085760669424623e-07,
+    "I_peak_A": 0.08021441471219785,
+    "cce_pulse": 0.9999269438878953
+   },
+   "runtime_s": 3.409
+  },
+  {
    "id": "EF-PHOTONS-KNEE",
    "status": "EXPECTED-FAIL",
    "quantity": "rms residual of eps*A/C vs the 13 digitised knee markers (-3.25..-0.25 V)",
@@ -882,7 +907,7 @@
    "details": {
     "n_points": 13
    },
-   "runtime_s": 0.001
+   "runtime_s": 0.002
   },
   {
    "id": "EF-TILTED-ALPHA-RMS",
@@ -903,7 +928,7 @@
    "details": {
     "model_at_0V": 0.9927941045544816
    },
-   "runtime_s": 0.058
+   "runtime_s": 0.03
   },
   {
    "id": "EF-TILTED-ALPHA-0V",
@@ -962,7 +987,7 @@
    "details": {
     "uniform": 0.5565296853991822
    },
-   "runtime_s": 1.691
+   "runtime_s": 0.547
   },
   {
    "id": "EF-GAGGL-PULSE-ALPHA-5E14",
@@ -992,7 +1017,7 @@
      0.2545818026593566
     ]
    },
-   "runtime_s": 6.341
+   "runtime_s": 2.102
   },
   {
    "id": "EF-GAGGL-PULSE-ALPHA-1E15",
@@ -1043,7 +1068,7 @@
    "details": {
     "kappa_neq_per_n": 1.5353288004329284
    },
-   "runtime_s": 0.257
+   "runtime_s": 0.098
   },
   {
    "id": "EF-DENAPOLI-LOSS-131",
@@ -1065,6 +1090,64 @@
     "kappa_neq_per_n": 1.5353288004329284
    },
    "runtime_s": 0.0
+  },
+  {
+   "id": "EF-MZ-SENSITIVITY",
+   "status": "EXPECTED-FAIL",
+   "quantity": "charge per Gy to water, SiC p-i-n of 100 mm2 x 10 um at 200 V, 9 MeV electron pulses of 0.04-5.33 Gy in 4 us",
+   "unit": "uC/Gy",
+   "metric": "rel",
+   "tolerance": 0.001,
+   "speed": "fast",
+   "reference_source": "Milluzzo et al., Med. Phys. (2024), doi:10.1002/mp.17172, Table 2 (S100-10, all applicators; fit error 0.002). Uncertainty from Table 3 (2.75 +- 0.06 Gy/uC, k = 1)",
+   "u_D": 0.008,
+   "golden_E": -0.06718,
+   "S": 0.3395464209116751,
+   "D": 0.364,
+   "E": -0.0671801623305629,
+   "ok": true,
+   "verdict": "ok (regression)",
+   "details": {
+    "sic_per_water": 0.825,
+    "uC_per_Gy_to_SiC": 0.4115714192868789
+   },
+   "runtime_s": 0.867
+  },
+  {
+   "id": "EF-MZ-ZERO-BIAS",
+   "status": "EXPECTED-FAIL",
+   "quantity": "charge at 0 V / charge at 80 V, SiC p-i-n of 4.5 mm2 x 10 um, 9 MeV electron pulses of 0.5-21 Gy in 4 us",
+   "unit": "",
+   "metric": "abs",
+   "tolerance": 0.002,
+   "speed": "fast",
+   "reference_source": "Milluzzo et al., Med. Phys. (2024), doi:10.1002/mp.17172, Table 3: 83.33 +- 2.63 (80 V) and 90.9 +- 2.87 Gy/uC (0 V). Uncertainty: the two combined as independent (an upper estimate, they share the dose calibration)",
+   "u_D": 0.041,
+   "golden_E": 0.07202,
+   "S": 0.9890215462182144,
+   "D": 0.917,
+   "E": 0.07202154621821433,
+   "ok": true,
+   "verdict": "ok (regression)",
+   "details": {
+    "dose_Gy": [
+     0.5,
+     5.625,
+     10.75,
+     15.875,
+     21.0
+    ],
+    "ratio": [
+     0.9900866691575277,
+     0.9900430584550949,
+     0.9897662277633924,
+     0.989415252677683,
+     0.9890349042937417
+    ],
+    "uC_per_Gy_0V": 0.01511119704951339,
+    "uC_per_Gy_80V": 0.015278936143802985
+   },
+   "runtime_s": 0.944
   }
  ]
 }

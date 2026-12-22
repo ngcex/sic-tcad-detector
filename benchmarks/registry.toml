@@ -571,6 +571,20 @@ reference = { value = 0.0, uncertainty = 1.0, source = "Linnarsson et al., NIM B
 provenance = "as VA-SIC-STOPPING-HE. Weak: 9 points, and one (Ntemou, 0.260 MeV) is off by -13 %, 2.2 stated errors; the rms of that dataset alone (6.5 %) exceeds its 6 %. Excluded: Janson et al., JAP 96 (2004) 164 (<= 30.3 keV/u), derived from implant ranges and with H and D 22 % apart at equal velocity; ETNA is up to 20 % (H) and 43 % (D) above it"
 domain = "protons 0.035-0.26 MeV, electronic stopping only. NOT covered: therapeutic protons (62-150 MeV), kappa, protons below 35 keV"
 
+[[benchmark]]
+id = "VA-MZ-NO-COLLAPSE"
+quantity = "FLASH pulse, 21 Gy in 4 us, S4.5-10 at 80 V: charge with the paper's readout / charge with an ideal bias source"
+method = "run_flash_pulse_scan, 1 uF across the detector output, R_series = 0 (Fig. 1c: the 2 kohm follows the capacitor)"
+status = "VALIDATED"
+metric = "abs"
+tolerance = 1e-4
+golden_E = -1.6e-7
+speed = "fast"
+evaluator = "benchmarks.evaluators:va_milluzzo_no_collapse"
+reference = { value = 1.0, source = "Milluzzo et al., Med. Phys. (2024), doi:10.1002/mp.17172, Fig. 8: linear response (R2 = 0.99) up to 21 Gy per pulse at 80 V, i.e. no collapse of the bias" }
+provenance = "gate fixed before the run: no bias collapse. The bias falls by 0.32 V. With the 2 kohm in series with the pulse current the model collapses; so would the detector: the measured 280 nC in 4 us (70 mA) would drop 140 V of the 80 V"
+domain = "excludes a collapse of the bias, nothing more: D is inferred from the reported linearity. NOT covered: plasma or high-injection physics, the absolute charge (EF-MZ-SENSITIVITY)"
+
 # ================================================ EXPECTED-FAIL (documented disagreements)
 [[benchmark]]
 id = "EF-PHOTONS-KNEE"
@@ -704,3 +718,34 @@ evaluator = "benchmarks.evaluators:ef_denapoli_loss_131"
 reference = { value = 0.070, source = "De Napoli, Front. Phys. 10 (2022) 898833 (as EF-DENAPOLI-LOSS-729)" }
 provenance = "as EF-DENAPOLI-LOSS-729. NOTE 2026-12-22: this default (DC) path is the steady-state limit while the measurement is a pulse one; the opt-in collection='pulse' gives losses of 0.070 and 0.274 (not validated: it fails EF-GSPONER-PULSE-ALPHA-1E15)."
 domain = "as EF-DENAPOLI-LOSS-729"
+
+[[benchmark]]
+id = "EF-MZ-SENSITIVITY"
+quantity = "charge per Gy to water, SiC p-i-n of 100 mm2 x 10 um at 200 V, 9 MeV electron pulses of 0.04-5.33 Gy in 4 us"
+unit = "uC/Gy"
+method = "run_flash_recombination CCE x pairs made in the epi (7.8 eV); dose to SiC = 0.825 x dose to water (Geant4, 13 mm of water)"
+status = "EXPECTED-FAIL"
+metric = "rel"
+tolerance = 1e-3
+golden_E = -0.06718
+fail_threshold = 0.05
+speed = "fast"
+evaluator = "benchmarks.evaluators:ef_milluzzo_sensitivity"
+reference = { value = 0.364, uncertainty = 0.008, source = "Milluzzo et al., Med. Phys. (2024), doi:10.1002/mp.17172, Table 2 (S100-10, all applicators; fit error 0.002). Uncertainty from Table 3 (2.75 +- 0.06 Gy/uC, k = 1)" }
+provenance = "gate (5 %) fixed before the run. THE VERDICT DEPENDS ON THE DOSE CONVERSION: the model gives 0.4116 uC per Gy to SiC and passes for a ratio of 0.840-0.929. Geant4, thin slab in water, 0.825 +- 0.002 at 13 mm (0.819 at 20 mm: -7.4 %) fails; ESTAR with Bragg additivity, 0.862 at 5 MeV, would pass at -2.5 %. The Geant4 value is the headline because it is computed for the paper's depth and counts delta rays. Not tuned"
+domain = "nominal device of the paper (uniform 8e13), CCE = 1: a test of dose conversion, pair energy and volume, not of transport. Dose to water is inferred (alanine). Not modelled: substrate, package and air gap in Geant4, charge from the p+ and n+. The 4.5 mm2 detector of the same paper gives 27 % LESS charge per Gy and mm2 than this one"
+
+[[benchmark]]
+id = "EF-MZ-ZERO-BIAS"
+quantity = "charge at 0 V / charge at 80 V, SiC p-i-n of 4.5 mm2 x 10 um, 9 MeV electron pulses of 0.5-21 Gy in 4 us"
+method = "ratio of the slopes of charge vs dose, run_flash_recombination, ideal bias source"
+status = "EXPECTED-FAIL"
+metric = "abs"
+tolerance = 2e-3
+golden_E = 0.07202
+fail_threshold = 0.04
+speed = "fast"
+evaluator = "benchmarks.evaluators:ef_milluzzo_zero_bias"
+reference = { value = 0.917, uncertainty = 0.041, source = "Milluzzo et al., Med. Phys. (2024), doi:10.1002/mp.17172, Table 3: 83.33 +- 2.63 (80 V) and 90.9 +- 2.87 Gy/uC (0 V). Uncertainty: the two combined as independent (an upper estimate, they share the dose calibration)" }
+provenance = "gate (0.04) fixed before the run. The model collects 98.9 % at 0 V: 0.990 at 0.5 Gy, 0.989 at 21 Gy per pulse, so like the measurement it stays linear. Nearly independent of the dose conversion (0.989 for ratios 0.825-1). With the 1e13 epi doping of Fig. 1a: 0.998. Not tuned"
+domain = "S4.5-10 only. In Fig. 4a (1.5 Gy) the 100 mm2 detector is at about 0.53 at 0 V and this one at about 0.88 (read by eye): the 0 V response is not a property of the 10 um stack alone. The model has default lifetimes, no contact or circuit resistance and no droop of the 1 uF at 0 V"
