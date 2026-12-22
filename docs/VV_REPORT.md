@@ -105,7 +105,7 @@ credibility score (issue #3, open question 5).
 | Hecht CCE (`run_temperature_sweep(method="hecht")`) | closed form VERIFIED                                                                   | a formula. Drift-diffusion with SRH does not reduce to it away from CCE → 1 (section 4.3)                                                                | AN-HECHT                                                                                                         |
 | dark current                                        | VERIFIED: SRH generation limit; CROSS-CHECKED vs devsim                                | **CALIBRATED**: N_t fitted to the < 18 pA bound at −60 V. Bias and T shape not validated                                                                 | AN-SRH-GEN, CC-DARK-DEVSIM, CA-DARK-60                                                                           |
 | damage: C-V removal                                 | —                                                                                      | **CALIBRATED** to the Radmanovac Table 2 slopes (other devices, 252.7 MeV)                                                                               | CA-RADMANOVAC-ONSEMI                                                                                             |
-| damage: CCE vs fluence                              | engine vs devsim (tests/test_fluence_engine.py)                                        | **VALIDATED (bound only)**: Gsponer-like device consistent with "> 50 % at 1e15 neq". **EXPECTED-FAIL**: De Napoli-like device, loss about 10x too small | VA-GSPONER-1E15, EF-DENAPOLI-LOSS-*                                                                              |
+| damage: CCE vs fluence                              | engine vs devsim (tests/test_fluence_engine.py)                                        | **EXPECTED-FAIL**: De Napoli-like device (default DC path, loss about 10x too small) and Gsponer alpha CCE (opt-in pulse mode). No validated damage-CCE comparison | EF-GSPONER-PULSE-*, EF-DENAPOLI-LOSS-* |
 | breakdown (opt-in library)                          | VERIFIED: uniform-field limit; McIntyre closed forms; DD gain vs McIntyre              | hatakeyama2004 **CALIBRATED** (fitted on those diodes); niwa2015 **VALIDATED** on Hatakeyama's diodes (−6.4 / +5.2 %)                                    | AN-BD-UNIFORM, AN-MCINTYRE-_, CC-AVAL-MCINTYRE, CA-HATAKEYAMA-1E17, VA-NIWA-_                                    |
 | stopping power, κ(E)                                | CROSS-CHECKED: CSDA integral vs NIST, κ pipeline                                       | data (NIST) + **unvalidated** Bragg additivity for SiC                                                                                                   | CC-CSDA-*, CC-KAPPA-62                                                                                           |
 | energy-loss straggling (MC sampler)                 | VERIFIED: Bohr variance (+3.9 %, model form), CSDA mean, Vavilov cumulant              | not compared with a measured spectrum                                                                                                                    | AN-BOHR-VAR, AN-MEAN-DEP, AN-VAVILOV                                                                             |
@@ -270,21 +270,19 @@ Columns:
 | CA-TILTED-TAU-SCALE | **CALIBRATED** | plasma-lifetime scale tau_scale fitted to the Micro Fig. 4b -20..-50 V tail (2.5D tilted track) | computed | S = 0.039 | regression +-0e+00 (abs) | record |
 | VA-NIWA-3E16 | **VALIDATED** | avalanche V_BD, p+/10 um/n+ at N_D 3e16, niwa2015 set (opt-in) [V] | 805.6 | -0.06444 | regression +-1e-03 (rel) | fast |
 | VA-NIWA-1E17 | **VALIDATED** | avalanche V_BD at N_D 1e17, niwa2015 set (opt-in) [V] | 307.5 | 0.05236 | regression +-1e-03 (rel) | fast |
-| VA-GSPONER-1E15 | **VALIDATED** | alpha CCE at 1e15 neq, -300 V, Gsponer-like diode (50 um, uniform 1.5e14), default damage model | 0.5 | 0.4545 | regression +-1e-02 (abs) | fast |
 | EF-PHOTONS-KNEE | **EXPECTED-FAIL** | rms residual of eps*A/C vs the 13 digitised knee markers (-3.25..-0.25 V) [um] | 0 (+-0.03) | 0.2365 | regression +-1e-02 (abs) | fast |
 | EF-TILTED-ALPHA-RMS | **EXPECTED-FAIL** | rms shape residual, microdosimeter tilted-alpha CCE(V) normalised at -50 V vs Micro Fig. 4b (7 points) | 0 (+-0.0005) | 0.03538 | regression +-2e-03 (abs) | fast |
 | EF-TILTED-ALPHA-0V | **EXPECTED-FAIL** | normalised tilted-alpha CCE at 0 V | 0.9083 (+-0.0005) | 0.08449 | regression +-3e-03 (abs) | fast |
 | EF-TILTED-TRACK-ALL7 | **EXPECTED-FAIL** | chi2 of the best single tau_scale over all 7 Micro Fig. 4b points (2.5D tilted track) | 0 | 371 | regression +-0e+00 (abs) | record |
+| EF-GSPONER-PULSE-ALPHA-1E15 | **EXPECTED-FAIL** | pulse-mode alpha CCE at 1e15 neq, -1000 V, Gsponer diode (50 um, uniform 1.5e14), calibrated kinetic traps | 0.83 (+-0.03) | -0.4591 | regression +-1e-02 (abs) | fast |
 | EF-DENAPOLI-LOSS-729 | **EXPECTED-FAIL** | relative alpha-CCE loss at 7.29e14 n/cm2 (14 MeV neutrons), 20 um uniform 1e14, -300 V, default damage model | 0.225 | -0.9064 | regression +-2e-02 (rel) | fast |
 | EF-DENAPOLI-LOSS-131 | **EXPECTED-FAIL** | relative alpha-CCE loss at 1.31e14 n/cm2 (14 MeV neutrons), same device and model | 0.07 | -0.9375 | regression +-2e-02 (rel) | fast |
 
 <!-- END benchmark-registry -->
 
-The validation uncertainty u_val of V&V 20 is **not available** for the three VALIDATED
-rows:
+The validation uncertainty u_val of V&V 20 is **not available** for the VALIDATED rows:
 
-- niwa2015's D is Hatakeyama's power-law fit to measured V_BD, with no stated scatter;
-- Gsponer's D is a bound.
+- niwa2015's D is Hatakeyama's power-law fit to measured V_BD, with no stated scatter.
 
 E is therefore a model-error estimate without an interval.
 
@@ -306,17 +304,26 @@ How to read the non-verification rows:
   - The default dosimeter's V_BD (1826-2226 V across the sets) is an extrapolation in
     doping and an upper bound with no edge termination
     ([USAGE §18](USAGE.md#validation-and-calibration-labels)).
-- **Radiation damage** (CA-RADMANOVAC-ONSEMI, VA-GSPONER-1E15, EF-DENAPOLI-LOSS-*).
+- **Radiation damage** (CA-RADMANOVAC-ONSEMI, EF-GSPONER-PULSE-ALPHA-1E15, EF-DENAPOLI-LOSS-*).
   - The removal slope is fitted to Radmanovac Table 2 (other devices). The −13 % on the
     onsemi slope is inside its ±0.81 data spread (±14 %).
-  - Gsponer: the default model gives CCE 0.955 at 1e15 neq and −300 V. This is
-    consistent with the abstract's bound "CCE better than 50 % up to 1e15 n_eq/cm²"
-    (arXiv:2310.02047, abstract opened 2026-10-21; the abstract states no bias). A bound
-    is a weak comparison.
+  - **Gsponer** (arXiv:2310.02047, full text opened 2026-12-22): neutron-irradiated
+    50 µm / 1.5e14 p-n diodes read with a 1.2 µs charge-sensitive amplifier. At 1e15 neq
+    and 1000 V the measured CCE is about 0.83 with alphas and 0.49 with 62.4 MeV protons
+    (read off Figs. 3 and 4). The "better than 50 %" of the abstract is the proton value
+    at the highest bias, so the former VALIDATED entry (DC, alpha, -300 V) compared
+    different measurements and was removed.
+  - **Pulse mode** (`collection="pulse"`, independent electron and hole trapping) gives
+    0.37 (alpha) and 0.56 (uniform generation): the proton-like value agrees, the alpha
+    one does not and the order is reversed. The likely cause is the trap table (electron
+    capture by EH4 too strong, hole capture too weak). Nothing was tuned.
   - **De Napoli** (Front. Phys. 10 (2022) 898833, opened 2026-10-21): 14 MeV neutrons,
     20 µm / 1e14 Schottky diodes, ²³⁹Pu alphas at 300 V. The measured CCE losses are
     about 7.0 % and 22.5 % at 1.31e14 and 7.29e14 n/cm². The default model (NJOY SiC
-    NIEL, `particle="neutron"`) gives 0.44 % and 2.1 %, about 10x less loss.
+    NIEL, `particle="neutron"`) gives 0.44 % and 2.1 %, about 10x less loss. That path
+    is the steady-state limit, while the measurement is a pulse one. The opt-in pulse
+    mode gives 7.0 % and 27 %; this is **not** a validation, because the same model and
+    trap table fail the Gsponer alpha data.
   - Before the 2026-10-21 default flip, the lab bench (si-neq convention, steady traps,
     fluence read directly as neq) gave about 10 % at 7.3e14. That is the basis of
     USAGE's "same decade". **That statement no longer holds for the default model**
@@ -349,7 +356,7 @@ and are not repeated here. Open items for credibility:
    - Schottky vs p-n geometry.
      This belongs to issues #5 / #8. The "same decade" sentence in USAGE (radiation-traps
      section) describes the steady opt-in model with si-neq fluences; it now says so.
-3. **Gsponer bound quoted as "above 80 %".** `lab/radiation_traps/notes/LOG.md` §3 (and
+3. **Gsponer bound quoted as "above 80 %".** (Full text since read, section 5.) `lab/radiation_traps/notes/LOG.md` §3 (and
    USAGE until this report) quote "above 80 %". The abstract states "better than 50 %" up
    to 1e15 n_eq/cm², and `MECHANISMS.md` agrees. USAGE now quotes the abstract. The 80 %
    figure stays unverified unless a source in the paper body is cited.

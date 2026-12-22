@@ -806,6 +806,23 @@ Same decade, bias-dependent, not a fit (this steady opt-in model, si-neq fluence
 default model since 2026-10-21 loses about 10x less than De Napoli's measurement:
 [VV_REPORT.md](VV_REPORT.md) section 5).
 
+**Pulse readout (opt-in, NOT VALIDATED).** The default CCE is the steady-state (current
+mode) one. For the charge of single events read by a charge-sensitive amplifier:
+
+```python
+from etna.core.physics_models import PhysicsModels
+
+run_radiation_damage(config, V_bias=-40.0, collection="pulse", integration_time_s=1.2e-6,
+                     models=PhysicsModels(high_field_mobility="ishikawa2025"))
+```
+
+Electrons and holes are trapped independently at frozen dark field; a trap that re-emits
+within `integration_time_s` does not lose the carrier. Valid at low injection. The
+baseline trapping time of both carriers is the minority lifetime of the region (an
+assumption). It reproduces the DC CCE on a pristine device. After irradiation it matches
+De Napoli (7.0 / 27 % vs 7.0 / 22.5 %) but **fails** the Gsponer alpha CCE (0.37 vs 0.83):
+do not quote its numbers as predictions ([VV_REPORT.md](VV_REPORT.md) section 5).
+
 **Main assumption (read before using numbers beyond compensation).** In a depleted
 region, steady-state occupancy empties both acceptors (emission times: Z1/2 about 40 ms,
 EH4 about 30 min). EH6/7 stays about 90 % ionised. The depleted space charge is therefore

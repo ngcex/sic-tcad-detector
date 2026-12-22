@@ -664,21 +664,34 @@ def an_fv2d_coaxial_order():
 
 
 # ------------------------------- radiation damage vs literature (different devices)
-def va_gsponer_cce_1e15():
-    """Default damage model (calibrated kinetic traps, sic-damage NIEL), Gsponer-like
-    diode (50 um, uniform 1.5e14), alpha CCE at 1e15 neq and -300 V (entered as 62 MeV
-    protons, 1e15 / kappa_p; the paper's bias is not stated in its abstract) vs the
-    abstract's bound "CCE better than 50 % up to 1e15 n_eq/cm2" (arXiv:2310.02047).
-    E = S - 0.5 > 0 means consistent with the bound; a bound is a weak comparison."""
-    from etna import DeviceConfig, run_radiation_damage
+def ef_gsponer_pulse_alpha_1e15():
+    """Pulse mode (independent carrier trapping, 1.2 us integration, ishikawa2025),
+    calibrated kinetic traps, Gsponer diode (50 um, uniform 1.5e14), 1e15 neq neutrons,
+    -1000 V, alpha generation vs the alpha CCE read from Fig. 3 of arXiv:2310.02047.
+    Details: the uniform-generation value (the paper's 62.4 MeV proton probe)."""
+    from etna import DeviceConfig
+    from etna.api.device import device_kwargs
+    from etna.core.charge_collection import cce_vs_fluence
+    from etna.core.generation_profiles import ALPHA_RANGE_SIC_CM
+    from etna.core.physics_models import PhysicsModels
     from etna.core.radiation_damage import get_hardness_factor, hardness_table
 
     g = DeviceConfig(epi_thickness_um=50.0, doping_profile="uniform", N_D=1.5e14)
-    kappa = get_hardness_factor(62.0, hardness_table("proton", "sic-damage"))
-    r = run_radiation_damage(g, fluences=[1e15 / kappa], V_bias=-300.0,
-                             proton_energy_MeV=62.0)  # fmt: skip
-    return {"S": float(r.y[0]), "details": {"kappa": kappa,
-                                             "convention": r.metadata.get("niel_convention")}}  # fmt: skip
+    table = hardness_table("neutron", "sic-damage")
+    kappa = get_hardness_factor(1.0, table)
+    kw = device_kwargs(g)
+    epi = kw.pop("epi_thickness_cm")
+    out = {}
+    for name, alpha_range in (("alpha", ALPHA_RANGE_SIC_CM), ("uniform", 1.0)):
+        r = cce_vs_fluence(
+            [1e15 / kappa], V_bias=-1000.0, epi_thickness_cm=epi, energy_MeV=1.0,
+            alpha_range_cm=alpha_range, device_kwargs=kw, niel_table=table,
+            radiation_traps=g.radiation_traps, collection="pulse",
+            integration_time_s=1.2e-6,
+            models=PhysicsModels(high_field_mobility="ishikawa2025"),
+        )  # fmt: skip
+        out[name] = float(r["cce_values"][0])
+    return {"S": out["alpha"], "details": {"uniform": out["uniform"]}}
 
 
 @lru_cache(maxsize=1)
