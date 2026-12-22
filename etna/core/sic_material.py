@@ -78,6 +78,12 @@ class SiC4H_Parameters:
     alpha_p: float = 0.34  # doping exponent
 
     # --- SRH recombination lifetimes ---
+    # Ioffe NSM MINORITY-carrier values: tau_n is quoted for p-type, tau_p for n-type
+    # material, but the DC solvers apply both to every region. In the n- epi the DC
+    # recombination rate is U ~ p/tau_p, so DC results are nearly insensitive to tau_n
+    # (1 ns -> 600 ns moves CCE by < 7e-4 pristine, < 1.6e-3 at 1e12-1e14 p/cm2, dark
+    # current by 7e-6 relative). Do NOT reuse tau_n as an electron TRAPPING time in
+    # n-type material: there it is far too short.
     tau_n: float = 1.0e-9  # s, electron lifetime in p-type (Ioffe NSM)
     tau_p: float = 6.0e-7  # s, hole lifetime in n-type (Ioffe NSM)
 
@@ -425,7 +431,8 @@ def srh_lifetime(T, carrier="electron", params=None):
 
     Power-law scaling: tau(T) = tau_300 * (T/300)^alpha_tau
 
-    At T=300 returns exactly params.tau_n or params.tau_p.
+    At T=300 returns exactly params.tau_n or params.tau_p. These are minority-carrier
+    values (see SiC4H_Parameters.tau_n): the region is not an argument.
 
     Parameters
     ----------

@@ -220,7 +220,8 @@ def hecht_cce_partial_depletion(
         Electron mobility (cm^2/Vs). Default: Caughey-Thomas at T and ``N_D_mobility``
         (as hecht_cce; 945.4 at 300 K on the default stack).
     tau_e : float
-        Electron lifetime (s). Default: srh_lifetime(T) (1e-9 at 300 K).
+        Electron lifetime (s). Default: srh_lifetime(T) (1e-9 at 300 K, the p-type
+        minority value: pessimistic as a drift lifetime in the n- epi).
     mu_p : float
         Hole mobility (cm^2/Vs). Default: as mu_e (123.7 at 300 K).
     tau_p : float
