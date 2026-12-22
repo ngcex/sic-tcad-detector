@@ -208,3 +208,52 @@ Gaggl et al., arXiv:2210.08570, full text opened. Benchmarks EF-GAGGL-PULSE-ALPH
   (section 3.2) attribute their higher values to the charge-sensitive amplifier. That the
   difference is late-arriving charge is a hypothesis; the model has no readout bandwidth
   and cannot test it.
+
+## 11. Finite trap count in the alpha track: negative result (2026-12-22)
+
+`bench/track_trap_filling.py` (about 15 s). Hypothesis without literature behind it: the
+alpha column fills its EH4 traps, so alpha CCE exceeds the uniform one at low fluence.
+Same dark field, traps and transport as section 7; each level's capture rate is reduced by
+the filling that the time-integrated carrier density of one event produces. Nothing fitted.
+
+**Verdict: fails both gates fixed in advance** (alpha >= uniform at 5e14 and 1e15; rms
+<= 0.06 on the eight Gsponer points at 1000 V), judged on the diffusion width.
+
+| 1000 V, alpha 15.0 um | 5e14 | 1e15 | 5e15 | 1e16 | rms, 8 points |
+| --- | --- | --- | --- | --- | --- |
+| measured alpha | 0.93 | 0.85 | 0.40 | 0.19 | |
+| model uniform (measured 0.71 / 0.49 / 0.17 / 0.115) | 0.689 | 0.557 | 0.254 | 0.150 | |
+| alpha, unlimited traps (section 7) | 0.488 | 0.338 | 0.161 | 0.114 | 0.258 |
+| **alpha, finite traps, diffusion width (nominal)** | 0.717 | 0.540 | 0.235 | 0.171 | **0.151** |
+| same, radial diffusion solved on (x, r) | 0.730 | 0.568 | 0.278 | 0.210 | 0.136 |
+| width x 0.5 | 0.871 | 0.756 | 0.369 | 0.261 | 0.063 |
+| width x 2 | 0.576 | 0.403 | 0.183 | 0.134 | 0.220 |
+| ambipolar D for the whole transit | 0.891 | 0.790 | 0.385 | 0.252 | 0.053 |
+| same, solved on (x, r) | 0.894 | 0.806 | 0.454 | 0.324 | 0.068 |
+| same (Gaussian), with electron-hole coupling | 0.757 | 0.572 | 0.129 | 0.063 | 0.162 |
+| Coulomb expansion (upper bound of the width) | 0.539 | 0.373 | 0.169 | 0.119 | 0.238 |
+| nominal, with electron-hole coupling | 0.606 | 0.392 | 0.116 | 0.082 | 0.229 |
+
+- **Orders of magnitude.** 6.1e5 pairs, 4.1e8 /cm; empty EH4 1.2e15 to 2.4e16 cm^-3. A
+  column of radius 3.3 / 2.3 / 1.0 / 0.74 um holds as many EH4 as pairs. Electron width
+  (sd per axis, 1e15): 0.44 / 0.95 / 1.33 um at 10 / 30 / 50 um depth. Filling is therefore
+  not negligible: it raises alpha CCE by 0.23 / 0.20 / 0.07 / 0.06.
+- **Ordering gate: marginal.** Missed by 0.017 at 1e15; met by the (x, r) solution and by a
+  top-hat column. The (x, r) solution was added after the first run and does not set the
+  verdict. **rms gate: missed clearly** in both; alpha stays 0.2-0.3 low up to 1e15.
+  The 0.017 is below the figure-reading error (0.03), so the verdict rests on the rms gate.
+- **Ambipolar D for the whole transit meets both gates numerically (rms 0.053).** It is
+  not counted: the gates were tied to the nominal width in advance. It assumes electrons
+  stay bound to the holes, but past the end of the track they are alone and spread faster.
+  It is also not robust: 0.068 on (x, r); 0.162 with the upper-bound coupling loss.
+- **Checks.** Infinite width returns `pulse_cce` (< 2e-4); zero width gives CCE 1. A 62.4
+  MeV proton track in the same model moves the uniform values by < 0.004.
+- **Assumed.** Frozen dark field (no plasma screening); sigma_n(EH4) 5e-13 (section 9, not
+  verified); low-field Einstein D (1190 / 125 cm2/Vs) in irradiated material; 35 nm initial
+  sd (10-200 nm: < 0.03); fresh traps for every alpha. "Coupling" (filled EH4 capture
+  holes, emptied EH6/7 capture electrons) is an upper bound of that loss.
+
+Reading: trap filling has the right sign and a relevant size, but at the nominal
+(free-electron diffusion) width it does not reproduce the data. The mechanism is neither
+confirmed nor excluded: plausible widths, ambipolar to Coulomb, span rms 0.053 to 0.238.
+Deciding needs a coupled plasma transient with traps. The benchmarks stay EXPECTED-FAIL.
