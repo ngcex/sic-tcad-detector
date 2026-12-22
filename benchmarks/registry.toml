@@ -573,7 +573,7 @@ fail_threshold = 0.08
 speed = "fast"
 evaluator = "benchmarks.evaluators:ef_gsponer_pulse_alpha_1e15"
 reference = { value = 0.83, uncertainty = 0.03, source = "Gsponer et al., arXiv:2310.02047 Fig. 3, reverse 1000 V, 1e15 neq, read off the figure (opened 2026-12-22); 1.2 us shaping CSA" }
-provenance = "the measured alpha CCE is well above the 62.4 MeV proton CCE (Fig. 4: about 0.49), the model gives alpha 0.37 and uniform generation 0.56, the opposite order: the trap table captures electrons too strongly and holes too weakly (EH4 sigma_n from Burin Table I, secondary source). Not tuned"
+provenance = "the measured alpha CCE is well above the 62.4 MeV proton CCE (Fig. 4: about 0.49), the model gives alpha 0.37 and uniform generation 0.56, the opposite order. Electrons are trapped too fast (empty EH4, sigma_n from Burin Table I) and holes too slowly, but no pair of trapping times in a uniform field fits all the alpha and proton data (lab/radiation_traps/notes/LOG.md section 7). Not tuned"
 domain = "alpha source in vacuum (the measurement: 8 mm of air); figure read-off"
 
 [[benchmark]]

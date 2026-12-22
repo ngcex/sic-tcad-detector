@@ -107,7 +107,8 @@ about 4.7 MeV at the diode (estimate), range 14.7 um.
   - tau_n stays 54-65 ps in all three.
 - **Hypothesis (not a model).** Depleted width only, g = 1.43 /cm, no trapping:
   - 1000 V: W 38.6 / 27.3 / 12.2 / 8.6 um, W/L 0.77 / 0.55 / 0.24 / 0.17, alpha energy
-    inside W 1.00 / 1.00 / 0.77 / 0.48.
+    inside W 1.00 / 1.00 / 0.77 / 0.48 (measured alpha 0.93 / 0.85 / 0.40 / 0.19): the law
+    follows the uniform data only and fails for alpha at 5e15 and above, by about 2x.
   - 400 V: W/L 0.49 / 0.35 / 0.16 / 0.11.
   - It needs the undepleted layer to act as a conductor within 1.2 us (resistivity
     above 1e14 Ohm cm and the flat 10 kHz C-V say it does not) and EH6/7 to be ionised

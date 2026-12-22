@@ -819,8 +819,9 @@ run_radiation_damage(config, V_bias=-40.0, collection="pulse", integration_time_
 Electrons and holes are trapped independently at frozen dark field; a trap that re-emits
 within `integration_time_s` does not lose the carrier. Valid at low injection. The
 baseline trapping time of both carriers is the minority lifetime of the region (an
-assumption). It reproduces the DC CCE on a pristine device. After irradiation it matches
-De Napoli (7.0 / 27 % vs 7.0 / 22.5 %) but **fails** the Gsponer alpha CCE (0.37 vs 0.83):
+assumption). It reproduces the DC CCE on a pristine device. After irradiation it gives
+7.0 / 27.4 % loss on De Napoli (measured 7.0 / 22.5 %; the second is just outside the
+18-27 % band fixed beforehand) and **fails** the Gsponer alpha CCE (0.37 vs 0.83):
 do not quote its numbers as predictions. Cause (demonstrated): electrons are trapped in
 62 ps by EH4 and holes in 1.4 ns, the reverse of what the data need, and no pair of
 trapping times in a uniform field fits the alpha and proton data at all fluences and

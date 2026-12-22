@@ -314,8 +314,9 @@ How to read the non-verification rows:
     at the highest bias, so the former VALIDATED entry (DC, alpha, -300 V) compared
     different measurements and was removed.
   - **Pulse mode** (`collection="pulse"`, independent electron and hole trapping) gives
-    0.37 (alpha) and 0.56 (uniform generation): the proton-like value agrees, the alpha
-    one does not and the order is reversed. Nothing was tuned.
+    0.37 (alpha) and 0.56 (uniform generation): the proton-like value is close only here
+    (0.56 against 0.49 at 1e15, 1000 V; at 400 V 0.52 against 0.30), the alpha one does
+    not agree and the order is reversed. Nothing was tuned.
   - **Why it fails** (diagnosis 2026-12-22,
     `lab/radiation_traps/bench/gsponer_pulse_diagnosis.py`, `LOG.md` section 7; measured
     values read off Figs. 3-5, ±0.03):
@@ -334,16 +335,20 @@ How to read the non-verification rows:
     - *Demonstrated: the occupancy choice does not repair it.* Steady state, the
       deep-acceptor preset and the uncalibrated literature preset all keep tau_n near
       60 ps, because EH4 stays empty: the epi has 1.5e14 donors for 2.4e15 EH4 sites.
-      Filling every acceptor level would be a space charge of 7.4e15 cm⁻³, of which
+      Those are three occupancies run with the code. Filling every acceptor level, a
+      charge-balance estimate only, would be a space charge of 7.4e15 cm⁻³, of which
       1000 V depletes 12 µm (hand estimate).
     - *Setup difference, small:* the alphas crossed 8 mm of air (about 4.7 MeV, range
       14.7 µm instead of 18.4 µm). That lowers the model value to 0.34.
-    - *Hypothesis, not demonstrated:* the measured values follow a depleted width.
+    - *Hypothesis, not demonstrated:* the measured uniform (proton) values follow a
+      depleted width; the alpha ones do not at high fluence.
       W = sqrt(2 eps V / (q g Phi)) with g = 1.43 /cm (the positive space charge of the
       steady-state occupancy) and no trapping gives a uniform CCE W/L of
       0.77 / 0.55 / 0.24 / 0.17 at 1000 V (measured 0.71 / 0.49 / 0.17 / 0.115) and
       0.35 at 400 V, 1e15 (measured 0.30); the alpha track lies inside W up to 1e15
-      and partly outside above. This needs a signal induced as 1/W, which the measured
+      and partly outside above: the energy inside W is 1.00 / 1.00 / 0.77 / 0.48 (an
+      upper bound on the alpha CCE; measured 0.93 / 0.85 / 0.40 / 0.19), about twice the
+      data at 5e15 and 1e16. It also needs a signal induced as 1/W, which the measured
       flat C-V does not support for a semi-insulating undepleted layer, and an EH6/7
       emission that thermal rates exclude. No model change follows from it.
   - **De Napoli** (Front. Phys. 10 (2022) 898833, opened 2026-10-21): 14 MeV neutrons,
