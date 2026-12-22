@@ -1091,8 +1091,10 @@ def _pulse_taus(ref, dark, trap_model, integration_time_s):
     from etna.core.radiation_traps import capture_rates
 
     T = float(ref["info"]["T"])
-    net = dark["donors"][0] - dark["acceptors"][0]
-    tau0 = np.where(net > 0, srh_lifetime(T, "hole"), srh_lifetime(T, "electron"))
+    # region type from the geometry, not from the doping: donor removal empties the epi
+    tau0 = np.where(
+        ref["epi_mask"], srh_lifetime(T, "hole"), srh_lifetime(T, "electron")
+    )
     rates = [
         capture_rates(trap_model, fl, f, T, integration_time_s)
         for fl, f in _dark_occupancies(ref, dark, trap_model)

@@ -4,6 +4,7 @@ single-carrier transport problems and the Ramo weighting field."""
 from __future__ import annotations
 
 import dataclasses
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -12,7 +13,7 @@ from etna import DeviceConfig, microdosimeter_config, run_radiation_damage
 from etna.core.batched.material import Q, thermal_voltage
 from etna.core.batched.poisson import PoissonBatch
 from etna.core.batched.transport import ContinuityBatch
-from etna.core.charge_collection import pulse_cce, weighting_field
+from etna.core.charge_collection import _pulse_taus, pulse_cce, weighting_field
 from etna.core.physics_models import PhysicsModels
 from etna.core.radiation_traps import (
     DEFAULT_TRAP_MODEL,
@@ -214,3 +215,31 @@ def test_pulse_mode_needs_charged_traps_and_dc_takes_no_pulse_options():
         run_radiation_damage(legacy, fluences=phi, **_pulse_kw())
     with pytest.raises(ValueError, match="pulse"):
         run_radiation_damage(DeviceConfig(), fluences=phi, integration_time_s=1e-6)
+
+
+def test_pulse_losses_on_the_de_napoli_like_diode():
+    """Regression guard, NOT a validation (measured 0.070 and 0.225; the model fails the
+    Gsponer alpha data, benchmarks EF-GSPONER-PULSE-ALPHA-1E15)."""
+    dn = DeviceConfig(epi_thickness_um=20.0, doping_profile="uniform", N_D=1e14)
+    r = run_radiation_damage(
+        dn, fluences=np.array([0.0, 1.31e14, 7.29e14]), V_bias=-300.0,
+        proton_energy_MeV=14.0, particle="neutron", **_pulse_kw(),
+    )  # fmt: skip
+    assert 1.0 - r.y[1:] / r.y[0] == pytest.approx([0.070, 0.274], abs=2e-3)
+
+
+def test_baseline_trapping_time_keeps_the_region_type_after_full_donor_removal():
+    """Direct donor removal empties the epi of donors at high fluence: the epi is
+    still the n-type region (baseline tau_p = 600 ns), not a p-type one (1 ns)."""
+    x = np.linspace(0.0, 10 * UM, 11)
+    epi = x >= 1 * UM
+    zero = np.zeros((1, x.size))
+    ref = dict(info={"T": 300.0, "n_i": N_I}, x=x, epi_mask=epi)
+    dark = dict(
+        donors=zero, acceptors=zero, fluences_neq=np.array([0.0]),
+        res=SimpleNamespace(n=zero + 1.0, p=zero + 1.0),
+    )  # fmt: skip
+    tau_n, tau_p = _pulse_taus(ref, dark, DEFAULT_TRAP_MODEL, 1e-6)
+    want = np.where(epi, 6e-7, 1e-9)
+    np.testing.assert_allclose(tau_n[:, 0], want)
+    np.testing.assert_allclose(tau_p[:, 0], want)
