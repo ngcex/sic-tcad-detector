@@ -81,33 +81,34 @@ preset, `collection="pulse"` internals (1.2 us, ishikawa2025). Fluences 5e14 / 1
 5e15 / 1e16 neq. Measured values read off arXiv:2310.02047 Figs. 3-5 (+-0.03), 1000 V:
 alpha 0.93 / 0.85 / 0.40 / 0.19; uniform (62.4 MeV p, UV-TCT) 0.71 / 0.49 / 0.17 / 0.115;
 uniform at 400 V 0.47 / 0.30 / 0.11 / 0.068. The alphas were measured in air at 8 mm:
-about 4.7 MeV at the diode (estimate), range 14.7 um.
+4.765 MeV at the diode, range 15.0 um (section 8; a first run used an estimate of 4.7 MeV,
+14.7 um: no value moved by more than 0.03).
 
 - **Model state at 1e15, -1000 V.** Field 2.0e5 V/cm, uniform (EH6/7 stays filled and
   neutral, the acceptors are empty, the donors are removed). tau_n 62 ps, tau_p 1.4 ns.
   - Electron capture: EH4 1.60e10 /s, Z1 1.8e7, Z2 2.3e7, EH6/7 4e4.
   - Hole capture: EH6/7 7.1e8 /s, the rest below 1e5.
-- **Model CCE at 1000 V.** Alpha (18.4 um) 0.52 / 0.37 / 0.18 / 0.12; alpha (14.7 um)
+- **Model CCE at 1000 V.** Alpha (18.4 um) 0.52 / 0.37 / 0.18 / 0.12; alpha (15.0 um)
   0.49 / 0.34 / 0.16 / 0.11; uniform 0.69 / 0.56 / 0.25 / 0.15. Uniform at 400 V:
   0.66 / 0.52 / 0.22 / 0.12.
 - **Lifetime map** (constant tau_n, tau_p from 3e-13 to 1e-7 s, 45 x 45). Largest alpha
   CCE among the pairs that give the measured uniform CCE within 0.03:
-  - 14.7 um: 0.96 / 0.85 / 0.24 / 0.17. 18.4 um: 0.94 / 0.81 / 0.24 / 0.17.
+  - 15.0 um: 0.96 / 0.85 / 0.24 / 0.17. 18.4 um: 0.94 / 0.81 / 0.24 / 0.17.
   - At 1e15 the maximum sits at tau_n 1e-7 s, tau_p 1.8e-11 s (the corner of the map).
   - At 5e15 no pair reaches the measured 0.40.
 - **Effective trapping fit**, 1/tau = beta Phi, eight points at 1000 V: beta_e 1.54e-6,
-  beta_h 7.02e-6 cm2/s, rms 0.063. Alpha 0.87 / 0.77 / 0.36 / 0.20, uniform
+  beta_h 6.98e-6 cm2/s, rms 0.063. Alpha 0.87 / 0.77 / 0.36 / 0.20, uniform
   0.68 / 0.56 / 0.27 / 0.17; uniform at 400 V 0.64 / 0.52 / 0.25 / 0.15. The model's own
   values are beta_e 1.60e-5, beta_h 7.1e-7.
-- **Occupancy variants** at 1000 V (alpha 14.7 um / uniform):
-  - deep acceptor, kinetic: 0.45 / 0.32 / 0.19 / 0.16 and 0.70 / 0.60 / 0.41 / 0.32.
-  - steady: 0.44 / 0.31 / 0.13 / 0.05 and 0.46 / 0.22 / 0.04 / 0.02 (field 2.2e4 V/cm at
+- **Occupancy variants** at 1000 V (alpha 15.0 um / uniform):
+  - deep acceptor, kinetic: 0.46 / 0.32 / 0.19 / 0.16 and 0.70 / 0.60 / 0.41 / 0.32.
+  - steady: 0.44 / 0.32 / 0.12 / 0.05 and 0.46 / 0.22 / 0.04 / 0.02 (field 2.2e4 V/cm at
     mid epi at 1e15: partial depletion).
   - literature, kinetic: 0.50 / 0.34 / 0.16 / 0.11 and 0.69 / 0.56 / 0.25 / 0.15.
   - tau_n stays 54-65 ps in all three.
 - **Hypothesis (not a model).** Depleted width only, g = 1.43 /cm, no trapping:
   - 1000 V: W 38.6 / 27.3 / 12.2 / 8.6 um, W/L 0.77 / 0.55 / 0.24 / 0.17, alpha energy
-    inside W 1.00 / 1.00 / 0.77 / 0.48 (measured alpha 0.93 / 0.85 / 0.40 / 0.19): the law
+    inside W 1.00 / 1.00 / 0.74 / 0.46 (measured alpha 0.93 / 0.85 / 0.40 / 0.19): the law
     follows the uniform data only and fails for alpha at 5e15 and above, by about 2x.
   - 400 V: W/L 0.49 / 0.35 / 0.16 / 0.11.
   - It needs the undepleted layer to act as a conductor within 1.2 us (resistivity
@@ -117,3 +118,34 @@ about 4.7 MeV at the diode (estimate), range 14.7 um.
 Reading: the failure is not one wrong cross section. Uniform field plus linear trapping
 cannot give the measured alpha-to-uniform ratio above 1e15 or the measured bias
 dependence. The benchmark stays EXPECTED-FAIL; nothing was fitted.
+
+## 8. Alpha energy at the Gsponer diode; Geant4 SiC stopping power (2026-12-22)
+
+`bench/geant4_stopping.py` (about 10 s, `--extra geant4`; Geant4 11.5, option4, ICRU90
+data on).
+
+- **Geometry, from the paper** (arXiv:2310.02047, section 2.3, opened): source
+  239Pu / 241Am / 244Cm; "All measurements were performed in air", "a constant
+  source-detector distance of 8 mm". No source window or front-metal thickness given. In
+  Fig. 3 the 1e15 reverse points around 1000 V do not separate the isotopes, and the text
+  reports no isotope dependence in reverse bias.
+- **Energy after 8 mm of dry air** (1.2048e-3 g/cm3), normal incidence, 2000 alphas each.
+  ASTAR: CSDA ranges of dry air (matno 104) from the NIST form.
+
+  | isotope | source (MeV) | Geant4, mean (sd) | ASTAR | range in SiC (um) | model CCE, 1e15, 1000 V |
+  | ------- | ------------ | ----------------- | ----- | ----------------- | ----------------------- |
+  | 239Pu   | 5.157        | 4.401 (0.027)     | 4.400 | 13.38             | 0.322                   |
+  | 241Am   | 5.486        | 4.765 (0.027)     | 4.765 | 14.99             | 0.338                   |
+  | 244Cm   | 5.805        | 5.116 (0.027)     | 5.115 | 16.62             | 0.354                   |
+
+  The agreement checks the transport, not the data: `G4_AIR` has the ASTAR stopping power
+  (within 0.05 %). Air built from its elements (0.5 % lower stopping) gives 4.769 MeV.
+- **Benchmark.** EF-GSPONER-PULSE-ALPHA-1E15 now uses 241Am at 4.765 MeV: S 0.3709 ->
+  0.3378, E -0.4591 -> -0.4922 (measured 0.83). The correction goes away from the data. The
+  code stretches the 5.486 MeV Bragg curve to the shorter range; the curve computed at
+  4.765 MeV gives 0.335. De Napoli (239Pu, another setup) is untouched.
+- **SiC stopping power.** Geant4 11.5 has no G4_SILICON_CARBIDE. Its SiC is a Bragg sum of
+  per-element parametrisations (equal to its own element-built Si + C to 2e-5 at low
+  energy), so the comparison does not test additivity. Differences from the NIST Si + C sum
+  come from the elemental data: table and reading in `docs/VV_REPORT.md` section 6.
+  CSDA ranges from 1 keV: -1.4 % at 5.486 MeV, -1.6 % at 4.765 MeV.

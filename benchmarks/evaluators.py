@@ -556,6 +556,94 @@ def an_hecht_closed_form():
             "D": float(np.trapezoid(q, xs) / d)}  # fmt: skip
 
 
+def _schottky_emission(solver):
+    """Emission current density of a 0.9 eV Schottky anode on a uniform 1e15, 10 um epi
+    at -40 V (run_dark_current less its generation components) vs the thermionic
+    emission-diffusion closed form
+
+        J = A* T^2 exp(-phi_B/V_t) / (1 + v_R/v_D),   v_R = A* T^2 / (q N_C),
+        v_D = mu_n V_t / int_0^W exp(-(E_s x - q N_D x^2 / 2 eps) / V_t) dx,
+
+    with E_s and W of the depletion approximation (V_bi + V_R - V_t): nothing in D comes
+    from the solved potential. Constants are the engine's (at 0.9 eV the CODATA q would
+    move exp(-phi_B/V_t) by 0.4 %)."""
+    from etna import run_dark_current, schottky_config
+    from etna.core.batched.material import EPS, Q as QB, thermal_voltage
+    from etna.core.schottky import RICHARDSON_4H_SIC
+    from etna.core.sic_material import (
+        SiC4H_Parameters,
+        effective_dos,
+        mobility_caughey_thomas_T,
+    )
+
+    PHI, ND, T, V = 0.9, 1e15, 300.0, -40.0
+    c = schottky_config(PHI, doping_profile="uniform", N_D=ND, T=T)
+    r = run_dark_current(c, V, V, 1, solver=solver)
+    assert r.metadata["solver"] == {"engine": "batched"}.get(solver, solver)
+    gen = sum(float(r.metadata[k][0]) for k in ("I_SRH", "I_TAT", "I_SRV"))
+    V_t, N_C = float(thermal_voltage(T)), effective_dos(T)[0]
+    J_sat = RICHARDSON_4H_SIC * T**2 * np.exp(-PHI / V_t)
+    drop = PHI - V_t * np.log(N_C / ND) - V - V_t
+    E_s = np.sqrt(2 * QB * ND * drop / EPS)
+    x = np.r_[0.0, np.geomspace(1e-10, EPS * E_s / (QB * ND), 20001)]
+    barrier = np.exp(-(E_s * x - QB * ND * x**2 / (2 * EPS)) / V_t)
+    mu = mobility_caughey_thomas_T(ND, T, "electron", SiC4H_Parameters())
+    v_D = mu * V_t / np.trapezoid(barrier, x)
+    v_R = RICHARDSON_4H_SIC * T**2 / (QB * N_C)
+    return {"S": (float(r.y[0]) - gen) / c.area_cm2,
+            "D": float(J_sat / (1 + v_R / v_D)),
+            "details": {"J_sat": float(J_sat), "v_R_over_v_D": float(v_R / v_D),
+                        "J_generation": gen / c.area_cm2}}  # fmt: skip
+
+
+def an_schottky_emission_batched():
+    """Thermionic emission-diffusion current, batched engine."""
+    return _schottky_emission("engine")
+
+
+def an_schottky_emission_devsim():
+    """Thermionic emission-diffusion current, devsim contact."""
+    _reset_devsim()
+    return _schottky_emission("devsim")
+
+
+def an_pulse_cce_hecht():
+    """pulse_cce (independent single-carrier trapping, Ramo charge) in a uniform-field
+    slab (10 um, 100 V), constant tau_n and tau_p, carriers generated at x0 = 0.3 L vs
+    the two-carrier Hecht charge (le/L)(1 - e^-(L-x0)/le) + (lh/L)(1 - e^-x0/lh), with
+    le = 0.5 L and lh = 0.15 L: off centre and with unequal drift lengths, so that
+    swapping the carriers or their directions fails. Details: depth-uniform generation
+    vs hecht_cce, and the swapped value."""
+    from etna.core.batched.material import thermal_voltage
+    from etna.core.batched.poisson import PoissonBatch
+    from etna.core.batched.transport import ContinuityBatch
+    from etna.core.charge_collection import hecht_cce, pulse_cce
+    from etna.core.sic_material import intrinsic_concentration
+
+    L, V, N, mu_n, mu_p = 10e-4, 100.0, 4001, 900.0, 120.0
+    x = np.linspace(0.0, L, N)
+    n_i, V_t = intrinsic_concentration(300.0)[0], thermal_voltage(300.0)
+    pb = PoissonBatch(x, np.full((1, N), 1e2), np.zeros((1, N)), n_i, V_t)
+    psi = pb.solve(np.zeros((1, N)), V_cathode=V, tol=1e-10).psi
+    cb = ContinuityBatch(pb, mu_n, mu_p, 1e-9, 1e-9)
+    le, lh = 0.5 * L, 0.15 * L
+    tau_n, tau_p = le * L / (mu_n * V), lh * L / (mu_p * V)
+
+    def hecht(x0, a, b):
+        return (a * (1 - np.exp(-(L - x0) / a)) + b * (1 - np.exp(-x0 / b))) / L
+
+    G = np.zeros(N)
+    G[1200] = 1e18
+    S, U = (
+        float(pulse_cce(cb, psi, V, g, tau_n, tau_p)[0][0]) for g in (G, np.ones(N))
+    )
+    return {"S": S, "D": float(hecht(x[1200], le, lh)),
+            "details": {"swapped_carriers": float(hecht(x[1200], lh, le)),
+                        "uniform_generation": U,
+                        "uniform_generation_hecht": float(
+                            hecht_cce(V, L, mu_n, tau_n, mu_p, tau_p))}}  # fmt: skip
+
+
 def an_srh_generation_current():
     """Batched dark-current kernel, pure midgap SRH (TAT off: G0 = 0; Hurkx off), n_i
     inflated to 1e8 so the current is far above round-off; p+/1e15/10 um at -40 V vs
@@ -668,13 +756,15 @@ def ef_gsponer_pulse_alpha_1e15():
     """Pulse mode (independent carrier trapping, 1.2 us integration, ishikawa2025),
     calibrated kinetic traps, Gsponer diode (50 um, uniform 1.5e14), 1e15 neq neutrons,
     -1000 V, alpha generation vs the alpha CCE read from Fig. 3 of arXiv:2310.02047.
+    The alphas crossed 8 mm of air (section 2.3 of the paper): 241Am, 5.486 MeV at the
+    source, 4.765 MeV at the diode (lab/radiation_traps/bench/geant4_stopping.py).
     Details: the uniform-generation value (the paper's 62.4 MeV proton probe)."""
     from etna import DeviceConfig
     from etna.api.device import device_kwargs
     from etna.core.charge_collection import cce_vs_fluence
-    from etna.core.generation_profiles import ALPHA_RANGE_SIC_CM
     from etna.core.physics_models import PhysicsModels
     from etna.core.radiation_damage import get_hardness_factor, hardness_table
+    from etna.core.stopping_power import csda_range_cm
 
     g = DeviceConfig(epi_thickness_um=50.0, doping_profile="uniform", N_D=1.5e14)
     table = hardness_table("neutron", "sic-damage")
@@ -682,7 +772,8 @@ def ef_gsponer_pulse_alpha_1e15():
     kw = device_kwargs(g)
     epi = kw.pop("epi_thickness_cm")
     out = {}
-    for name, alpha_range in (("alpha", ALPHA_RANGE_SIC_CM), ("uniform", 1.0)):
+    in_air = float(csda_range_cm("alpha", "sic", 4.765))
+    for name, alpha_range in (("alpha", in_air), ("uniform", 1.0)):
         r = cce_vs_fluence(
             [1e15 / kappa], V_bias=-1000.0, epi_thickness_cm=epi, energy_MeV=1.0,
             alpha_range_cm=alpha_range, device_kwargs=kw, niel_table=table,

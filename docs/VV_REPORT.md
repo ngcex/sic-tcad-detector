@@ -179,6 +179,8 @@ Other parity results, recorded but not re-run here:
 | AN-MCINTYRE-AB / -N | M = 1/(1 − αW), M_n = e^(αW)                                                  | ≤ 1.6e-15       | 1e-12 |
 | AN-BD-UNIFORM       | V_BD = bW/ln(aW), nearly uniform field                                        | +2.5e-3         | 3e-2  |
 | AN-HECHT            | Hecht closed form vs quadrature                                               | +4.4e-9         | 1e-6  |
+| AN-PULSE-HECHT      | pulse-mode CCE vs two-carrier Hecht, constant τ, uniform field, off-centre generation | −1.7e-4 (abs) | 2e-3 |
+| AN-SCHOTTKY-TE / -DEVSIM | thermionic emission-diffusion current over a 0.9 eV barrier, −40 V | −4.4e-6 (both) | 5e-3 |
 | AN-SRH-GEN          | q n_i W_eff/(τ_n + τ_p), pure midgap SRH                                      | +6.9e-3         | 3e-2  |
 | AN-BOHR-VAR         | sampler variance vs ξ T_max (1 − β²/2), κ ≈ 22                                | +3.9e-2         | 0.2   |
 | AN-MEAN-DEP         | sampler mean vs CSDA integral                                                 | −5.0e-6         | 2e-3  |
@@ -187,6 +189,12 @@ Other parity results, recorded but not re-run here:
 
 Findings worth knowing:
 
+- **The pulse mode does reduce to Hecht**, because it traps each carrier independently.
+  That verifies the transport for given trapping times. The trapping times of irradiated
+  SiC are what fails (EF-GSPONER-PULSE-ALPHA-1E15).
+- **The Schottky rows verify the contact condition only.** Image-force lowering, not
+  modelled, would raise the emission by 4.9x at −40 V on the default stack
+  ([USAGE §22](USAGE.md#22-schottky-anode-opt-in-1d)).
 - **SRH drift-diffusion does not reduce to Hecht** away from CCE → 1. On a nearly
   uniform-field diode with τ = 2 ps, drift-diffusion gives 1.75-2.6x the Hecht CCE,
   because SRH recombination needs both carriers in the same place while Hecht traps each
@@ -226,7 +234,8 @@ Columns:
 - **reference D (u_D)**: D is `computed` when the evaluator computes it (an analytic
   formula or a devsim run).
 - **E recorded**: the comparison error pinned on 2026-10-21 for the non-verification
-  classes. For VERIFIED / CROSS-CHECKED the measured E is in `benchmarks/results/`.
+  classes (EF-GSPONER-PULSE-ALPHA-1E15: 2026-12-22). For VERIFIED / CROSS-CHECKED the
+  measured E is in `benchmarks/results/`.
 - **gate**: for CALIBRATED / VALIDATED / EXPECTED-FAIL this is only a regression guard
   on E. It is not an acceptance criterion.
 
@@ -241,6 +250,9 @@ Columns:
 | AN-MCINTYRE-N | **VERIFIED** | electron multiplication M_n, only electrons ionize, alpha W = 0.5 | computed | see results | \|E\| <= 1e-12 (rel) | fast |
 | AN-BD-UNIFORM | **VERIFIED** | avalanche breakdown voltage, p+/1e12/n+ (nearly constant field), alpha = beta = a exp(-b/E) [V] | computed | see results | \|E\| <= 3e-02 (rel) | fast |
 | AN-HECHT | **VERIFIED** | two-carrier depth-averaged Hecht CCE, tau 2 ps, 50 V, 10 um | computed | see results | \|E\| <= 1e-06 (rel) | fast |
+| AN-PULSE-HECHT | **VERIFIED** | pulse-mode CCE, constant tau_n and tau_p, uniform field (10 um, 100 V), generation at x0 = 0.3 L | computed | see results | \|E\| <= 2e-03 (abs) | fast |
+| AN-SCHOTTKY-TE | **VERIFIED** | thermionic emission current density of a 0.9 eV Schottky anode at -40 V, uniform 1e15, 10 um (batched engine) [A/cm^2] | computed | see results | \|E\| <= 5e-03 (rel) | fast |
+| AN-SCHOTTKY-TE-DEVSIM | **VERIFIED** | as AN-SCHOTTKY-TE, devsim [A/cm^2] | computed | see results | \|E\| <= 5e-03 (rel) | fast |
 | AN-SRH-GEN | **VERIFIED** | midgap SRH generation current density at -40 V, p+/1e15/10 um, n_i inflated to 1e8 [A/cm^2] | computed | see results | \|E\| <= 3e-02 (rel) | fast |
 | AN-BOHR-VAR | **VERIFIED** | energy-loss variance, 5.486 MeV alpha, 2 um SiC (kappa ~ 22), 50k events, seed 2 [keV^2] | computed | see results | \|E\| <= 2e-01 (rel) | fast |
 | AN-MEAN-DEP | **VERIFIED** | mean energy deposit, same sample as AN-BOHR-VAR [keV] | computed | see results | \|E\| <= 2e-03 (rel) | fast |
@@ -274,7 +286,7 @@ Columns:
 | EF-TILTED-ALPHA-RMS | **EXPECTED-FAIL** | rms shape residual, microdosimeter tilted-alpha CCE(V) normalised at -50 V vs Micro Fig. 4b (7 points) | 0 (+-0.0005) | 0.03538 | regression +-2e-03 (abs) | fast |
 | EF-TILTED-ALPHA-0V | **EXPECTED-FAIL** | normalised tilted-alpha CCE at 0 V | 0.9083 (+-0.0005) | 0.08449 | regression +-3e-03 (abs) | fast |
 | EF-TILTED-TRACK-ALL7 | **EXPECTED-FAIL** | chi2 of the best single tau_scale over all 7 Micro Fig. 4b points (2.5D tilted track) | 0 | 371 | regression +-0e+00 (abs) | record |
-| EF-GSPONER-PULSE-ALPHA-1E15 | **EXPECTED-FAIL** | pulse-mode alpha CCE at 1e15 neq, -1000 V, Gsponer diode (50 um, uniform 1.5e14), calibrated kinetic traps | 0.83 (+-0.03) | -0.4591 | regression +-1e-02 (abs) | fast |
+| EF-GSPONER-PULSE-ALPHA-1E15 | **EXPECTED-FAIL** | pulse-mode alpha CCE at 1e15 neq, -1000 V, Gsponer diode (50 um, uniform 1.5e14), calibrated kinetic traps | 0.83 (+-0.03) | -0.4922 | regression +-1e-02 (abs) | fast |
 | EF-DENAPOLI-LOSS-729 | **EXPECTED-FAIL** | relative alpha-CCE loss at 7.29e14 n/cm2 (14 MeV neutrons), 20 um uniform 1e14, -300 V, default damage model | 0.225 | -0.9064 | regression +-2e-02 (rel) | fast |
 | EF-DENAPOLI-LOSS-131 | **EXPECTED-FAIL** | relative alpha-CCE loss at 1.31e14 n/cm2 (14 MeV neutrons), same device and model | 0.07 | -0.9375 | regression +-2e-02 (rel) | fast |
 
@@ -314,7 +326,7 @@ How to read the non-verification rows:
     at the highest bias, so the former VALIDATED entry (DC, alpha, -300 V) compared
     different measurements and was removed.
   - **Pulse mode** (`collection="pulse"`, independent electron and hole trapping) gives
-    0.37 (alpha) and 0.56 (uniform generation): the proton-like value is close only here
+    0.34 (alpha) and 0.56 (uniform generation): the proton-like value is close only here
     (0.56 against 0.49 at 1e15, 1000 V; at 400 V 0.52 against 0.30), the alpha one does
     not agree and the order is reversed. Nothing was tuned.
   - **Why it fails** (diagnosis 2026-12-22,
@@ -338,15 +350,20 @@ How to read the non-verification rows:
       Those are three occupancies run with the code. Filling every acceptor level, a
       charge-balance estimate only, would be a space charge of 7.4e15 cm⁻³, of which
       1000 V depletes 12 µm (hand estimate).
-    - *Setup difference, small:* the alphas crossed 8 mm of air (about 4.7 MeV, range
-      14.7 µm instead of 18.4 µm). That lowers the model value to 0.34.
+    - *Alpha energy, corrected 2026-12-22:* the paper (section 2.3) measured in air at
+      8 mm, with a ²³⁹Pu / ²⁴¹Am / ²⁴⁴Cm source. A 5.486 MeV alpha has 4.765 MeV left at
+      the diode (NIST ASTAR; Geant4 transport gives the same, but its `G4_AIR` carries the
+      same stopping data; with per-element data 4.769), range 14.99 µm instead of 18.43 µm. The entry used the energy at the source until then: the model value
+      goes from 0.371 to 0.338, further from the data. ²³⁹Pu and ²⁴⁴Cm would give 0.322
+      and 0.354. The paper gives no thickness for the source window or the front
+      metal; neither is included.
     - *Hypothesis, not demonstrated:* the measured uniform (proton) values follow a
       depleted width; the alpha ones do not at high fluence.
       W = sqrt(2 eps V / (q g Phi)) with g = 1.43 /cm (the positive space charge of the
       steady-state occupancy) and no trapping gives a uniform CCE W/L of
       0.77 / 0.55 / 0.24 / 0.17 at 1000 V (measured 0.71 / 0.49 / 0.17 / 0.115) and
       0.35 at 400 V, 1e15 (measured 0.30); the alpha track lies inside W up to 1e15
-      and partly outside above: the energy inside W is 1.00 / 1.00 / 0.77 / 0.48 (an
+      and partly outside above: the energy inside W is 1.00 / 1.00 / 0.74 / 0.46 (an
       upper bound on the alpha CCE; measured 0.93 / 0.85 / 0.40 / 0.19), about twice the
       data at 5e15 and 1e16. It also needs a signal induced as 1/W, which the measured
       flat C-V does not support for a semi-insulating undepleted layer, and an EH6/7
@@ -391,16 +408,42 @@ and are not repeated here. Open items for credibility:
    - Schottky vs p-n geometry.
      This belongs to issues #5 / #8. The "same decade" sentence in USAGE (radiation-traps
      section) describes the steady opt-in model with si-neq fluences; it now says so.
-3. **Gsponer bound quoted as "above 80 %".** (Full text since read, section 5.) `lab/radiation_traps/notes/LOG.md` §3 (and
+3. **Gsponer bound quoted as "above 80 %": closed 2026-12-22.** `lab/radiation_traps/notes/LOG.md` §3 (and
    USAGE until this report) quote "above 80 %". The abstract states "better than 50 %" up
    to 1e15 n_eq/cm², and `MECHANISMS.md` agrees. USAGE now quotes the abstract. The 80 %
-   figure stays unverified unless a source in the paper body is cited.
+   figure is in the paper body (section 3.2.1): alphas, reverse bias, up to 1e15 n_eq/cm².
 4. **MMS / order-of-accuracy test for the 1D Poisson and DD solvers** is missing (issue #3
    P2.1 (i)). The 1D production mesh is first order (section 4.2).
 5. **No propagated uncertainty (UQ)** on any output. The input spreads are documented
    (section 2) but not pushed through.
 6. **Bragg additivity for SiC stopping power** is unvalidated (no SiC measurement in the
    repository). κ(E) inherits it.
+   - *Geant4 comparison* (11.5, option4, 2026-12-22,
+     `lab/radiation_traps/bench/geant4_stopping.py`): it does **not** test additivity.
+     Geant4 has no `G4_SILICON_CARBIDE` material. For protons and alphas in SiC built from its
+     elements it sums per-element parametrisations: that SiC equals the Bragg sum of its
+     own element-built Si and C to 2e-5 (protons up to 1.9 MeV, alphas up to 5.5 MeV;
+     within 0.4 % at the higher energies).
+   - What it does show is the spread between two sets of elemental data under the same
+     rule. For the NIST materials `G4_Si` and `G4_C` Geant4 carries the PSTAR / ASTAR
+     tables, so their agreement with ours (≤ 0.1 % in the same energy range) is not
+     independent either.
+   - Total mass stopping power, Geant4 SiC against ours, and CSDA range
+     integrated from 1 keV. The code's alpha ranges would be 1.4 % (18.43 µm) and 1.6 %
+     (14.99 µm) shorter with Geant4's data:
+
+     | particle, energy (MeV) | ETNA (MeV cm²/g) | Geant4 | stopping | range |
+     | ---------------------- | ---------------- | ------ | -------- | ----- |
+     | alpha 0.5              | 1565             | 1715   | +9.6 %   | −4.1 % |
+     | alpha 1                | 1446             | 1518   | +5.0 %   | −5.2 % |
+     | alpha 2                | 1129             | 1143   | +1.3 %   | −3.9 % |
+     | alpha 4.765            | 685.8            | 689.7  | +0.6 %   | −1.6 % |
+     | alpha 5.486            | 624.2            | 627.7  | +0.6 %   | −1.4 % |
+     | proton 0.5             | 286.3            | 285.7  | −0.2 %   | +0.4 % |
+     | proton 2.1             | 116.1            | 118.8  | +2.3 %   | −1.3 % |
+     | proton 5               | 61.83            | 62.77  | +1.5 %   | −1.7 % |
+     | proton 62              | 8.652            | 8.667  | +0.2 %   | −0.2 % |
+     | proton 150             | 4.521            | 4.532  | +0.2 %   | −0.2 % |
 7. **Not re-run here** (recorded entries): the tilted-track calibration
    (`lab/track_plasma/bench/tilted_bench.py`, minutes) and the long devsim 2D baselines.
 8. **Platform coverage.** The goldens were measured on macOS arm64. CI runs ubuntu only.

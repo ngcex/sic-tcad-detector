@@ -826,7 +826,7 @@ within `integration_time_s` does not lose the carrier. Valid at low injection. T
 baseline trapping time of both carriers is the minority lifetime of the region (an
 assumption). It reproduces the DC CCE on a pristine device. After irradiation it gives
 7.0 / 27.4 % loss on De Napoli (measured 7.0 / 22.5 %; the second is just outside the
-18-27 % band fixed beforehand) and **fails** the Gsponer alpha CCE (0.37 vs 0.83):
+18-27 % band fixed beforehand) and **fails** the Gsponer alpha CCE (0.34 vs 0.83):
 do not quote its numbers as predictions. Cause (demonstrated): electrons are trapped in
 62 ps by EH4 and holes in 1.4 ns, the reverse of what the data need, and no pair of
 trapping times in a uniform field fits the alpha and proton data at all fluences and
@@ -3441,6 +3441,16 @@ At the contact node (x = 0), in both the batched engine and devsim:
 
 **Not modelled:** image-force barrier lowering, tunnelling (thermionic-field and field emission), barrier inhomogeneity, interface states and Fermi-level pinning, forward conduction. Tunnelling dominates the measured reverse leakage of 4H-SiC Schottky diodes at high field, so the emission current here is a lower bound of the leakage of a real contact, not a prediction of it.
 
+Size of the neglected image-force lowering (hand estimate, not in the model): `dphi = sqrt(q E_s / (4 pi eps))` with the static permittivity, and the emission current grows by `exp(dphi / V_t)`. Default stack, 1.32 eV, 300 K, surface field from `run_field`:
+
+| Bias (V) | E_s (V/cm) | dphi (meV) | emission factor |
+| --- | --- | --- | --- |
+| -1 | 6.2e4 | 30 | 3.2 |
+| -40 | 1.13e5 | 41 | 4.9 |
+| -100 | 1.73e5 | 51 | 7.1 |
+
+At 1.32 eV this does not change the total dark current: the emission term is 3.5e-17 A against 14 pA of generation at -40 V. Where the emission dominates (0.9 eV) the modelled leakage is low by that factor, before any tunnelling.
+
 ### Barrier height and Richardson constant
 
 There is no default barrier: it depends on metal, surface preparation and anneal. Use the value measured (I-V or C-V) on the contact being modelled.
@@ -3464,7 +3474,7 @@ Two limits of the implemented facades:
 
 ### Checks (`tests/test_schottky.py`)
 
-- Analytic: Mott-Schottky slope and intercept of 1/C^2 on a uniform epi (intercept within 1 mV), depletion width and surface field, the Richardson saturation current, and the emission-diffusion current of the solved potential (within 0.5 %).
+- Analytic: Mott-Schottky slope and intercept of 1/C^2 on a uniform epi (intercept within 1 mV), depletion width and surface field, the Richardson saturation current, and the emission-diffusion current of the solved potential (within 0.5 %). The registry rows AN-SCHOTTKY-TE and AN-SCHOTTKY-TE-DEVSIM repeat the last one with a closed-form field.
 - devsim against the batched engine on the same mesh: depletion width 1e-9, capacitance 1e-6, potential 1e-10 V, CCE 1e-8, dark current 1e-7 (default stack at 1.32 eV; uniform 2e14 cm^-3 at 350 K, 1.7 eV; 0.8 eV at 150 K; 2.0 eV at 450 K).
 
 Default stack at 1.32 eV, 300 K, against the p+ default: C(0 V) 625 pF against 208 pF (less built-in potential, narrower depletion), 34.9 pF for both at -50 V; alpha CCE 0.706 against 0.972 at -1 V and 0.9998 for both at -40 V; dark current 24.5 pA against 24.9 pA at -100 V (generation; the emission term is 9e-16 A/cm^2).

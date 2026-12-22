@@ -15,7 +15,7 @@
 #   tolerance   VERIFIED / CROSS-CHECKED: gate |E| <= tolerance (the existing test gate,
 #               never the measured value). Other classes: regression guard
 #               |E - golden_E| <= tolerance; E itself is reported, not judged.
-#   golden_E    E recorded on 2026-10-21 (macOS arm64, M4, etna 5.0.0)
+#   golden_E    E recorded on 2026-10-21, or on the date its provenance gives (macOS arm64, M4, etna 5.0.0)
 #   fail_threshold  EXPECTED-FAIL only: |E| <= this would be an UNEXPECTED-PASS
 #   speed       fast (default run, < 10 s each), slow (--slow), record (not evaluated:
 #               the number is quoted from the named lab LOG and its command)
@@ -117,6 +117,47 @@ speed = "fast"
 evaluator = "benchmarks.evaluators:an_hecht_closed_form"
 reference = { source = "Hecht, Z. Physik 77, 235 (1932), as cited in etna/core/charge_collection.py" }
 provenance = "verifies the formula used by run_temperature_sweep(method='hecht'). SRH drift-diffusion does NOT reduce to Hecht away from CCE -> 1 (DD 1.75-2.6x Hecht at tau 2 ps; SRH needs both carriers): tests/test_charge_collection.py::TestCCEDDvsHecht uses abs 0.10 near CCE = 1 only"
+
+[[benchmark]]
+id = "AN-PULSE-HECHT"
+quantity = "pulse-mode CCE, constant tau_n and tau_p, uniform field (10 um, 100 V), generation at x0 = 0.3 L"
+method = "etna.core.charge_collection.pulse_cce on a uniform-field slab vs the two-carrier Hecht charge, drift lengths 0.5 L (electrons) and 0.15 L (holes)"
+status = "VERIFIED"
+metric = "abs"
+tolerance = 2e-3
+speed = "fast"
+evaluator = "benchmarks.evaluators:an_pulse_cce_hecht"
+reference = { source = "Hecht, Z. Physik 77, 235 (1932), as cited in etna/core/charge_collection.py: Q/q0 = (le/L)(1 - e^-(L-x0)/le) + (lh/L)(1 - e^-x0/lh)" }
+provenance = "tests/test_pulse_cce.py::test_pulse_cce_reproduces_hecht_in_a_uniform_field_slab (same gate, equal drift lengths). Hecht neglects diffusion (relative size V_t / (E lambda) = 5e-4 and 2e-3 here). Verifies the transport and Ramo charge for given trapping times, NOT the trapping times of irradiated SiC (EF-GSPONER-PULSE-ALPHA-1E15)"
+domain = "constant trapping times, low injection, uniform field"
+
+[[benchmark]]
+id = "AN-SCHOTTKY-TE"
+quantity = "thermionic emission current density of a 0.9 eV Schottky anode at -40 V, uniform 1e15, 10 um (batched engine)"
+unit = "A/cm^2"
+method = "run_dark_current(solver='engine') less its SRH, TAT and SRV components vs the closed form with the depletion-approximation field"
+status = "VERIFIED"
+metric = "rel"
+tolerance = 5e-3
+speed = "fast"
+evaluator = "benchmarks.evaluators:an_schottky_emission_batched"
+reference = { source = "J = A* T^2 exp(-phi_B/V_t) / (1 + v_R/v_D), Crowell-Sze thermionic emission-diffusion as documented in etna/core/schottky.py; A* = 146 A cm^-2 K^-2 (Vivona et al., arXiv:2102.08927)" }
+provenance = "tests/test_schottky.py::test_dark_current_is_generation_plus_thermionic_emission_diffusion (same gate, v_D from the solved potential). The v_R/v_D term is about 3 %, so the gate resolves it. Verifies the contact condition, NOT the leakage of a real contact: image-force lowering and tunnelling are not modelled (USAGE section 22)"
+domain = "barrier 0.9 eV (emission above generation), 300 K, not fully depleted"
+
+[[benchmark]]
+id = "AN-SCHOTTKY-TE-DEVSIM"
+quantity = "as AN-SCHOTTKY-TE, devsim"
+unit = "A/cm^2"
+method = "run_dark_current(solver='devsim') less its SRH, TAT and SRV components vs the same closed form"
+status = "VERIFIED"
+metric = "rel"
+tolerance = 5e-3
+speed = "fast"
+evaluator = "benchmarks.evaluators:an_schottky_emission_devsim"
+reference = { source = "as AN-SCHOTTKY-TE" }
+provenance = "as AN-SCHOTTKY-TE; the two solvers assemble the contact condition separately and share the material parameters"
+domain = "as AN-SCHOTTKY-TE"
 
 [[benchmark]]
 id = "AN-SRH-GEN"
@@ -564,17 +605,17 @@ command = "uv run python lab/track_plasma/bench/tilted_bench.py"
 [[benchmark]]
 id = "EF-GSPONER-PULSE-ALPHA-1E15"
 quantity = "pulse-mode alpha CCE at 1e15 neq, -1000 V, Gsponer diode (50 um, uniform 1.5e14), calibrated kinetic traps"
-method = "cce_vs_fluence(collection='pulse', integration_time_s=1.2e-6, ishikawa2025), 1 MeV neutrons"
+method = "cce_vs_fluence(collection='pulse', integration_time_s=1.2e-6, ishikawa2025), 1 MeV neutrons; 241Am alpha after 8 mm of air (4.765 MeV, range 14.99 um)"
 status = "EXPECTED-FAIL"
 metric = "abs"
 tolerance = 0.01
-golden_E = -0.45909
+golden_E = -0.49221
 fail_threshold = 0.08
 speed = "fast"
 evaluator = "benchmarks.evaluators:ef_gsponer_pulse_alpha_1e15"
 reference = { value = 0.83, uncertainty = 0.03, source = "Gsponer et al., arXiv:2310.02047 Fig. 3, reverse 1000 V, 1e15 neq, read off the figure (opened 2026-12-22); 1.2 us shaping CSA" }
-provenance = "the measured alpha CCE is well above the 62.4 MeV proton CCE (Fig. 4: about 0.49), the model gives alpha 0.37 and uniform generation 0.56, the opposite order. Electrons are trapped too fast (empty EH4, sigma_n from Burin Table I) and holes too slowly, but no pair of trapping times in a uniform field fits all the alpha and proton data (lab/radiation_traps/notes/LOG.md section 7). Not tuned"
-domain = "alpha source in vacuum (the measurement: 8 mm of air); figure read-off"
+provenance = "the measured alpha CCE is well above the 62.4 MeV proton CCE (Fig. 4: about 0.49), the model gives alpha 0.34 and uniform generation 0.56, the opposite order. Electrons are trapped too fast (empty EH4, sigma_n from Burin Table I) and holes too slowly, but no pair of trapping times in a uniform field fits all the alpha and proton data (lab/radiation_traps/notes/LOG.md section 7). Not tuned. Input corrected 2026-12-22: the paper (section 2.3) measured in air at 8 mm from a 239Pu/241Am/244Cm source; NIST ASTAR gives 4.765 MeV at the diode for 241Am, Geant4 transport 4.765 with the same stopping data and 4.769 with per-element data (LOG.md section 8). The former entry used 5.486 MeV (S 0.3709, E -0.4591)"
+domain = "normal incidence, no source window, metal or passivation loss; the 1e15 reverse points do not separate the isotopes: 239Pu / 244Cm would give 0.322 / 0.354; figure read-off"
 
 [[benchmark]]
 id = "EF-DENAPOLI-LOSS-729"

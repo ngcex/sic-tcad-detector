@@ -59,7 +59,7 @@ COLLECTION_MODES = {
 }
 PULSE_WARNING = (
     "Pulse mode is NOT VALIDATED and not predictive. Gsponer 2023 at 1e15 neq, "
-    "-1000 V: alpha CCE 0.37 simulated against 0.83 measured; uniform (proton-like) "
+    "-1000 V: alpha CCE 0.34 simulated against 0.83 measured; uniform (proton-like) "
     "generation at -400 V 0.52 against 0.30. See docs/VV_REPORT.md section 5."
 )
 from app.components.page_utils import (

@@ -15,6 +15,11 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ### Added
 
+- Registry rows AN-PULSE-HECHT (pulse CCE vs two-carrier Hecht) and AN-SCHOTTKY-TE /
+  AN-SCHOTTKY-TE-DEVSIM (Schottky emission current vs the closed form), all VERIFIED.
+  `docs/USAGE.md` section 22 gives the size of the neglected image-force lowering.
+- `docs/VV_REPORT.md` section 6: SiC stopping power against Geant4. Geant4 uses Bragg
+  additivity too, so additivity stays unvalidated.
 - `scripts/geant4_microdosimeter.py` and the optional extra `geant4` (`geant4-pybind`): a
   minimal Geant4 11.5 simulation of the SiC sensitive volume that writes the event CSV of
   `run_microdosimetry`. First Geant4 check of the ETNA sampler (62 MeV protons).
@@ -50,6 +55,9 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ### Fixed
 
+- EF-GSPONER-PULSE-ALPHA-1E15 used the alpha energy at the source. The paper measured
+  through 8 mm of air: 4.765 MeV at the diode instead of 5.486. The model CCE goes from
+  0.371 to 0.338 (measured 0.83); the entry stays EXPECTED-FAIL.
 - Notebooks 02, 03, 04, 05b and 08 showed no figure in Jupyter: they forced
   `matplotlib.use('Agg')`, so every `plt.show()` only printed "FigureCanvasAgg is
   non-interactive". The line is removed from the notebooks and generators 03 / 08.

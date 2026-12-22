@@ -39,15 +39,18 @@ from etna.core.generation_profiles import (
 )
 from etna.core.physics_models import PhysicsModels
 from etna.core.radiation_traps import capture_rates, level_table, resolve_traps
+from etna.core.stopping_power import alpha_bragg_curve_sic
 from etna.core.trap_presets import literature_kinetic, radmanovac_calibrated
 
 FLUENCES = np.array([5e14, 1e15, 5e15, 1e16])  # neq/cm2
 MEAS_ALPHA = np.array([0.93, 0.85, 0.40, 0.19])  # Fig. 3, 1000 V
 MEAS_UNIFORM = {1000: np.array([0.71, 0.49, 0.17, 0.115]),  # Figs. 4, 5
                 400: np.array([0.47, 0.30, 0.11, 0.068])}  # fmt: skip
-# alphas reach the diode through 8 mm of air: about 4.7 MeV left of 5.486 (estimate;
-# source window and metal/passivation not included)
-RANGE_AIR = float(csda_range_cm("alpha", "sic", 4.7))
+# MeV left after 8 mm of dry air (NIST ASTAR and Geant4: geant4_stopping.py;
+# source window and metal/passivation not included). The 1e15 reverse points of Fig. 3
+# do not separate the isotopes; 241Am, the middle line, stands for the source.
+E_AIR = {"239Pu": 4.400, "241Am": 4.765, "244Cm": 5.115}
+RANGE_AIR = float(csda_range_cm("alpha", "sic", E_AIR["241Am"]))
 T_INT = 1.2e-6
 UNIFORM = 1.0  # a range far beyond the epi: flat generation
 
@@ -104,6 +107,17 @@ def main():
                       (f"alpha {RANGE_AIR * 1e4:.1f} um", RANGE_AIR),
                       ("uniform", UNIFORM)):  # fmt: skip
         print(f"  CCE {name}: {np.round(cce(s, rng, tn, tp), 3)}")
+    for name, E0 in E_AIR.items():
+        rng = float(csda_range_cm("alpha", "sic", E0))
+        print(f"  CCE {name} after air, {E0} MeV, {rng * 1e4:.2f} um:"
+              f" {np.round(cce(s, rng, tn, tp), 4)}")  # fmt: skip
+    # the benchmark stretches the 5.486 MeV Bragg curve to the shorter range: the curve
+    # computed at 4.765 MeV gives
+    depth, dEdx, *_ = alpha_bragg_curve_sic(E_AIR["241Am"])
+    x0 = s["ref"]["info"]["junction_pos"]
+    G = np.where(x >= x0, np.interp(x - x0, depth, dEdx, right=0.0), 0.0)
+    exact = cc.pulse_cce(s["cb"], s["dark"]["res"].psi, 1000.0, G, tn, tp)[0]
+    print(f"  CCE 241Am after air, Bragg curve computed at that energy: {np.round(exact, 4)}")
     print(f"  measured alpha {MEAS_ALPHA}, uniform {MEAS_UNIFORM[1000]}")
     s400 = setup(-400.0, default)
     print(f"  CCE uniform at -400 V: {np.round(cce(s400, UNIFORM, *model_taus(s400)), 3)}"

@@ -362,7 +362,7 @@ def test_pulse_mode_passes_its_arguments_and_warns(monkeypatch):
     assert kw["collection"] == "pulse"
     assert kw["integration_time_s"] == pytest.approx(2e-6)
     assert kw["models"].high_field_mobility == "ishikawa2025"
-    assert any("NOT VALIDATED" in w.value and "0.37" in w.value for w in at.warning)
+    assert any("NOT VALIDATED" in w.value and "0.34" in w.value for w in at.warning)
 
 
 def test_pulse_mode_needs_a_charged_trap_model(monkeypatch):
