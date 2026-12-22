@@ -171,6 +171,7 @@ def test_it_file_problems(text, expected):
         ("cv_template.csv", M.load_cv_csv),
         ("sims_template.csv", M.load_sims_csv),
         ("it_template.csv", M.load_it_csv),
+        ("cce_template.csv", M.load_cce_csv),
     ],
 )
 def test_templates_are_header_only_and_valid(name, loader):
@@ -190,7 +191,12 @@ def test_templates_are_header_only_and_valid(name, loader):
     assert len(msgs) == 1 and "no data rows" in msgs[0]
 
 
-def test_templates_directory_holds_only_the_three_templates():
+def test_templates_directory_holds_only_the_four_templates():
     """templates/ is header-only (real, sourced measurement files may live elsewhere)."""
     files = sorted(p.name for p in TEMPLATES.iterdir() if p.is_file())
-    assert files == ["cv_template.csv", "it_template.csv", "sims_template.csv"]
+    assert files == [
+        "cce_template.csv",
+        "cv_template.csv",
+        "it_template.csv",
+        "sims_template.csv",
+    ]

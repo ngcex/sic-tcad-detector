@@ -38,6 +38,8 @@ I_ERROR_A = 0.1
 I_WARN_A = (1e-17, 1e-4)
 DEPTH_ERROR_UM = 5000.0
 N_WARN_CM3 = 1e12
+CCE_ERROR = 1.5  # above: percent, not a fraction
+CCE_WARN = 1.02  # above 1 beyond calibration noise
 
 
 class MeasurementPlausibilityWarning(UserWarning):
@@ -201,6 +203,21 @@ def check_it(T_K, I_A, tname, iname, t_in_kelvin_column: bool):
     return err, warn
 
 
+def check_cce(cce, cname):
+    """(errors, warnings) for a CCE(V) file; CCE as a fraction."""
+    from etna.measurements.cce import PERCENT_HINT
+
+    top = float(np.max(cce))
+    if top > CCE_ERROR:
+        return [f"column '{cname}': values up to {top:g}. {PERCENT_HINT}"], []
+    if top > CCE_WARN:
+        return [], [
+            f"column '{cname}': values up to {top:g} are above 1 (check the "
+            "normalisation / calibration)"
+        ]
+    return [], []
+
+
 def emit(source: str, msgs) -> list:
     """Warn once per message (MeasurementPlausibilityWarning); return the messages."""
     msgs = list(msgs)
@@ -211,11 +228,14 @@ def emit(source: str, msgs) -> list:
 
 def plausibility_report(data) -> list:
     """Warnings (strings) of a loaded ``CVData`` / ``DepthProfile`` / ``ITData``, without
-    emitting them (errors cannot occur: the loader refused such files)."""
+    emitting them (also ``CCEData``; errors cannot occur: the loader refused such files)."""
+    from etna.measurements.cce import CCEData
     from etna.measurements.cv import CVData, _eps
     from etna.measurements.iv_t import ITData
     from etna.measurements.sims import DepthProfile
 
+    if isinstance(data, CCEData):
+        return check_cce(data.cce, data.input_columns["CCE"])[1]
     if isinstance(data, CVData):
         return check_cv(
             data.V,

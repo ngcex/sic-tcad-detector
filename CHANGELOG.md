@@ -15,6 +15,8 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ### Added
 
+- Measured CCE-vs-bias input: `etna.measurements.load_cce_csv` / `compare_cce`, template
+  `cce_template.csv` and a CCE tab on the Measurements page (no fit).
 - Registry rows AN-PULSE-HECHT (pulse CCE vs two-carrier Hecht) and AN-SCHOTTKY-TE /
   AN-SCHOTTKY-TE-DEVSIM (Schottky emission current vs the closed form), all VERIFIED.
   `docs/USAGE.md` section 22 gives the size of the neglected image-force lowering.

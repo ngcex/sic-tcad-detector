@@ -62,6 +62,36 @@ def cv_comparison_figure(cmp, size="single") -> Figure:
     return fig
 
 
+def cce_comparison_figure(cmp, size="single") -> Figure:
+    """CCE vs reverse bias (data and model) and the residual."""
+    with mpl.rc_context(S.RC):
+        fig, (ax, ar) = _fig(size)
+        v = -cmp.V
+        ax.errorbar(
+            v,
+            cmp.cce_data,
+            yerr=cmp.sigma_cce,
+            fmt="o",
+            ms=2.2,
+            lw=0.6,
+            color=S.DATA_COLOR,
+            capsize=1.0,
+            label="measured",
+        )
+        ax.plot(v, cmp.cce_model, "-", color=S.PALETTE[0], label="model (run_cce)")
+        ax.set_ylabel("CCE")
+        ax.set_title(f"CCE vs model: rms {cmp.rms_cce:.3g}")
+        ax.legend(loc="lower right")
+        ar.axhline(0.0, color="#666666", lw=0.6)
+        ar.plot(v, cmp.resid_cce, "o-", ms=2.0, lw=0.6, color=S.PALETTE[1])
+        ar.set_xlabel(S.UNITS["reverse_bias"][1])
+        ar.set_ylabel(r"data $-$ model")
+        footer(
+            fig, cmp.notes + [footer_line(cmp.data_provenance, cmp.model_provenance)]
+        )
+    return fig
+
+
 def inversion_figure(inv, dep=None, size="single") -> Figure:
     """Inverted donor table vs depth (probed range shaded) and the W fit residual."""
     with mpl.rc_context(S.RC):

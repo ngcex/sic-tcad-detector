@@ -1,6 +1,6 @@
 """Shared reader for the measurement CSV files (C-V, SIMS/SRP, I(T)).
 
-File layout (all three kinds)::
+File layout (every kind)::
 
     # free comment lines start with '#'
     # key: value        <- metadata line (known keys are parsed, unknown keys kept as text)

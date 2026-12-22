@@ -2565,16 +2565,16 @@ The owners (INFN-LNS, the foundry) will supply C-V to -100..-200 V, SIMS/SRP thr
 epi/n+ interface and I(T) (`.issues/TECH-DEBT-2026-10-18.md`, "data requests"). This module
 reads them as editable CSV inputs, validates them, compares them with the model and turns
 them into model inputs. It does not change the physics: the model side is `run_cv`,
-`run_cv_batch` and `run_dark_current` on a `DeviceConfig`. **The repository ships no
+`run_cv_batch`, `run_dark_current` and `run_cce` on a `DeviceConfig`. **The repository ships no
 measurement data**: `data/measurements/templates/` holds header-only templates and
 `data/measurements/README.md` lists every column, unit and metadata key. Every test uses
 synthetic data generated in the test from the model itself.
 
-File rules (all three kinds): units are in the column names (`C_pF`, `depth_nm`, `I_pA`,
+File rules (all kinds): units are in the column names (`C_pF`, `depth_nm`, `I_pA`,
 `T_K`); unknown names are refused with the accepted list; `# key: value` lines carry
 metadata (an empty value = not given); bias is in the ETNA sign (reverse negative) unless
 `# bias_convention: reverse_positive`. A C-V with more forward than reverse points, or
-forward bias above 3 V, and an I(T) with any forward bias, are refused as probable sign
+forward bias above 3 V, and an I(T) or CCE file with any forward bias, are refused as probable sign
 errors. Every problem of a file is reported at once by one
 `MeasurementFileError` (a `ValueError`), each line naming the file line (1-based, counting
 comments and header) and the column, e.g. `line 4, column 'C_pF': 'abc' is not a finite
@@ -2717,6 +2717,20 @@ sigma_I/|I|` (absolute covariance and chi2/dof with file sigmas; residual-scaled
   comparison (`delta_eV`, `z` = delta / sigma of the data fit) tests that assumption; a
   curved Arrhenius plot (see the residuals) means more than one mechanism.
 
+### CCE vs bias
+
+```python
+d = M.load_cce_csv("my_cce.csv")             # V_V, CCE_fraction[, sigma_CCE_fraction]
+cmp = M.compare_cce(d, etna.DeviceConfig())  # run_cce of this device on the measured biases
+cmp.rms_cce, cmp.notes, cmp.limits
+```
+
+The model source is that of `run_cce`: Am-241 alpha (5.486 MeV), 18.43 µm Bragg profile at
+normal incidence from the p+/n- junction, no air, contact or p+ loss, generation confined
+to the epi, CCE relative to the epi charge. A measurement normalised to the full alpha
+energy, or with a tilted or in-air source, is not comparable. Nothing is fitted (`run_cce`
+has no lifetime input) and the model runs at `config.T`. Percent files are refused.
+
 ### Unit and plausibility checks, examples, data request
 
 On top of the schema checks, every loader runs `etna.measurements.plausibility` on the
@@ -2729,7 +2743,8 @@ concentration above the SiC atomic density (m^-3 in a cm^-3 column) or all value
 outside 0.05-500 um, |V| > 1.5 kV, test frequency outside 10 Hz-100 MHz, T outside
 77-700 K (with a degC hint for a `T_K` column below 250), C rising by > 5 % with reverse
 bias, SIMS values below 1e12 cm^-3 or a profile ending above 0.2 um, |I| above 0.1 mA or
-below 10 aA. The bounds are sanity limits, not model validity ranges.
+below 10 aA. A CCE above 1.5 is refused as percent and above 1.02 warned. The bounds are
+sanity limits, not model validity ranges.
 
 `examples/measurements/` holds one SYNTHETIC file of each kind generated from the model
 (`make_synthetic.py`, truth = `measured_cv_tabulated_config()`: C-V 0 to -200 V, SIMS
@@ -2742,7 +2757,7 @@ how each file is used: `docs/DATA_REQUEST_CHECKLIST.md`.
 
 ### Streamlit page
 
-**Measurements** (`app/workflows/measurements.py`): three tabs (C-V, SIMS / SRP, I(T)),
+**Measurements** (`app/workflows/measurements.py`): four tabs (C-V, SIMS / SRP, I(T), CCE),
 each with the header-only template download, a file upload, the validation messages (line
 and column), and buttons that run the comparison / inversion / resampling / E_a fit against
 the sidebar device. A C-V file without an area uses the sidebar area, and the page says so.

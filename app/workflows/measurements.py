@@ -1,4 +1,4 @@
-"""Measurements page: upload owner-supplied C-V, SIMS/SRP or I(T) files, validate them,
+"""Measurements page: upload owner-supplied C-V, SIMS/SRP, I(T) or CCE(V) files, validate them,
 overlay them with the model of the sidebar device, download the results.
 
 All Streamlit calls live inside render() (no module-level side effects), so the module can
@@ -228,6 +228,62 @@ def _cv_tab(cfg) -> None:
         )
 
 
+# ------------------------------------------------------------------ CCE
+
+
+def _cce_tab(cfg) -> None:
+    from etna.measurements.cce import CCE_SOURCE
+
+    st.info(CCE_SOURCE + " The sidebar device is simulated; nothing is fitted.")
+    _template_button("cce_template.csv", "Download the CCE template", "meas_cce_tpl")
+    up = st.file_uploader("CCE(V) file (CSV)", type=["csv", "txt"], key="meas_cce_file")
+    if up is None:
+        st.info("Upload a CCE-vs-bias file to begin.")
+        return
+    try:
+        data = M.load_cce_csv(up.getvalue())
+    except M.MeasurementFileError as e:
+        _show_file_error(e)
+        return
+    st.success(
+        f"{len(data.V)} points loaded, V {data.V.min():g} .. {data.V.max():g} V, CCE "
+        f"{data.cce.min():.4g} .. {data.cce.max():.4g}."
+    )
+    _show_plausibility(data)
+    token = _token(data.sha256, cfg)
+    if st.button("Compare with the model", key="meas_cce_compare"):
+        try:
+            with st.spinner("Running the model CCE..."):
+                st.session_state["meas_cce_cmp"] = M.compare_cce(data, cfg)
+            st.session_state["meas_cce_cmp_token"] = token
+        except Exception as e:  # model failure is shown, not raised
+            st.error(f"Model CCE failed: {e}")
+    cmp = st.session_state.get("meas_cce_cmp")
+    if cmp is None:
+        return
+    from etna.measurements import plots
+
+    _stale("meas_cce_cmp", token)
+    st.subheader("Measured vs model")
+    st.metric("rms CCE", f"{cmp.rms_cce:.3g}")
+    png = _memo("cce_cmp", cmp, lambda: _png(plots.cce_comparison_figure(cmp)))
+    st.image(png)
+    _notes(cmp.notes)
+    with st.expander("Limits"):
+        _notes(cmp.limits)
+    d1, d2 = st.columns(2)
+    d1.download_button(
+        "Comparison JSON",
+        cmp.to_json(),
+        "cce_comparison.json",
+        "application/json",
+        key="meas_cce_json",
+    )
+    d2.download_button(
+        "Figure PNG", png, "cce_comparison.png", "image/png", key="meas_cce_png"
+    )
+
+
 # ------------------------------------------------------------------ SIMS / SRP
 
 
@@ -427,6 +483,8 @@ def render() -> None:
         "- **I(T):** activation energy E_a from an Arrhenius fit, compared with the "
         "model dark current at the same biases (the model level is calibrated, its T "
         "dependence is not fitted).\n"
+        "- **CCE:** your CCE vs reverse bias (a fraction) against the model CCE of "
+        "the sidebar device for the alpha source stated on the tab.\n"
         "- Files are validated against the templates (units in the column names); "
         "the repository ships no measurement data."
     )
@@ -437,10 +495,12 @@ def render() -> None:
             "Dimensionality to 1D in the sidebar."
         )
         st.stop()
-    t_cv, t_sims, t_it = st.tabs(["C-V", "SIMS / SRP", "I(T)"])
+    t_cv, t_sims, t_it, t_cce = st.tabs(["C-V", "SIMS / SRP", "I(T)", "CCE"])
     with t_cv:
         _cv_tab(cfg)
     with t_sims:
         _sims_tab(cfg)
     with t_it:
         _it_tab(cfg)
+    with t_cce:
+        _cce_tab(cfg)
