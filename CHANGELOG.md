@@ -15,6 +15,9 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ### Added
 
+- `scripts/geant4_microdosimeter.py` and the optional extra `geant4` (`geant4-pybind`): a
+  minimal Geant4 11.5 simulation of the SiC sensitive volume that writes the event CSV of
+  `run_microdosimetry`. First Geant4 check of the ETNA sampler (62 MeV protons).
 - `SimResult.x_label` / `y_label` (quantity and unit of the axes, e.g. `"Bias (V)"`) and
   `SimResult.summary()` (one labelled line). The `run_all` key figures name each axis
   with its unit, the damage row states the particle energy, and `Report.to_json()`

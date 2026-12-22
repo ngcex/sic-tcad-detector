@@ -17,7 +17,7 @@ source, or need a human decision (issue #3, H4).
 ETNA does not vendor or redistribute any of these packages. They are installed by the
 user's installer (uv) from their own distributions, under their own licences. The table
 covers the locked runtime closure (`uv export --frozen --no-dev --no-emit-project`; the
-`dev` and `viz` extras are not included). Each licence is read from the installed package
+`dev`, `viz` and `geant4` extras are not included). Each licence is read from the installed package
 metadata by `scripts/license_inventory.py`. Regenerate the table after a lock change:
 
 ```bash

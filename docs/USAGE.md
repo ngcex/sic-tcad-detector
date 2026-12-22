@@ -124,6 +124,8 @@ uv sync --extra dev --extra viz     # library + dev tools + optional animation/G
   On macOS manim's pycairo needs `brew install pkgconf cairo pango` first. Without
   `viz`, the Export page hides the animation section and the GDS button, and the
   matching tests skip themselves.
+- `geant4` (optional) adds `geant4-pybind` for `scripts/geant4_microdosimeter.py`
+  (section 6, "Geant4 event files"). Nothing in `etna/` or `app/` needs it.
 - **Always sync with `--extra dev`.** A plain `uv sync` installs no extras and removes
   pytest from `.venv`. `uv run pytest` can then fall through to a system pytest with the
   wrong interpreter (audit C-15).
@@ -1488,8 +1490,7 @@ Benchmarks: `uv run python lab/mc_transport/bench/bench.py` (25-100 s, depending
   numerical Vavilov density. The FWHM is 10-12 % narrower.
 - **Landau regime (kappa < 0.03).** The MPV is 2-12 % above PDG Eq. 34.12 and the FWHM is
   1.2-1.8 x 4 xi. The PDG and Bichsel 1988 report that thin-Si distributions are wider
-  than Landau's. There is no Geant4 run yet, so how close the port is to Geant4 itself is
-  unchecked.
+  than Landau's. Against Geant4 itself only 62 MeV protons have been run (below).
 - **Alpha 5.486 MeV in SiC.** Range 18.41 um vs CSDA 18.43 um. Straggling 0.156 um vs
   the Bohr integral 0.165 um.
 - **Delta rays.** A bare 10 um SV keeps 0.914 of the mean (62 MeV p). A 100-300 um SiC
@@ -1512,7 +1513,50 @@ Not modelled:
 - electron scattering (straight delta rays give the maximal escape distance);
 - track structure below T_cut = 1 keV, which makes it invalid for sub-um SVs.
 
-The Geant4 cross-check is planned (issue #7).
+The Geant4 cross-check (issue #7) covers 62 MeV protons only: see the next section.
+
+#### Geant4 event files (`scripts/geant4_microdosimeter.py`, optional extra `geant4`)
+
+A minimal Geant4 11.5 simulation (Python bindings `geant4-pybind`, Geant4 inside the
+wheel) that writes the CSV `run_microdosimetry` and the Microdosimetry page read. Same
+geometry, frame and beam as `sample_track_events`: a beam along +z on one SiC SV (3.21
+g/cm³) with `--surround-um` of SiC on every side, z = depth from the SV entrance face.
+
+```bash
+uv sync --extra dev --extra geant4       # add --extra viz if you use it
+uv run python scripts/geant4_microdosimeter.py --output events.csv   # 1e5 protons, 62 MeV
+uv run python scripts/geant4_microdosimeter.py --help
+```
+
+- **Datasets.** The first run asks to download them: 1.65 GB, 2.1 GB on disk, in
+  `~/.geant4_pybind` (shared by all checkouts). Answer `y`: Enter alone declines.
+- **Options.** Particle, energy, events, SV width and thickness, surround, seed, output.
+  The default surround (100 µm) also covers the beam side: use `--surround-um 0` for
+  short-range particles. The beam covers the whole surround, so about 1 primary in 9 hits
+  the default SV. 1e6 primaries took 2.3 min on one core; 1e5 give a 10 MB file.
+- **Physics.** The QGSP_BIC constructors with `G4EmStandardPhysics_option4`. The
+  production cut is 5 % of the smallest SV side (0.5 µm, electron threshold 990 eV); a
+  four times larger cut moves the bare-SV mean by 0.02 % and y_D by 0.1 % (events below
+  400 keV; within statistics). Steps in the SV are at most a tenth of its thickness.
+
+62 MeV protons, 100 × 100 × 10 µm SV. The mean is per primary crossing the SV area; NIST
+is PSTAR S × t (Bragg SiC). y uses l̄ = t (normal beam), and "< 400 keV" leaves out the
+rare nuclear events:
+
+| surround | mean Geant4 / NIST (keV) | ratio | y_F, y_D < 400 keV | y_F, y_D sampler | y_D, all events |
+| -------- | ------------------------ | ----- | ------------------ | ---------------- | --------------- |
+| 0        | 25.81 ± 0.04 / 27.76     | 0.930 | 2.57, 2.96         | 2.53, 2.85       | 3.98 ± 0.52     |
+| 100 µm   | 28.08 ± 0.11 / 27.86     | 1.008 | 2.74, 3.38         | 2.73, 3.21       | 5.06 ± 0.72     |
+
+- The bare SV is below NIST because delta rays leave it; with the surround the balance is
+  restored. ETNA's sampler agrees within 1.6 % on y_F and is 4-5 % low on y_D.
+- **y_D needs statistics.** About 1 event in 10⁴ is above 400 keV (up to 4.8 MeV here), and
+  these few dominate the error of y_D. The sampler has no such events.
+- `run_microdosimetry` divides by the isotropic Cauchy chord (16.67 µm), not by t: the
+  file with the surround gives y_F 1.66 and y_D 3.04 keV/µm (2.03 without the 19 events
+  above 400 keV).
+- **Not modelled:** the real stack (p+, metal, oxide, package; the surround is plain SiC),
+  beam spectrum and divergence, channeling, charge collection.
 
 ### Batches and sweeps
 

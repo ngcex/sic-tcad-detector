@@ -43,6 +43,11 @@ viz = [
     "gdstk>=1.0.1",
     "manim>=0.22.0",
 ]
+# Monte Carlo event files (scripts/geant4_microdosimeter.py): Geant4 statically linked in
+# the wheel. The first import asks to download its datasets, 1.7 GB (docs/USAGE.md, section 6).
+geant4 = [
+    "geant4-pybind>=0.1.4",
+]
 
 [tool.hatch.version]
 path = "etna/_version.py"

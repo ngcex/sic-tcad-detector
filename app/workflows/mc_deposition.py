@@ -183,7 +183,7 @@ def _spectrum_pub(sp, out, p):
         f"with a deposit of {out['n_events']} sampled; l_bar {out['l_bar_um']:.3g} um; "
         f"y in {p['material']} (no tissue conversion). Error bars: Poisson per bin.",
         "Not modelled: nuclear interactions, multiple scattering, electron scattering, "
-        "track structure below 1 keV. No Geant4 cross-check yet.",
+        "track structure below 1 keV. Geant4 cross-check: 62 MeV protons only.",
     ]
     prov = P.prov_for(solver="etna.core.mc_transport (numba MC)")
     return lambda size: P.publication_figure(draw, prov, notes, size)
@@ -368,7 +368,8 @@ def render() -> None:
         "above a cut of 5 % of the smallest SV side, adaptive steps.\n"
         "- **Checks (consistency, not validation):** mean deposit = NIST CSDA integral "
         "within 0.1 %; variance 0.84-1.06 x Vavilov/Bohr; alpha 5.486 MeV range 18.41 vs "
-        "CSDA 18.43 µm. No Geant4 run yet (issue #7).\n"
+        "CSDA 18.43 µm. Geant4 11.5, 62 MeV protons: y_F "
+        "within 1.6 %, y_D 4-5 % low without nuclear events.\n"
         "- **y_F, y_D** are event-level estimators (no binning) with delta-method standard "
         "errors; the spectrum's error bars are per-bin Poisson. y is in the SV material "
         "(no tissue conversion).\n"

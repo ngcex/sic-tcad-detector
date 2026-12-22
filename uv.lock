@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -569,6 +569,9 @@ dev = [
     { name = "pytest-xdist" },
     { name = "ruff" },
 ]
+geant4 = [
+    { name = "geant4-pybind" },
+]
 viz = [
     { name = "gdstk" },
     { name = "manim" },
@@ -578,6 +581,7 @@ viz = [
 requires-dist = [
     { name = "devsim", specifier = ">=2.10.0" },
     { name = "gdstk", marker = "extra == 'viz'", specifier = ">=1.0.1" },
+    { name = "geant4-pybind", marker = "extra == 'geant4'", specifier = ">=0.1.4" },
     { name = "jupyter", marker = "extra == 'dev'", specifier = ">=1.0" },
     { name = "manim", marker = "extra == 'viz'", specifier = ">=0.22.0" },
     { name = "matplotlib", specifier = ">=3.7" },
@@ -593,7 +597,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.11" },
     { name = "streamlit", specifier = ">=1.30" },
 ]
-provides-extras = ["dev", "viz"]
+provides-extras = ["dev", "geant4", "viz"]
 
 [[package]]
 name = "execnet"
@@ -687,6 +691,39 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/c9/37/086973383ac60abdebf70304862091f9dcc88cbd6e7a92a6fcd2b1dda2e5/gdstk-1.0.1-cp314-cp314t-macosx_10_15_x86_64.whl", hash = "sha256:3d936a0e398dd7ee32ef063dfc22f1fef69899191f7038182adeb3e81d5b26c2", size = 494822, upload-time = "2026-07-16T13:37:08.307Z" },
     { url = "https://files.pythonhosted.org/packages/54/fc/051cb1e376444bdb273503ec34ff8307c6af0abdeb4946eaa943a5b0d371/gdstk-1.0.1-cp314-cp314t-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:197fd498c66e640937f0bf3508ace26f3eaee95617ed38f5c596bd55ee02c277", size = 546086, upload-time = "2026-07-16T13:37:09.673Z" },
     { url = "https://files.pythonhosted.org/packages/8e/cd/cb19c59c22d3c54131b687e9a850e6eb41cb8f0525f188affc543447891c/gdstk-1.0.1-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:affde4673fc11c486629a152fd8cdc1ee83ab779d41d52239ffd5e003f7c2ff5", size = 1584472, upload-time = "2026-07-16T13:37:10.77Z" },
+]
+
+[[package]]
+name = "geant4-pybind"
+version = "0.1.4"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/4b/e0/498e3d6b084930d2805b19cabf6208a9284f4fb9c2c123f1b9590eb2f88b/geant4_pybind-0.1.4.tar.gz", hash = "sha256:b8cecf1b0dcf213d16baa03430f861e8258003f2b6795345d994bc55d571f0d4", size = 443694, upload-time = "2026-12-14T01:09:16.578Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5c/cb/d62c694279c526704e20666181cd9ec3b7ab93b6a2ca4593cfa4a4ef0d9b/geant4_pybind-0.1.4-cp313-cp313-macosx_10_15_x86_64.whl", hash = "sha256:1384d11981b1712ea58c02b3f3542bc3c9903c5e479d58f9912d20fbc60cb585", size = 19055650, upload-time = "2026-12-14T01:07:17.018Z" },
+    { url = "https://files.pythonhosted.org/packages/36/3e/c4c43f847e27bba916383e9b874f15310ab0d6c5679a3560224a211ed7cf/geant4_pybind-0.1.4-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:50299e57bb1d0c5c1bb1718022cc391d1760085d3f2535116851a8797eecddf6", size = 17817803, upload-time = "2026-12-14T01:07:19.938Z" },
+    { url = "https://files.pythonhosted.org/packages/a7/3d/54a42f6bdd61213878492ecbedd060930c353b19b85eea1b7f2b75f10c0c/geant4_pybind-0.1.4-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:89a98b3ee24eb2874ba7a3ed05ff572a01ab9896446c8d165e0622a2ceb988d3", size = 29185283, upload-time = "2026-12-14T01:07:23.69Z" },
+    { url = "https://files.pythonhosted.org/packages/30/c4/ddf2dc4995e770c8d58060f20624e38ba173d8bf3181d310f5dced562fe5/geant4_pybind-0.1.4-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:1c1a6b9f423f5fecd0cd708c083b5d1f22dd9dce68cdd6982210183db49d9d36", size = 30002966, upload-time = "2026-12-14T01:07:27.817Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/57/499f01b23d9f679007c579ebc68d75a2cf0779c2110f6d151e3ab9175191/geant4_pybind-0.1.4-cp313-cp313-win_amd64.whl", hash = "sha256:15cd0c588a758c17b009c248b4151b67c30cf6d984d74da41016e88cb564aac3", size = 16255587, upload-time = "2026-12-14T01:07:31.407Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/91/f804d428b076b1c968055a18d7a45e417243eb49fd84a10814c31a126a18/geant4_pybind-0.1.4-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:f1c51fad12ce6555edbe40e8d449f2994ff238b5abc4849890dad98b9e28de5c", size = 19053610, upload-time = "2026-12-14T01:07:34.606Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/25/7854327bcbf04aadcf12cf2829c674c02fcf89413a4249a6af4a2b2fb2c6/geant4_pybind-0.1.4-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:eecf82cbda7c397e6eef45baef34b77f5f99c4d3c5e887bbc9d0f24f4e1341c9", size = 17836324, upload-time = "2026-12-14T01:07:37.69Z" },
+    { url = "https://files.pythonhosted.org/packages/22/1e/b622a2e4ce06ca492772939d6d09313a2048914b69d14d53c7f4784fd38f/geant4_pybind-0.1.4-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:81743de6c9b0a043b5849d547e4f1933ea4bc3f146ad4ac8eef7e5605839797b", size = 29198148, upload-time = "2026-12-14T01:07:41.277Z" },
+    { url = "https://files.pythonhosted.org/packages/af/61/bd4b4bdde9849fd4ba0172192e27f63f3fc3ccc265742b881f7593171b99/geant4_pybind-0.1.4-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:e8d0d891b6ae4b1878256aea776336033e5aefd156f749bedde7480b364154b0", size = 30005456, upload-time = "2026-12-14T01:07:45.394Z" },
+    { url = "https://files.pythonhosted.org/packages/62/be/e911c48025125a0eecfdf7ccf8ddb2b55bd426d0d572eb36e30860fb0ac5/geant4_pybind-0.1.4-cp314-cp314-win_amd64.whl", hash = "sha256:919034817dec1109bd8e6dd39794573b596157bb327da296b0dba1792428f5ec", size = 16740759, upload-time = "2026-12-14T01:07:48.516Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/ed/b6e8d41494a072f92f7ee6e5ec801b090b1c6805830d535c3948bdfd2907/geant4_pybind-0.1.4-cp314-cp314t-macosx_10_15_x86_64.whl", hash = "sha256:0b57f1dd22f7872b2a3b67d26df5c9dc799fbe3c2a72813ac15c659b210751c9", size = 19501530, upload-time = "2026-12-14T01:07:51.611Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/c4/de382161dea6be7da8292c9e45e7ca9f1efdf97fed1c7097b798ab62c46d/geant4_pybind-0.1.4-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:b58318754980a2911b29df17c723f76f8b155a008a2e4893a190bc138a407a5e", size = 18392810, upload-time = "2026-12-14T01:07:54.631Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/31/cd963191f50db7eec8618cb4e41852201d7a00fe0b703189b1dea7d833a0/geant4_pybind-0.1.4-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:4dbf9852019a6db0dfab6d704638b25042a66e0689db899cc43e9e06863aafdc", size = 29285173, upload-time = "2026-12-14T01:07:58.477Z" },
+    { url = "https://files.pythonhosted.org/packages/76/dd/205cbb1e606f5610f664e86ca9a43aeff129c21d729116e7eb1b96937380/geant4_pybind-0.1.4-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:03e18a0d3584b9922ecd2ff29b74d2ac0062d82d0a2601f7ac85b6307d78978f", size = 30110218, upload-time = "2026-12-14T01:08:02.283Z" },
+    { url = "https://files.pythonhosted.org/packages/59/bb/b989c40ff300f2384cd6a9e8d9122b51cb42383d655972368c7b1d8c9c6e/geant4_pybind-0.1.4-cp314-cp314t-win_amd64.whl", hash = "sha256:d764b6b30dc7bf21f0fa29dc6c9f359a09ae234dadc01c3da41dc5cc95944387", size = 16901821, upload-time = "2026-12-14T01:08:05.805Z" },
+    { url = "https://files.pythonhosted.org/packages/f8/8c/ca269f06f5ac865090aaecfb416aefce3249553a9383ff3a45f870b72616/geant4_pybind-0.1.4-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:97e5ef1779e92bf8b1fe23f6c25ded5b86dbe72cb6fa4f29eb07fdc4874245b8", size = 19053613, upload-time = "2026-12-14T01:08:08.668Z" },
+    { url = "https://files.pythonhosted.org/packages/08/72/d5c05a2d859504e1099ba5b019dd8d5b56547ccf748db7fb23befcf8e327/geant4_pybind-0.1.4-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:5c6641b1f73f3f2213e3dffd8030b0053187db2232a05840adf2da939691af70", size = 17836323, upload-time = "2026-12-14T01:08:11.64Z" },
+    { url = "https://files.pythonhosted.org/packages/44/61/0553d6767613b62f02d2f6112e09a0a2798248e646aedca45027428405b4/geant4_pybind-0.1.4-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:b47ece1c701005edadd619f19392130c729277b3113896e52f9ee4e75f46fc56", size = 29198152, upload-time = "2026-12-14T01:08:15.029Z" },
+    { url = "https://files.pythonhosted.org/packages/33/c2/a23a294c354047837b6f4ef3662cd5ddb0bdf88972137418ffcadf1f5d4e/geant4_pybind-0.1.4-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:c9e221ef768b9d37d678a52f3552012a367c7165a913bc54420288048df6cf84", size = 30005452, upload-time = "2026-12-14T01:08:18.904Z" },
+    { url = "https://files.pythonhosted.org/packages/98/43/29957306fe10e662ab59a4eb997b5e81e20b4d93f112a0f57648a1d3ecd1/geant4_pybind-0.1.4-cp315-cp315-win_amd64.whl", hash = "sha256:64a0b17ad71afa6abcbcddeee8d0d2485c1d6228f19b52abc09b0ba321e9ac6c", size = 16740614, upload-time = "2026-12-14T01:08:21.904Z" },
+    { url = "https://files.pythonhosted.org/packages/0b/9d/b3eaa719e9e8492c05ac2abc5f9dbc9fd026d50ab98ececc1eb6a24f9631/geant4_pybind-0.1.4-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:3141e886442562c0df202c30bec118260f8ba51f8751de93e7dafc747b255b6c", size = 19498742, upload-time = "2026-12-14T01:08:24.887Z" },
+    { url = "https://files.pythonhosted.org/packages/a4/4a/d7528edcdad6e1626bea34080d04c3738dd0569e70b6bcd95084f739b1e2/geant4_pybind-0.1.4-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:e070820e0b00fd98ce2186c4ad02264f7c6478be9c8cc08c8f4d62eb635c1757", size = 18390772, upload-time = "2026-12-14T01:08:27.793Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/c4/e15722e5a87aa3fae1d6a7afe0ab37e1bbc566ec4d6a5f022b93ef60cdab/geant4_pybind-0.1.4-cp315-cp315t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:42d714fd049b9fb8c5f5a175bbdc9233d88ee8fc9f8fef99e8bc03fdabef907d", size = 29290414, upload-time = "2026-12-14T01:08:31.107Z" },
+    { url = "https://files.pythonhosted.org/packages/fd/22/859145e1400db3f623c340740750e2f9a6f1403e8910f390988983d492c4/geant4_pybind-0.1.4-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:70dfbebf7bda1f24dbfcc064f28aff48de509828da91a044a05bba2e6808a6de", size = 30110230, upload-time = "2026-12-14T01:08:34.887Z" },
+    { url = "https://files.pythonhosted.org/packages/ce/19/a3c7b1e3a44ad3d8af01aa50fd679c3abac8c294dc1b51466f2c263ca78b/geant4_pybind-0.1.4-cp315-cp315t-win_amd64.whl", hash = "sha256:8460c3a8b32a35f73dc0e12521a5fba4c36451fef06b3d79f09cbc74ff8039b6", size = 16899966, upload-time = "2026-12-14T01:08:37.976Z" },
 ]
 
 [[package]]
@@ -1922,7 +1959,7 @@ name = "pexpect"
 version = "4.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "ptyprocess", marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
+    { name = "ptyprocess" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/42/92/cc564bf6381ff43ce1f4d06852fc19a2f11d180f23dc32d9588bee2f149d/pexpect-4.9.0.tar.gz", hash = "sha256:ee7d41123f3c9911050ea2c2dac107568dc43b2d3b0c7557a33212c398ead30f", size = 166450, upload-time = "2023-11-25T09:07:26.339Z" }
 wheels = [
@@ -2266,7 +2303,7 @@ name = "pyobjc-framework-cocoa"
 version = "12.2.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pyobjc-core", marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
+    { name = "pyobjc-core" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/75/76/49c6da2c6a831020b4854ba20079d5a1030474bffc776b7b73c2eeff8c15/pyobjc_framework_cocoa-12.2.2.tar.gz", hash = "sha256:c96c0ef69a71afbbb0e6a7d594b455c5fe47d62e0db376ee7a2b4b828c16ace9", size = 3132831, upload-time = "2026-08-11T19:44:02.288Z" }
 wheels = [

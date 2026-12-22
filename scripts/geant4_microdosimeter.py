@@ -1,0 +1,211 @@
+"""Geant4 event file for the microdosimetry pipeline: a beam on one SiC sensitive volume.
+
+    uv run --extra geant4 python scripts/geant4_microdosimeter.py --output events.csv
+
+Writes the CSV read by ``etna.run_microdosimetry`` / the Microdosimetry page: one row per
+energy-depositing step in the SV, ``event_id,x,y,z,edep`` in cm and keV, x and y from the
+SV centre, z = depth from the entrance face (0 <= z <= thickness). Geometry, frame and
+beam are those of ``etna.core.mc_transport.sample_track_events``: a parallel beam along +z,
+uniform over the entrance face of the SV plus ``--surround-um`` of SiC on every side, in
+vacuum. The surround supplies the delta rays that enter the SV; events that leave nothing
+in the SV have no row.
+
+Physics: the constructors of Geant4's QGSP_BIC list, with G4EmStandardPhysics_option4 for
+the electromagnetic part. Not modelled: the real stack (p+, metal, oxide, package), beam spectrum and
+divergence, channeling in the crystal, charge collection (ETNA applies the CCE later).
+"""
+
+import argparse
+import csv
+
+import geant4_pybind as g4  # the first import offers to download the Geant4 datasets
+
+from etna.core.sic_material import SiC4H_Parameters
+
+# Production cut (e-, e+, gamma) as a fraction of the smallest SV side, the rule of
+# etna.core.mc_transport.auto_tcut_keV: a delta ray too short to travel this far is
+# deposited on the spot. A mm-scale default would make no delta rays at all here. For
+# 0.5 um in SiC Geant4 sets the electron threshold to its 990 eV floor.
+CUT_FRACTION = 0.05
+# Longest step in the SV as a fraction of its thickness (depth resolution of the rows).
+STEP_FRACTION = 0.1
+
+
+class Scorer(g4.G4VSensitiveDetector):
+    """Writes one CSV row per energy-depositing step, at the step midpoint."""
+
+    def __init__(self, writer):
+        super().__init__("SV")
+        self.writer = writer
+
+    def Initialize(self, hits_collections):
+        event = g4.G4EventManager.GetEventManager().GetConstCurrentEvent()
+        self.event_id = event.GetEventID()
+
+    def ProcessHits(self, step, history):
+        edep = step.GetTotalEnergyDeposit()
+        if edep > 0:
+            pre = step.GetPreStepPoint().GetPosition()
+            mid = (pre + step.GetPostStepPoint().GetPosition()) / 2 / g4.cm
+            row = (f"{v:.6g}" for v in (mid.x, mid.y, mid.z, edep / g4.keV))
+            self.writer.writerow([self.event_id, *row])
+        return True
+
+
+class Detector(g4.G4VUserDetectorConstruction):
+    """SV [-w/2, w/2]^2 x [0, t], in a SiC surround if it is > 0, in vacuum."""
+
+    def __init__(self, width, thickness, surround, writer):
+        super().__init__()
+        self.width, self.thickness, self.surround = width, thickness, surround
+        self.writer = writer
+
+    def Construct(self):
+        nist = g4.G4NistManager.Instance()
+        vacuum = nist.FindOrBuildMaterial("G4_Galactic")
+        sic = g4.G4Material("SiC", SiC4H_Parameters().rho * g4.g / g4.cm3, 2)
+        sic.AddElement(nist.FindOrBuildElement("Si"), 1)
+        sic.AddElement(nist.FindOrBuildElement("C"), 1)
+
+        half_xy, half_z = self.width / 2, self.thickness / 2
+        outer_xy, outer_z = half_xy + self.surround, half_z + self.surround
+        world = place("World", vacuum, 2 * outer_xy, 2 * outer_z + half_z, None, 0)
+        if self.surround > 0:
+            block = place("Surround", sic, outer_xy, outer_z, world, half_z)
+            sv = place("SV", sic, half_xy, half_z, block, 0)
+        else:
+            sv = place("SV", sic, half_xy, half_z, world, half_z)
+        self.sv = sv.GetLogicalVolume()
+        self.limits = g4.G4UserLimits(STEP_FRACTION * self.thickness)
+        self.sv.SetUserLimits(self.limits)
+        return world
+
+    def ConstructSDandField(self):
+        self.scorer = Scorer(self.writer)
+        g4.G4SDManager.GetSDMpointer().AddNewDetector(self.scorer)
+        self.sv.SetSensitiveDetector(self.scorer)
+
+
+def place(name, material, half_xy, half_z, mother, z):
+    """Box centred at (0, 0, z) of the placed volume ``mother`` (None: the world)."""
+    solid = g4.G4Box(name, half_xy, half_xy, half_z)
+    logical = g4.G4LogicalVolume(solid, material, name)
+    mother_logical = mother.GetLogicalVolume() if mother else None
+    centre = g4.G4ThreeVector(0, 0, z)
+    return g4.G4PVPlacement(None, centre, logical, name, mother_logical, False, 0)
+
+
+class Physics(g4.G4VModularPhysicsList):
+    """The constructors of QGSP_BIC, with option4 instead of the standard EM physics."""
+
+    def __init__(self):
+        super().__init__()
+        for constructor in (
+            g4.G4EmStandardPhysics_option4,
+            g4.G4EmExtraPhysics,
+            g4.G4DecayPhysics,
+            g4.G4HadronElasticPhysics,
+            g4.G4HadronPhysicsQGSP_BIC,
+            g4.G4StoppingPhysics,
+            g4.G4IonPhysics,
+            g4.G4NeutronTrackingCut,
+            g4.G4StepLimiterPhysics,  # applies the G4UserLimits of the SV
+        ):
+            self.RegisterPhysics(constructor())
+
+
+class Beam(g4.G4VUserPrimaryGeneratorAction):
+    """Parallel beam along +z, uniform over a square of half-side ``half`` at ``z``."""
+
+    def __init__(self, particle, energy, half, z):
+        super().__init__()
+        self.half, self.z = half, z
+        self.gun = g4.G4ParticleGun(1)
+        self.gun.SetParticleDefinition(particle)
+        self.gun.SetParticleEnergy(energy)
+        self.gun.SetParticleMomentumDirection(g4.G4ThreeVector(0, 0, 1))
+
+    def GeneratePrimaries(self, event):
+        x, y = ((2 * g4.G4UniformRand() - 1) * self.half for _ in range(2))
+        self.gun.SetParticlePosition(g4.G4ThreeVector(x, y, self.z))
+        self.gun.GeneratePrimaryVertex(event)
+
+
+class Actions(g4.G4VUserActionInitialization):
+    def __init__(self, beam_args):
+        super().__init__()
+        self.beam_args = beam_args
+
+    def Build(self):
+        self.beam = Beam(*self.beam_args)
+        self.SetUserAction(self.beam)
+
+
+def simulate(args, writer):
+    width, thickness = args.sv_width_um * g4.um, args.sv_thickness_um * g4.um
+    surround = args.surround_um * g4.um
+
+    g4.G4Random.setTheSeed(args.seed)
+    run = g4.G4RunManagerFactory.CreateRunManager(g4.G4RunManagerType.SerialOnly)
+    detector = Detector(width, thickness, surround, writer)
+    run.SetUserInitialization(detector)
+    physics = Physics()
+    run.SetUserInitialization(physics)
+    physics.ConstructParticle()
+    particle = g4.G4ParticleTable.GetParticleTable().FindParticle(args.particle)
+    if particle is None:
+        raise SystemExit(f"Geant4 has no particle named {args.particle!r}")
+    beam = (particle, args.energy_MeV * g4.MeV, width / 2 + surround, -surround)
+    actions = Actions(beam)
+    run.SetUserInitialization(actions)
+
+    for command in (
+        "/process/em/verbose 0",
+        "/process/had/verbose 0",
+        # the UI command, because SetDefaultCutValue() in Python is reset by Initialize()
+        f"/run/setCut {CUT_FRACTION * min(width, thickness) / g4.um} um",
+    ):
+        g4.G4UImanager.GetUIpointer().ApplyCommand(command)
+    run.Initialize()
+    run.BeamOn(args.events)
+
+
+def parse_args():
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument("--particle", default="proton", help="Geant4 name: proton, alpha...")
+    p.add_argument(
+        "--energy-MeV", type=float, default=62.0, help="total kinetic energy"
+    )
+    p.add_argument("--events", type=int, default=100_000, help="number of primaries")
+    p.add_argument("--sv-width-um", type=float, default=100.0, help="square footprint")
+    p.add_argument("--sv-thickness-um", type=float, default=10.0)
+    p.add_argument(
+        "--surround-um",
+        type=float,
+        default=100.0,
+        help="SiC on every side of the SV, the beam side included (it slows the beam: "
+        "use 0, a bare SV, for short-range particles)",
+    )
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--output", required=True, help="CSV file to write")
+    args = p.parse_args()
+    for name in ("energy_MeV", "events", "sv_width_um", "sv_thickness_um", "seed"):
+        if not getattr(args, name) > 0:
+            p.error(f"--{name.replace('_', '-')} must be > 0")
+    if not args.surround_um >= 0:
+        p.error("--surround-um must be >= 0")
+    return args
+
+
+def main():
+    args = parse_args()
+    with open(args.output, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["event_id", "x", "y", "z", "edep"])
+        simulate(args, writer)
+
+
+if __name__ == "__main__":
+    main()

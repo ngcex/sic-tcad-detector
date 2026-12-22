@@ -4,7 +4,8 @@ Run: `uv run python lab/mc_transport/bench/bench.py` (about 25 s on Apple M4, 10
 `--quick` uses 2e5 events per row. The full output is in `bench.out`.
 
 Every number below is PREDICTED: NIST tables plus the Geant4-port fluctuation models,
-with nothing fitted. The Geant4 comparison is deferred by the maintainer.
+with nothing fitted. A Geant4 comparison was run later (2026-12-22, 62 MeV protons only):
+docs/USAGE.md section 6, "Geant4 event files".
 
 ## What the references are
 
