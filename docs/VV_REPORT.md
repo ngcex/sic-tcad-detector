@@ -105,7 +105,7 @@ credibility score (issue #3, open question 5).
 | Hecht CCE (`run_temperature_sweep(method="hecht")`) | closed form VERIFIED                                                                   | a formula. Drift-diffusion with SRH does not reduce to it away from CCE → 1 (section 4.3)                                                                | AN-HECHT                                                                                                         |
 | dark current                                        | VERIFIED: SRH generation limit; CROSS-CHECKED vs devsim                                | **CALIBRATED**: N_t fitted to the < 18 pA bound at −60 V. Bias and T shape not validated                                                                 | AN-SRH-GEN, CC-DARK-DEVSIM, CA-DARK-60                                                                           |
 | damage: C-V removal                                 | —                                                                                      | **CALIBRATED** to the Radmanovac Table 2 slopes (other devices, 252.7 MeV)                                                                               | CA-RADMANOVAC-ONSEMI                                                                                             |
-| damage: CCE vs fluence                              | engine vs devsim (tests/test_fluence_engine.py)                                        | **EXPECTED-FAIL**: De Napoli-like device (default DC path, loss about 10x too small) and Gsponer alpha CCE (opt-in pulse mode). No validated damage-CCE comparison | EF-GSPONER-PULSE-*, EF-DENAPOLI-LOSS-* |
+| damage: CCE vs fluence                              | engine vs devsim (tests/test_fluence_engine.py)                                        | **EXPECTED-FAIL**: De Napoli-like device (default DC path, loss about 10-20x too small) and Gsponer alpha CCE (opt-in pulse mode). No validated damage-CCE comparison | EF-GSPONER-PULSE-*, EF-DENAPOLI-LOSS-* |
 | breakdown (opt-in library)                          | VERIFIED: uniform-field limit; McIntyre closed forms; DD gain vs McIntyre              | hatakeyama2004 **CALIBRATED** (fitted on those diodes); niwa2015 **VALIDATED** on Hatakeyama's diodes (−6.4 / +5.2 %)                                    | AN-BD-UNIFORM, AN-MCINTYRE-_, CC-AVAL-MCINTYRE, CA-HATAKEYAMA-1E17, VA-NIWA-_                                    |
 | stopping power, κ(E)                                | CROSS-CHECKED: CSDA integral vs NIST, κ pipeline                                       | data (NIST) + **unvalidated** Bragg additivity for SiC                                                                                                   | CC-CSDA-*, CC-KAPPA-62                                                                                           |
 | energy-loss straggling (MC sampler)                 | VERIFIED: Bohr variance (+3.9 %, model form), CSDA mean, Vavilov cumulant              | not compared with a measured spectrum                                                                                                                    | AN-BOHR-VAR, AN-MEAN-DEP, AN-VAVILOV                                                                             |
@@ -371,7 +371,7 @@ How to read the non-verification rows:
   - **De Napoli** (Front. Phys. 10 (2022) 898833, opened 2026-10-21): 14 MeV neutrons,
     20 µm / 1e14 Schottky diodes, ²³⁹Pu alphas at 300 V. The measured CCE losses are
     about 7.0 % and 22.5 % at 1.31e14 and 7.29e14 n/cm². The default model (NJOY SiC
-    NIEL, `particle="neutron"`) gives 0.44 % and 2.1 %, about 10x less loss. That path
+    NIEL, `particle="neutron"`) gives 0.37 % and 1.9 %, about 19x and 12x less loss. That path
     is the steady-state limit, while the measurement is a pulse one. The opt-in pulse
     mode gives 7.0 % and 27.4 % (the second just outside the 18-27 % band fixed before
     the run); this is **not** a validation, and the same model and trap table fail the
@@ -400,7 +400,7 @@ and are not repeated here. Open items for credibility:
    not fitted fails (microdosimeter CCE(V)). A CCE-vs-bias measurement on the dosimeter,
    SIMS, and C-V to −100..−200 V would change this (section 7).
 2. **Damage CCE vs De Napoli** (new, from this registry): under the defaults of
-   2026-10-21 the modelled 14 MeV-neutron loss is about 10x below the measurement, where
+   2026-10-21 the modelled 14 MeV-neutron loss is about 10-20x below the measurement, where
    the pre-flip model was within 2x. Possible causes, none tested here:
    - the neutron neq normalisation;
    - the calibrated slow-removal component;

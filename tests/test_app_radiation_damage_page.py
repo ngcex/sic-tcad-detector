@@ -409,7 +409,7 @@ def test_default_dc_model_warns_it_underestimates_the_loss(monkeypatch):
     """VV_REPORT section 6, EF-DENAPOLI-LOSS-*: only the default model in DC."""
     at, _ = _spy(monkeypatch)
     (w,) = _underestimate_warnings(at)
-    assert "10x" in w and "7.0 %" in w and "22.5 %" in w and "14 MeV" in w
+    assert "10-20x" in w and "0.37 %" in w and "1.9 %" in w and "7.0 %" in w and "22.5 %" in w and "14 MeV" in w
     assert "Pulse mode" in w and "not validated" in w
     for label in ("Legacy carrier removal", "Burin Table I traps (steady state)"):
         at.selectbox(key="rad_damage_model").set_value(label).run()

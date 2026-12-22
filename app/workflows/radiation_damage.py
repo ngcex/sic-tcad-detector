@@ -63,10 +63,10 @@ PULSE_WARNING = (
     "generation at -400 V 0.52 against 0.30. See docs/VV_REPORT.md section 5."
 )
 DC_WARNING = (
-    "The default DC model very likely UNDERESTIMATES the CCE loss, by about 10x "
+    "The default DC model very likely UNDERESTIMATES the CCE loss, by about 10-20x "
     "against De Napoli 2022 (14 MeV neutrons, 20 µm Schottky diode, -300 V): loss "
-    "measured 7.0 % and 22.5 % at 1.31e14 and 7.29e14 n/cm², simulated 0.44 % and "
-    "2.1 %. Pulse mode is not validated either. See docs/VV_REPORT.md sections 5 and 6."
+    "measured 7.0 % and 22.5 % at 1.31e14 and 7.29e14 n/cm², simulated 0.37 % and "
+    "1.9 %. Pulse mode is not validated either. See docs/VV_REPORT.md sections 5 and 6."
 )
 from app.components.page_utils import (
     about,

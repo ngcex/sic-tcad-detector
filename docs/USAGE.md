@@ -808,7 +808,7 @@ Bulk physics (N_D 3.38e13):
     0.8 % / 11 % at -300 V and 2.8 % / 56 % at -100 V. Measured: 7 % and 22.5 %.
 
 Same decade, bias-dependent, not a fit (this steady opt-in model, si-neq fluences; the
-default model since 2026-10-21 loses about 10x less than De Napoli's measurement:
+default model since 2026-10-21 loses about 10-20x less than De Napoli's measurement:
 [VV_REPORT.md](VV_REPORT.md) section 5).
 
 **Pulse readout (opt-in, NOT VALIDATED).** The default CCE is the steady-state (current
