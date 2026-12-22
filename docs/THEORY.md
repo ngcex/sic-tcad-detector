@@ -1551,8 +1551,8 @@ f(y_j) = \frac{N_j}{N\,\Delta y_j},\qquad y_F = \sum_jy_jf(y_j)\Delta y_j,\qquad
 ```
 
 and plots $`y\,f(y)`$ and $`y\,d(y)`$ on a log axis. **Deviation:** these $`y_F`$, $`y_D`$ are binned
-estimates (bin centres), and $`N`$ counts every event, including those outside the bin range, so
-$`\int f\,dy<1`$ when events fall outside (a warning is logged above 1 %). The event-level
+estimates (bin centres), and $`N`$ counts only the binned events: zero-energy events and positive
+$`y`$ outside the bin range are excluded from $`f(y)`$ (the latter with a warning). The event-level
 estimators of `etna/core/mc_response.py` `lineal_moments` are exact and come with standard
 errors:
 
