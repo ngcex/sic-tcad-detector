@@ -732,7 +732,7 @@ fail_threshold = 0.05
 speed = "fast"
 evaluator = "benchmarks.evaluators:ef_milluzzo_sensitivity"
 reference = { value = 0.364, uncertainty = 0.008, source = "Milluzzo et al., Med. Phys. (2024), doi:10.1002/mp.17172, Table 2 (S100-10, all applicators; fit error 0.002). Uncertainty from Table 3 (2.75 +- 0.06 Gy/uC, k = 1)" }
-provenance = "gate (5 %) fixed before the run. THE VERDICT DEPENDS ON THE DOSE CONVERSION: the model gives 0.4116 uC per Gy to SiC and passes for a ratio of 0.840-0.929. Geant4, thin slab in water, 0.825 +- 0.002 at 13 mm (0.819 at 20 mm: -7.4 %) fails; ESTAR with Bragg additivity, 0.862 at 5 MeV, would pass at -2.5 %. The Geant4 value is the headline because it is computed for the paper's depth and counts delta rays. Not tuned"
+provenance = "gate (5 %) fixed before the run. THE VERDICT DEPENDS ON THE DOSE CONVERSION: the model gives 0.4116 uC per Gy to SiC and passes for a ratio of 0.840-0.929. Geant4, thin slab in water, 0.825 +- 0.002 at 13 mm (0.819 at 20 mm: -7.4 %) fails; ESTAR with Bragg additivity, 0.862 at 5 MeV, would pass at -2.5 %. Pair energy 7.6-8.4 eV (range of the paper): -4.3 to -13 %. Ungated, same model: -3.5 % (25 mm2, 10 um), -1.4 % (25 mm2, 20 um), +27 % (4.5 mm2). The Geant4 value is the headline because it is computed for the paper's depth and counts delta rays. Not tuned"
 domain = "nominal device of the paper (uniform 8e13), CCE = 1: a test of dose conversion, pair energy and volume, not of transport. Dose to water is inferred (alanine). Not modelled: substrate, package and air gap in Geant4, charge from the p+ and n+. The 4.5 mm2 detector of the same paper gives 27 % LESS charge per Gy and mm2 than this one"
 
 [[benchmark]]
