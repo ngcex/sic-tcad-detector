@@ -443,6 +443,35 @@ def _cv_engine(x, donors, acceptors, info, V_range, area):
     }
 
 
+def _cv_at_fluence_traps(dev_kw, fluence, V_range, area, energy_MeV, model):
+    """``cv_at_fluence`` on the charged-trap damage model ``model``."""
+    from etna.core.batched.material import EPS
+    from etna.core.charge_collection import _fluence_reference
+    from etna.core.radiation_damage import get_hardness_factor
+    from etna.core.trap_kinetics import KineticTrapSolver, simulate_cv
+
+    fluence_neq = float(fluence) * get_hardness_factor(energy_MeV)
+    cv = simulate_cv(
+        KineticTrapSolver(_fluence_reference(dev_kw), [fluence_neq], model),
+        V_range,
+        occupancy=model.occupancy,
+        initial=model.initial,
+        rate_V_per_s=model.ramp_V_per_s,
+    )
+    C = cv.C_ac[0]
+    return {
+        "voltages": V_range,
+        "depletion_widths": EPS / C,
+        "W_from_C": EPS / C,
+        "capacitance": C * area,
+        "truncated": False,
+        "requested_v_stop": float(V_range[-1]),
+        "fluence": fluence,
+        "solver": "batched+traps",
+        "freq_Hz": cv.freq_Hz,
+    }
+
+
 def cv_at_fluence(
     fluence,
     V_range,
@@ -457,6 +486,7 @@ def cv_at_fluence(
     phi_crit_threshold=0.90,
     device_kwargs=None,
     solver="auto",
+    radiation_traps=None,
 ):
     """Compute C-V curve for a device at a given proton fluence.
 
@@ -502,6 +532,16 @@ def cv_at_fluence(
         250-400 K, reverse biases), devsim otherwise or if it does not converge.
         "engine": raise if out of scope. "devsim": the devsim path only.
 
+    radiation_traps : None, bool, str or RadiationTrapModel
+        None (default) / False / "legacy": the scalar donor removal described above.
+        Otherwise the charged-trap damage model of the CCE sweeps
+        (``radiation_traps.resolve_traps``), solved with its trap kinetics
+        (``etna.core.trap_kinetics.simulate_cv``, C at 100 kHz with the trap charge
+        frozen). NOTE: the two models disagree on the compensation fluence; the
+        legacy default is kept for reproducibility.
+        On this path ``depletion_widths`` is the capacitance-equivalent width eps A/C,
+        not the n/N_D = 0.5 edge.
+
     Returns
     -------
     dict or None
@@ -522,6 +562,21 @@ def cv_at_fluence(
         L_transition=L_transition,
     )
     dev_kw.update(device_kwargs or {})
+
+    if radiation_traps is not None:
+        from etna.core.radiation_damage import resolve_niel_convention
+        from etna.core.radiation_traps import resolve_traps
+
+        model = resolve_traps(radiation_traps, resolve_niel_convention(None))
+        if model is not None:
+            if solver == "devsim":
+                raise ValueError("cv_at_fluence: radiation_traps needs the batched solver")
+            if damage_params is not None:
+                raise ValueError(
+                    "cv_at_fluence: damage_params belongs to the legacy model, not to "
+                    "radiation_traps"
+                )
+            return _cv_at_fluence_traps(dev_kw, fluence, V_range, area, energy_MeV, model)
 
     # Extract pristine lifetimes
     pristine_tau_n = srh_lifetime(300.0, "electron")

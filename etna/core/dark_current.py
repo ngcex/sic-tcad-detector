@@ -1316,6 +1316,10 @@ def dark_current_vs_fluence(
     per-point device so that field-enhanced generation responds to the
     radiation-degraded lifetimes.
 
+    NOTE: LEGACY scalar donor removal and lifetime degradation, not the charged-trap
+    model of the CCE sweeps (and of ``cv_at_fluence(radiation_traps=...)``): their
+    compensation fluences differ.
+
     Parameters
     ----------
     fluence_range : array_like
