@@ -1102,6 +1102,47 @@ def _cce_fluence_engine_traps(
     return cce, dark["converged"] & tr.converged & np.isfinite(cce)
 
 
+def weighting_field(pb, psi_dark, V_cathode, dV=0.05):
+    """Ramo weighting field E_w = dE/dV (N-1, B) in 1/cm of the frozen-charge Poisson
+    batch ``pb`` at the reverse bias ``V_cathode``, from two Poisson solves (flat
+    quasi-Fermi levels): 1/W in a depleted region, 0 in a neutral one, and
+    sum(E_w h) = 1. Returns (E_w, converged (B,))."""
+    r0 = pb.solve(psi_dark, V_cathode=V_cathode, tol=1e-10)
+    r1 = pb.solve(r0.psi, V_cathode=V_cathode + dV, tol=1e-10)
+    E_w = (np.diff(r1.psi - r0.psi, axis=1) / np.diff(pb.x) / dV).T
+    return E_w, r0.converged & r1.converged
+
+
+def pulse_cce(cb, psi_dark, V_cathode, G, tau_n, tau_p):
+    """CCE of a charge-sensitive (pulse) readout with independent single-carrier
+    trapping, at frozen dark field and low injection.
+
+    Each carrier type obeys its own linear continuity problem, div J = -+q(G - c/tau),
+    with zero excess at both contacts; the time-integrated Ramo charge is then
+    sum_edges (J_n + J_p) E_w h / (q int G dx). No recombination term: capture is the
+    loss. ``cb``: a ContinuityBatch (or ModelContinuityBatch with high-field mobility)
+    on the frozen-charge Poisson batch; ``psi_dark`` (B, N); ``G`` (N,) cm^-3 s^-1;
+    ``tau_n`` / ``tau_p`` (s): scalar, (B,) or nodal (N, B). Returns (cce, converged)."""
+    from etna.core.batched.material import Q as Q_ENGINE
+
+    pb = cb.pb
+    N, B = pb.N, pb.B
+    psi_T = np.ascontiguousarray(psi_dark.T, dtype=float)
+    if hasattr(cb, "update_fields"):
+        cb.update_fields(psi_T)
+    G_T = np.broadcast_to(np.asarray(G, dtype=float), (B, N)).T
+    ones, zero = np.ones((N, B)), (np.zeros(B), np.zeros(B))
+    n, p = (
+        cb._solve_carrier(psi_T, ones, which, G_T, np.broadcast_to(tau, (N, B)), zero)
+        for which, tau in (("n", tau_n), ("p", tau_p))
+    )
+    Jn, Jp = cb.currents(psi_T, n, p)
+    E_w, converged = weighting_field(pb, psi_dark, V_cathode)
+    J_gen = Q_ENGINE * np.trapezoid(G, pb.x)
+    cce = np.abs(((Jn + Jp) * E_w * np.diff(pb.x)[:, None]).sum(axis=0)) / J_gen
+    return cce, converged & np.isfinite(cce)
+
+
 def _cce_fluence_devsim(
     dev_kw, damaged, V_bias, alpha_range_cm, generation_rate, fixed_charge=None
 ):

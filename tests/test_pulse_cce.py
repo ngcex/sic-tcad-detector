@@ -4,7 +4,12 @@ single-carrier transport problems and the Ramo weighting field."""
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
+from etna.core.batched.material import Q, thermal_voltage
+from etna.core.batched.poisson import PoissonBatch
+from etna.core.batched.transport import ContinuityBatch
+from etna.core.charge_collection import pulse_cce, weighting_field
 from etna.core.radiation_traps import (
     DEFAULT_TRAP_MODEL,
     capture_availability,
@@ -64,3 +69,87 @@ def test_capture_rates_drop_levels_that_reemit_within_the_integration_time():
     assert np.all(got_n <= full_n) and np.all(got_p <= full_p)
     gone_n, gone_p = capture_rates(DEFAULT_TRAP_MODEL, fl, f, 300.0, 1e200)  # e_p of the upper-half levels is tiny
     assert gone_n.max() == 0.0 and gone_p.max() == 0.0
+
+
+# ------------------------------------------------------------------ pulse transport
+N_I = intrinsic_concentration(300.0)[0]
+MU_N, MU_P = 900.0, 120.0
+UM = 1e-4
+
+
+def _neutral_guess(pb):
+    return pb.V_t[:, None] * np.arcsinh(pb.netdop / (2 * N_I))
+
+
+def _diode(V_reverse, N=401, L=10 * UM):
+    """p+ (1 um) / n- 1e15 / n+ (1 um) diode, frozen Poisson batch and dark state."""
+    x = np.linspace(0.0, L, N)
+    donors = np.where(x < UM, 0.0, np.where(x > L - UM, 1e18, 1e15))[None, :]
+    acceptors = np.where(x < UM, 1e19, 0.0)[None, :]
+    pb = PoissonBatch(x, donors, acceptors, N_I, thermal_voltage(300.0))
+    psi = _neutral_guess(pb)
+    for V in np.linspace(0.0, V_reverse, 41):
+        r = pb.solve(psi, V_cathode=V, tol=1e-10)
+        psi = r.psi
+    return x, pb, psi
+
+
+def test_weighting_field_integrates_to_one_and_is_1_over_W_when_depleted():
+    x, pb, psi = _diode(200.0)
+    E_w, ok = weighting_field(pb, psi, 200.0)
+    assert ok.all()
+    assert np.sum(E_w[:, 0] * np.diff(x)) == pytest.approx(1.0, abs=1e-8)
+    xm = 0.5 * (x[1:] + x[:-1])
+    interior = (xm > 2 * UM) & (xm < 8 * UM)
+    np.testing.assert_allclose(E_w[interior, 0], 1.0 / (8 * UM), rtol=1e-2)
+
+
+def test_weighting_field_vanishes_in_the_neutral_epi():
+    x, pb, psi = _diode(0.0)
+    E_w, _ = weighting_field(pb, psi, 0.0)
+    xm = 0.5 * (x[1:] + x[:-1])
+    neutral = (xm > 5 * UM) & (xm < 8 * UM)
+    assert np.abs(E_w[neutral, 0]).max() < 1e-3 * E_w.max()
+
+
+def test_pulse_cce_without_trapping_equals_the_dc_cce():
+    x, pb, psi = _diode(20.0)
+    G = np.where((x > 1.2 * UM) & (x < 6 * UM), 1e15, 0.0)
+    cb = ContinuityBatch(pb, MU_N, MU_P, 1e3, 1e3)
+    dc = cb.solve(psi, V_cathode=20.0, G=G, tol=1e-10)
+    dc_cce = np.abs(dc.J_cathode) / (Q * np.trapezoid(G, x))
+    cce, ok = pulse_cce(cb, psi, 20.0, G, 1e3, 1e3)
+    assert ok.all()
+    assert cce == pytest.approx(dc_cce, abs=1e-4)
+
+
+@pytest.mark.parametrize("ratio", [0.2, 1.0, 5.0])
+def test_pulse_cce_reproduces_hecht_in_a_uniform_field_slab(ratio):
+    """Carriers generated at x0 in a slab of uniform field, drift length lambda = mu E
+    tau: CCE = (le/L)(1 - e^-((L-x0)/le)) + (lh/L)(1 - e^-(x0/lh))."""
+    L, V, N = 10 * UM, 100.0, 4001
+    x = np.linspace(0.0, L, N)
+    pb = PoissonBatch(
+        x, np.full((1, N), 1e2), np.zeros((1, N)), N_I, thermal_voltage(300.0)
+    )
+    psi = pb.solve(_neutral_guess(pb), V_cathode=V, tol=1e-10).psi
+    i0 = 1200
+    G = np.zeros(N)
+    G[i0] = 1e18
+    lam = ratio * L
+    E = V / L
+    cb = ContinuityBatch(pb, MU_N, MU_P, 1e-9, 1e-9)
+    cce, _ = pulse_cce(cb, psi, V, G, lam / (MU_N * E), lam / (MU_P * E))
+    x0 = x[i0]
+    want = ratio * (1 - np.exp(-(L - x0) / lam)) + ratio * (1 - np.exp(-x0 / lam))
+    assert cce[0] == pytest.approx(want, abs=2e-3)
+
+
+def test_pulse_cce_is_independent_of_the_generation_amplitude():
+    x, pb, psi = _diode(20.0)
+    G = np.where((x > 1.2 * UM) & (x < 6 * UM), 1.0, 0.0)
+    cb = ContinuityBatch(pb, MU_N, MU_P, 1e-9, 1e-9)
+    a, _ = pulse_cce(cb, psi, 20.0, 1e12 * G, 1e-9, 1e-8)
+    b, _ = pulse_cce(cb, psi, 20.0, 1e18 * G, 1e-9, 1e-8)
+    assert 0.0 < a[0] < 1.0
+    assert a == pytest.approx(b, rel=1e-10)
