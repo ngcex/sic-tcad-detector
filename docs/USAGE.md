@@ -2531,9 +2531,9 @@ uv run pytest -n0 -x tests/test_api_cce.py        # serial, e.g. with --pdb
 uv run pytest -n auto -q --durations=20           # slowest tests
 ```
 
-- 171 modules and 2242 tests (2026-12-22). `pytest.ini` deselects the `exhaustive` marker
+- 173 modules and 2284 tests (2026-12-22). `pytest.ini` deselects the `exhaustive` marker
   (10 redundant deep variants, each implied by a kept test), so the default run collects
-  2232: all pass with `--extra dev --extra viz --extra geant4`; tests of an optional extra
+  2274: all pass with `--extra dev --extra viz --extra geant4`; tests of an optional extra
   that is not installed (manim, gdstk, Geant4) are skipped. The `slow` marker labels the devsim integration tests
   but does not deselect them.
 - `pytest.ini` adds `--dist loadgroup --no-loadscope-reorder` (inert without `-n`), so
@@ -3609,9 +3609,9 @@ At the contact node (x = 0), in both the batched engine and devsim:
 - electrons: thermionic flux `J_n = q v_R (n - n_s)`, `v_R = A* T^2 / (q N_C)` (4.8e6 cm/s at 300 K). The reverse current over the barrier is then part of the drift-diffusion solution, `A* T^2 exp(-phi_B / V_t) / (1 + v_R / v_D)` (thermionic emission-diffusion), and it is in `run_dark_current`'s total on top of the generation components;
 - holes: pinned at `n_i^2 / n_s` (collected by the metal).
 
-**Not modelled:** image-force barrier lowering, tunnelling (thermionic-field and field emission), barrier inhomogeneity, interface states and Fermi-level pinning, forward conduction. Tunnelling dominates the measured reverse leakage of 4H-SiC Schottky diodes at high field, so the emission current here is a lower bound of the leakage of a real contact, not a prediction of it.
+**Not modelled by the solvers:** image-force barrier lowering, tunnelling (thermionic-field and field emission), barrier inhomogeneity, interface states and Fermi-level pinning, forward conduction. Tunnelling dominates the measured reverse leakage of 4H-SiC Schottky diodes at high field, so for a given uniform barrier and A* the emission current here is a lower bound, not a prediction. It is not a bound when the barrier or the effective A* is uncertain: low-barrier patches raise the leakage, a smaller effective A* reduces it. The total dark current also holds the calibrated generation term, which is not a bound.
 
-Size of the neglected image-force lowering (hand estimate, not in the model): `dphi = sqrt(q E_s / (4 pi eps))` with the static permittivity, and the emission current grows by `exp(dphi / V_t)`. Default stack, 1.32 eV, 300 K, surface field from `run_field`:
+Size of the neglected image-force lowering (not in the solvers; `barrier_lowering` below): `dphi = sqrt(q E_s / (4 pi eps))` with the static permittivity, and the emission current grows by `exp(dphi / V_t)`. Default stack, 1.32 eV, 300 K, surface field from `run_field`:
 
 | Bias (V) | E_s (V/cm) | dphi (meV) | emission factor |
 | --- | --- | --- | --- |
@@ -3641,6 +3641,30 @@ Two limits of the implemented facades:
 
 - `run_cce` does not subtract a dark current, so it raises a `ValueError` when the thermionic saturation current exceeds 1e-4 of the generated current (below about 0.9 eV at 300 K, or 1.32 eV at 450 K, with the default generation).
 - `run_dark_current` on a sweep that includes 0 V with a barrier below about 1 eV runs on devsim: the net current at equilibrium is the round-off of two large emission fluxes and the engine's relative stop cannot be met there.
+
+### Field-dependent emission (opt-in, API only)
+
+```python
+from etna.core.schottky import barrier_lowering, reverse_leakage
+
+E_s = 1.13e5                                   # V/cm, surface field magnitude (run_field)
+barrier_lowering(E_s)                          # 0.041 V
+reverse_leakage(1.32, E_s, 300.0)              # A/cm^2, "te": the saturation current
+reverse_leakage(1.32, E_s, 300.0, "image_force")   # 4.9 times that
+reverse_leakage(1.32, E_s, 300.0, "tfe")           # 2.2 times that
+```
+
+Post-processing of a solved surface field; no solver or page uses it. `"tfe"` is the closed form of Li, Jena and Xing (J. Appl. Phys. 131, 015702, 2022) for a triangular barrier without image force, with a constant tunnelling mass of 0.31 m0 (Hatakeyama, arXiv:2611.32146). The two corrections are not combined, so at low field `"image_force"` is the larger one. Do not pass a lowered barrier to `"tfe"`: it overestimates the current.
+
+Accuracy of `"tfe"` against the numerical WKB integral (0.8-2.0 eV, 100-600 K):
+
+| Surface field | 1.32 eV, 300 K | Error |
+| --- | --- | --- |
+| below 1.4 E_0 (`tunnelling_field`) | below 0.33 MV/cm | low by up to 11 % |
+| 1.4 E_0 to 0.7 F_c (`critical_field`) | 0.33-1.19 MV/cm | within 5 % |
+| above 0.7 F_c (field emission) | above 1.19 MV/cm | refused (`ValueError`) |
+
+Verified against analytic limits, **not validated** against a measurement. The result is an estimate for an ideal uniform contact, not a bound: barrier inhomogeneity is not modelled. A barrier fitted to a forward I-V may already include some image-force lowering. Do not add the result to the `run_dark_current` total, which already contains the emission.
 
 ### Checks (`tests/test_schottky.py`)
 

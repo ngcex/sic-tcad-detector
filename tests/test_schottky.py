@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 import etna
+from benchmarks.evaluators import schottky_wkb_current
 from etna.api.device import DeviceConfig, build_device, device_kwargs
 from etna.core import schottky
 from etna.core.batched import (
@@ -65,6 +66,74 @@ def test_contact_values_and_saturation_current_formulas():
     assert schottky.saturation_current_density(1.2, 300.0) == pytest.approx(
         146.0 * 300.0**2 * np.exp(-1.2 / V_t), rel=1e-12
     )
+
+
+def test_barrier_lowering_closed_form():
+    E = np.array([0.0, 1.13e5, 1e6])
+    expected = np.sqrt(1.602e-19 * E / (4 * np.pi * 9.7 * 8.854e-14))
+    np.testing.assert_allclose(schottky.barrier_lowering(E), expected, rtol=1e-12)
+    J = schottky.reverse_leakage(PHI, E, 300.0, "image_force")
+    # Richardson law over the lowered barrier
+    np.testing.assert_allclose(
+        J, schottky.saturation_current_density(PHI - expected, 300.0), rtol=1e-10
+    )
+
+
+@pytest.mark.parametrize("model", ["te", "image_force", "tfe"])
+def test_reverse_leakage_zero_field_limit(model):
+    T = np.array([150.0, 300.0, 600.0])
+    np.testing.assert_allclose(
+        schottky.reverse_leakage(PHI, 0.0, T, model),
+        schottky.saturation_current_density(PHI, T),
+        rtol=1e-12,
+    )
+
+
+@pytest.mark.parametrize("model", ["image_force", "tfe"])
+def test_reverse_leakage_is_monotonic_in_field_and_temperature(model):
+    for T in (150.0, 300.0, 600.0):
+        E = np.linspace(0.0, 0.699 * schottky.critical_field(PHI, T), 400)
+        assert np.all(np.diff(schottky.reverse_leakage(PHI, E, T, model)) > 0)
+    for E in (0.0, 1e5, 5e5):  # inside the tfe domain from 200 K up
+        J = schottky.reverse_leakage(PHI, E, np.linspace(200.0, 600.0, 200), model)
+        assert np.all(np.diff(J) > 0)
+
+
+def test_critical_field_published_value():
+    """Hatakeyama, arXiv:2611.32146, Fig. 5: 1.475 MV/cm (1.0 eV, 300 K, 0.31 m0)."""
+    assert schottky.critical_field(1.0, 300.0) == pytest.approx(1.475e6, rel=1e-3)
+
+
+@pytest.mark.parametrize("phi", [0.8, PHI, 2.0])
+@pytest.mark.parametrize("T", [100.0, 300.0, 450.0, 600.0])
+def test_tfe_against_the_numerical_wkb_integral(phi, T):
+    """5 % where the closed form is valid; below 1.4 E_0 it is low by at most 11 %."""
+    E_0, E_max = schottky.tunnelling_field(T), 0.6999 * schottky.critical_field(phi, T)
+
+    def error(E):
+        ref = np.array([schottky_wkb_current(phi, e, T) for e in E])
+        return schottky.reverse_leakage(phi, E, T, "tfe") / ref - 1
+
+    assert np.abs(error(np.linspace(1.4 * E_0, E_max, 12))).max() < 0.05
+    low = error(E_0 * np.linspace(0.05, 1.4, 12))
+    assert -0.11 < low.min() and low.max() < 0
+
+
+def test_reverse_leakage_refuses_what_it_does_not_model():
+    # 2 MV/cm at 300 K is field emission: the closed form would be 20 times too high
+    with pytest.raises(ValueError, match="valid up to"):
+        schottky.reverse_leakage(PHI, 2e6, 300.0, "tfe")
+    for kw in (
+        dict(barrier_eV=0.5),
+        dict(T=700.0),
+        dict(E_surface=-1e5),
+        dict(E_surface=np.nan),
+        dict(model="fe"),
+    ):
+        with pytest.raises(ValueError):
+            schottky.reverse_leakage(
+                **{"barrier_eV": PHI, "E_surface": 1e5, "T": 300.0, "model": "tfe"} | kw
+            )
 
 
 def test_uniform_epi_capacitance_follows_the_mott_schottky_law():

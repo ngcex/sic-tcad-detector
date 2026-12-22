@@ -84,10 +84,10 @@ credibility score (issue #3, open question 5).
 
 | factor                    | evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | assessment                                                                                                                                                                                       |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Verification**          | 15 analytic-limit and 12 code-to-code registry entries (sections 4 and 5). devsim parity gates across the unit tests. The mesh and time-step studies of section 4                                                                                                                                                                                                                                                                                                                                              | Strong for the numerics inside the boxes. Gaps: no method-of-manufactured-solutions (MMS) test for the 1D Poisson / drift-diffusion solvers; the 1D production mesh is first order (section 4.2) |
+| **Verification**          | 16 analytic-limit and 12 code-to-code registry entries (sections 4 and 5). devsim parity gates across the unit tests. The mesh and time-step studies of section 4                                                                                                                                                                                                                                                                                                                                              | Strong for the numerics inside the boxes. Manufactured-solution order test for the 1D Poisson / drift-diffusion solvers (second order on uniform meshes). Gaps: the 1D production mesh is first order (section 4.2) |
 | **Validation**            | One electrostatic fit (CALIBRATED), one leakage bound (CALIBRATED), damage removal fitted to other devices (CALIBRATED). Independent comparisons exist only for the opt-in breakdown library (other diodes), the low-energy SiC stopping power (material data), and damage CCE and FLASH charge per pulse on other devices (which fail). The device-level comparisons that were not fitted fail (EXPECTED-FAIL): microdosimeter CCE(V), and FLASH charge per Gy and at 0 V on other detectors, where only the absence of a bias collapse is reproduced                                                                                                                                                     | **Weak.** No output is validated on the modelled devices                                                                                                                                         |
 | **Input pedigree**        | NIST PSTAR/ASTAR tables with SHA-256 of the raw responses ([data/nist_star/README.md](https://github.com/ngcex/sic-tcad-detector/blob/main/data/nist_star/README.md)). SR-NIEL and NJOY SiC NIEL ([data/niel/README.md](https://github.com/ngcex/sic-tcad-detector/blob/main/data/niel/README.md)). Literature parameter sets labelled primary / secondary ([USAGE §18](USAGE.md#provenance-what-was-opened)). Doping from one digitised C-V figure. Layout dimensions classed DOCUMENTED / MEASURED-FROM-FIGURE / PLACEHOLDER ([deliverables/DIMENSIONS-provenance.md](https://github.com/ngcex/sic-tcad-detector/blob/main/deliverables/DIMENSIONS-provenance.md)) | Mixed. Material data are traceable. Device inputs (doping, lifetimes, area, mask) are inferred or placeholders, so a SIMS profile and mask data are the main missing items (section 7)           |
-| **Results uncertainty**   | Numerical error estimates exist for C, W and CCE (section 4) and for V_BD (`mesh_error_V`). Parameter spreads are documented for impact ionization (about ±20 % between sets), the NIEL convention, the doping inversion (V_fd 2.7 vs 3.9-7.6 V if the bulk is at the documented doping) and τ (17-42 ns band)                                                                                                                                                                                                 | Partial. No propagated input-uncertainty analysis (UQ) of any output                                                                                                                             |
+| **Results uncertainty**   | Numerical error estimates exist for C, W and CCE (section 4) and for V_BD (`mesh_error_V`). Parameter spreads are documented for impact ionization (about ±20 % between sets), the NIEL convention, the doping inversion (V_fd 2.7 vs 3.9-7.6 V if the bulk is at the documented doping) and τ (17-42 ns band)                                                                                                                                                                                                 | Partial. Input spreads can be propagated to the observables of `etna.run_uq` (USAGE section 20); the registry rows carry no such bands                                                                                                                             |
 | **Results robustness**    | Default flips are pinned before and after: the mobility, damage-model and NIEL-convention flips of 2026-10-21 ([lab/README.md](https://github.com/ngcex/sic-tcad-detector/blob/main/lab/README.md)). Sensitivity studies in the lab LOGs                                                                                                                                                                                                                                                                                                                         | Partial. Sensitivities are documented per study, not as a systematic analysis                                                                                                                    |
 | **Use history**           | One research group; git history from 2026-03-20 (982 commits). No external users                                                                                                                                                                                                                                                                                                                                                                                                                               | Low                                                                                                                                                                                              |
 | **M&S management**        | Git history, CI (lock check, ruff, notebook hygiene, the default suite), a nightly exhaustive run with pip-audit, the wheel-smoke job. Provenance recorded per calibrated constant in `lab/*/notes/LOG.md`. This registry                                                                                                                                                                                                                                                                                      | Good for a research code. No tagged release, CHANGELOG or DOI yet (issue #3 P1)                                                                                                                  |
@@ -182,6 +182,7 @@ Other parity results, recorded but not re-run here:
 | AN-HECHT            | Hecht closed form vs quadrature                                               | +4.4e-9         | 1e-6  |
 | AN-PULSE-HECHT      | pulse-mode CCE vs two-carrier Hecht, constant τ, uniform field, off-centre generation | −1.7e-4 (abs) | 2e-3 |
 | AN-SCHOTTKY-TE / -DEVSIM | thermionic emission-diffusion current over a 0.9 eV barrier, −40 V | −4.4e-6 (both) | 5e-3 |
+| AN-SCHOTTKY-TFE | opt-in thermionic-field closed form vs numerical WKB integral, 1.32 eV, 1 MV/cm | +4.0e-3 | 5e-2 |
 | AN-SRH-GEN          | q n_i W_eff/(τ_n + τ_p), pure midgap SRH                                      | +6.9e-3         | 3e-2  |
 | AN-BOHR-VAR         | sampler variance vs ξ T_max (1 − β²/2), κ ≈ 22                                | +3.9e-2         | 0.2   |
 | AN-MEAN-DEP         | sampler mean vs CSDA integral                                                 | −5.0e-6         | 2e-3  |
@@ -209,10 +210,10 @@ Findings worth knowing:
 - **The sampler's energy-loss variance** is 3.9 % above Bohr in the Gaussian regime. That
   is about 6x the sampling error at this seed, so it is a model-form property of the
   Geant4 Urban/Universal port. At κ < 1 the ratio is 0.76-0.85 (heavy tail).
-- **MMS is missing.** No method-of-manufactured-solutions or order-of-accuracy test
-  exists for the 1D Poisson / drift-diffusion solvers. Their order is known only from the
-  production-mesh bisection study (first order, section 4.2). This is an open item
-  (section 6).
+- **Order of accuracy** (MMS, `tests/test_mms_1d.py`): second order for Poisson and for
+  Scharfetter-Gummel drift-diffusion on uniform meshes, batched engine and devsim. The
+  drift-diffusion order holds once the potential drop per cell is of order V_t (section 6,
+  item 4).
 
 ### 4.4 Conservation and internal consistency
 
@@ -254,6 +255,7 @@ Columns:
 | AN-PULSE-HECHT | **VERIFIED** | pulse-mode CCE, constant tau_n and tau_p, uniform field (10 um, 100 V), generation at x0 = 0.3 L | computed | see results | \|E\| <= 2e-03 (abs) | fast |
 | AN-SCHOTTKY-TE | **VERIFIED** | thermionic emission current density of a 0.9 eV Schottky anode at -40 V, uniform 1e15, 10 um (batched engine) [A/cm^2] | computed | see results | \|E\| <= 5e-03 (rel) | fast |
 | AN-SCHOTTKY-TE-DEVSIM | **VERIFIED** | as AN-SCHOTTKY-TE, devsim [A/cm^2] | computed | see results | \|E\| <= 5e-03 (rel) | fast |
+| AN-SCHOTTKY-TFE | **VERIFIED** | opt-in thermionic-field emission current density, 1.32 eV, 1 MV/cm, 300 K [A/cm^2] | computed | see results | \|E\| <= 5e-02 (rel) | fast |
 | AN-SRH-GEN | **VERIFIED** | midgap SRH generation current density at -40 V, p+/1e15/10 um, n_i inflated to 1e8 [A/cm^2] | computed | see results | \|E\| <= 3e-02 (rel) | fast |
 | AN-BOHR-VAR | **VERIFIED** | energy-loss variance, 5.486 MeV alpha, 2 um SiC (kappa ~ 22), 50k events, seed 2 [keV^2] | computed | see results | \|E\| <= 2e-01 (rel) | fast |
 | AN-MEAN-DEP | **VERIFIED** | mean energy deposit, same sample as AN-BOHR-VAR [keV] | computed | see results | \|E\| <= 2e-03 (rel) | fast |
@@ -490,10 +492,22 @@ and are not repeated here. Open items for credibility:
    USAGE until this report) quote "above 80 %". The abstract states "better than 50 %" up
    to 1e15 n_eq/cm², and `MECHANISMS.md` agrees. USAGE now quotes the abstract. The 80 %
    figure is in the paper body (section 3.2.1): alphas, reverse bias, up to 1e15 n_eq/cm².
-4. **MMS / order-of-accuracy test for the 1D Poisson and DD solvers** is missing (issue #3
-   P2.1 (i)). The 1D production mesh is first order (section 4.2).
-5. **No propagated uncertainty (UQ)** on any output. The input spreads are documented
-   (section 2) but not pushed through.
+4. **MMS / order-of-accuracy test for the 1D Poisson and DD solvers: closed 2026-12-22**
+   (issue #3 P2.1 (i); `tests/test_mms_1d.py`, `lab/mms/notes/LOG.md`). Manufactured
+   solutions on a uniform mesh, 40 to 640 cells, max norm, for the batched engine and for
+   devsim with ETNA's equations. Observed order: Poisson 1.997-2.001 (gate 1.8-2.2);
+   Scharfetter-Gummel DD at 0.5 V 1.992-2.000 in psi, n and p (gate ≥ 1.8).
+   - *Limit found:* the DD order is 2 only once the potential drop per cell is of order
+     V_t. At 19 V_t per cell it is 1.2, and it rises to 1.9 at about 1 V_t per cell
+     (batched engine).
+   - *Scope:* smooth doping, constant mobility, SRH, ohmic contacts. Not covered: doping
+     steps and graded meshes, field-dependent mobility, incomplete ionization, charged
+     traps, Auger, Schottky anode. The 1D production mesh remains first order
+     (section 4.2).
+5. **Uncertainty propagation is partial.** `etna.run_uq` (USAGE section 20) propagates the
+   documented input spreads to C-V, V_FD, CCE, dark current and the other observables
+   listed there. The registry rows and the validation comparisons above do not carry those
+   bands, and several inputs have no measured spread.
 6. **Bragg additivity for SiC stopping power** is validated only at low energy
    (2026-12-22, VA-SIC-STOPPING-*, `data/validation/iaea_sic_stopping_measured.csv`).
    - *Validated*, within the stated experimental errors (4-10 %) on average, electronic

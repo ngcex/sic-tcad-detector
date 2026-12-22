@@ -65,8 +65,9 @@ def render() -> None:
     cfg = require_config(schottky=True)
     if cfg.anode == "schottky":
         st.warning(
-            "Schottky anode: the leakage is a lower bound (no image-force barrier "
-            "lowering and no tunnelling)."
+            "Schottky anode: the emission over the barrier is a lower bound for the "
+            "barrier entered (no image-force lowering, no tunnelling). A real contact "
+            "with a non-uniform barrier can differ either way."
         )
 
     if cfg.half_width_um is not None:
