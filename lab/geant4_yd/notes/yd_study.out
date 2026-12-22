@@ -1,0 +1,62 @@
+Per run group (keV/um; +- is the delta-method standard error)
+full QGSP_BIC: 2e+06 primaries, 226876 SV events, 332 CPU-s
+  y_F 2.7753 +- 0.0077, deposit per primary 3.1482 keV
+  y_D per seed 5.60 4.68 11.08 9.00 (SD 2.98); largest event 9.2 MeV, 50 above 277 keV
+  y_D <= 277 keV: 3.390 +- 0.007
+  y_D <= 1000 keV: 3.541 +- 0.035
+  y_D <= 2000 keV: 3.828 +- 0.105
+  y_D <= 3000 keV: 4.248 +- 0.224
+  y_D <= 5000 keV: 5.030 +- 0.458
+  y_D <= inf keV: 7.602 +- 1.871
+em none: 1e+06 primaries, 113102 SV events, 160 CPU-s
+  y_F 2.7355 +- 0.0039, deposit per primary 3.0940 keV
+  y_D per seed 3.36 3.36 (SD 0.00); largest event 0.2 MeV, 0 above 277 keV
+  y_D <= 277 keV: 3.360 +- 0.009
+  y_D <= 1000 keV: 3.360 +- 0.009
+  y_D <= 2000 keV: 3.360 +- 0.009
+  y_D <= 3000 keV: 3.360 +- 0.009
+  y_D <= 5000 keV: 3.360 +- 0.009
+  y_D <= inf keV: 3.360 +- 0.009
+fast QGSP_BIC: 5e+07 primaries, 5556622 SV events, 472 CPU-s
+  y_F 2.8240 +- 0.0016, deposit per primary 3.1383 keV
+  y_D per seed 9.90 5.71 8.81 9.61 6.55 7.17 7.22 7.45 9.12 6.90 (SD 1.42); largest event 18.6 MeV, 1214 above 277 keV
+  y_D <= 277 keV: 3.648 +- 0.002
+  y_D <= 1000 keV: 3.793 +- 0.007
+  y_D <= 2000 keV: 4.002 +- 0.019
+  y_D <= 3000 keV: 4.387 +- 0.044
+  y_D <= 5000 keV: 5.132 +- 0.098
+  y_D <= inf keV: 7.847 +- 0.441
+fast QGSP_BERT: 5e+07 primaries, 5556519 SV events, 476 CPU-s
+  y_F 2.8249 +- 0.0015, deposit per primary 3.1393 keV
+  y_D per seed 6.41 5.62 6.51 7.88 7.27 7.17 8.24 8.82 7.68 6.15 (SD 1.00); largest event 13.0 MeV, 1336 above 277 keV
+  y_D <= 277 keV: 3.648 +- 0.002
+  y_D <= 1000 keV: 3.798 +- 0.007
+  y_D <= 2000 keV: 4.111 +- 0.023
+  y_D <= 3000 keV: 4.547 +- 0.048
+  y_D <= 5000 keV: 5.302 +- 0.099
+  y_D <= inf keV: 7.176 +- 0.309
+fast INCLXX: 5e+07 primaries, 5550568 SV events, 504 CPU-s
+  y_F 2.8226 +- 0.0015, deposit per primary 3.1334 keV
+  y_D per seed 8.19 5.96 9.33 6.86 6.55 6.70 5.79 7.75 6.78 7.07 (SD 1.07); largest event 13.6 MeV, 1270 above 277 keV
+  y_D <= 277 keV: 3.647 +- 0.002
+  y_D <= 1000 keV: 3.807 +- 0.007
+  y_D <= 2000 keV: 4.075 +- 0.021
+  y_D <= 3000 keV: 4.395 +- 0.041
+  y_D <= 5000 keV: 5.098 +- 0.095
+  y_D <= inf keV: 7.099 +- 0.348
+fast QBBC: 5e+07 primaries, 5556387 SV events, 462 CPU-s
+  y_F 2.8266 +- 0.0016, deposit per primary 3.1411 keV
+  y_D per seed 9.10 8.38 6.01 10.43 9.74 8.25 6.51 7.22 9.32 6.65 (SD 1.51); largest event 14.7 MeV, 1316 above 277 keV
+  y_D <= 277 keV: 3.649 +- 0.002
+  y_D <= 1000 keV: 3.800 +- 0.007
+  y_D <= 2000 keV: 4.083 +- 0.022
+  y_D <= 3000 keV: 4.386 +- 0.041
+  y_D <= 5000 keV: 5.157 +- 0.097
+  y_D <= inf keV: 8.163 +- 0.405
+
+fast - full on events <= 277 keV: 0.258 +- 0.008
+Fast minus this shift:
+  QGSP_BIC  <=277: 3.39+-0.01  <=1000: 3.54+-0.01  <=2000: 3.74+-0.02  <=3000: 4.13+-0.04  <=5000: 4.87+-0.10  <=inf: 7.59+-0.44
+  QGSP_BERT <=277: 3.39+-0.01  <=1000: 3.54+-0.01  <=2000: 3.85+-0.02  <=3000: 4.29+-0.05  <=5000: 5.04+-0.10  <=inf: 6.92+-0.31
+  INCLXX    <=277: 3.39+-0.01  <=1000: 3.55+-0.01  <=2000: 3.82+-0.02  <=3000: 4.14+-0.04  <=5000: 4.84+-0.10  <=inf: 6.84+-0.35
+  QBBC      <=277: 3.39+-0.01  <=1000: 3.54+-0.01  <=2000: 3.83+-0.02  <=3000: 4.13+-0.04  <=5000: 4.90+-0.10  <=inf: 7.91+-0.40

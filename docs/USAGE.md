@@ -1568,8 +1568,8 @@ rare nuclear events:
 - The bare SV is below NIST because delta rays leave it; with the surround the balance is
   restored. ETNA's sampler agrees within 1.6 % on y_F and is 4-5 % low on y_D.
 - **y_D needs statistics.** About 1 event in 10⁴ is above 400 keV (up to 4.8 MeV here), and
-  these few dominate the error of y_D. The sampler has no such events. The errors in the
-  last column (1e6 primaries, one seed) are too small: see the study below.
+  these few dominate the error of y_D. The sampler has no such events. The last column
+  (1e6 primaries, one seed) is far from converged: see the study below.
 - **Pass `chord_model="normal"` to `run_microdosimetry` for these files.** The file with
   the surround then gives y_F 2.76 ± 0.01 and y_D 5.07 ± 0.72 keV/µm (3.39 without the 19
   events above 400 keV). The default, the isotropic Cauchy chord (16.67 µm), gives 1.66
@@ -1577,23 +1577,42 @@ rare nuclear events:
 - **Not modelled:** the real stack (p+, metal, oxide, package; the surround is plain SiC),
   beam spectrum and divergence, channeling, charge collection.
 
-Statistics study (2026-12-22): 62 MeV protons, 100 µm surround, l̄ = t, 5 seeds of 1.8e6
-primaries per hadronic model (seeds 1-5 and 11-15, about 2.04e5 events in the SV each).
-"Rare" is y > 10 y_F (277 keV); the pooled error is the delta-method one.
+How to quote y_D (study of 2026-12-22, `lab/geant4_yd`): 62 MeV protons, 100 µm surround,
+l̄ = t, y in SiC. State which of three values is meant:
 
-| `--hadronic` | y_D per seed (keV/µm)        | seed SD | pooled y_D  | y_D without rare | rare events, share of y_D |
-| ------------ | ---------------------------- | ------- | ----------- | ---------------- | ------------------------- |
-| `QGSP_BIC`   | 5.09, 11.68, 7.60, 9.81, 6.27 | 2.7     | 8.1 ± 1.0   | 3.384 ± 0.003    | 221 of 1.02e6, 59 %       |
-| `QGSP_BERT`  | 6.26, 5.01, 5.59, 7.99, 5.41  | 1.2     | 6.05 ± 0.60 | 3.388 ± 0.003    | 242 of 1.02e6, 45 %       |
+| y_D (keV/µm)                                  | value                      |
+| --------------------------------------------- | -------------------------- |
+| EM only (no hadronic physics)                 | 3.36 ± 0.01                |
+| truncated: events ≤ 3 MeV                     | 4.1-4.3 (± 0.05 per model) |
+| full: all events                              | 6.8-7.9 (± 0.3-0.4 per model) |
 
-- **y_F is settled, y_D is not.** Pooled y_F is 2.773 ± 0.004 and 2.770 ± 0.003. y_D of one
-  1.8e6-primary run varies by a factor of 2.3 between seeds. In the pooled BIC sample 5
-  events of 1.02e6 carry 22 % of it (the largest deposit is 14.3 MeV).
-- **The quoted error misleads in a single run.** BIC seed 1 gives 5.09 ± 0.59, five of its
-  own standard errors below the pooled value; low runs come with small errors.
-- **The two hadronic models are not distinguished**: 2.0 ± 1.2 apart (1.7 standard errors).
-  Without the rare events they agree within 0.1 %.
-- Quote y_D of this beam as 6-8 keV/µm with the rare events, or 3.39 without them and say so.
+y_D by hadronic model and by the largest event kept (larger ones are dropped, not
+clipped), 5e7 primaries each (5.6e6 events in the SV, about 1300 of them above 277 keV):
+
+| Geant4 list | proton model at 62 MeV | ≤ 277 keV | ≤ 1 MeV | ≤ 2 MeV | ≤ 3 MeV     | ≤ 5 MeV     | all events  |
+| ----------- | ---------------------- | --------- | ------- | ------- | ----------- | ----------- | ----------- |
+| QGSP_BIC    | Binary cascade         | 3.39      | 3.54    | 3.74    | 4.13 ± 0.04 | 4.87 ± 0.10 | 7.59 ± 0.44 |
+| QBBC        | Binary cascade, other cross sections | 3.39 | 3.54 | 3.83 | 4.13 ± 0.04 | 4.90 ± 0.10 | 7.91 ± 0.40 |
+| QGSP_BERT   | Bertini                | 3.39      | 3.54    | 3.85    | 4.29 ± 0.05 | 5.04 ± 0.10 | 6.92 ± 0.31 |
+| INCLXX      | INCL++                 | 3.39      | 3.55    | 3.82    | 4.14 ± 0.04 | 4.84 ± 0.10 | 6.84 ± 0.35 |
+
+- **Method.** This table comes from a faster variant of the script (1 mm production cut, no
+  step limit), which gives a y_D too high by 0.258 ± 0.008 keV/µm. That was measured
+  against the script's own physics (2e6 primaries) on the events up to 277 keV, and is
+  subtracted; the larger events are assumed not to depend on the cut. The script's own physics gives
+  4.25 ± 0.22 (≤ 3 MeV) and 7.6 ± 1.9 (all events), and y_F 2.775 ± 0.008.
+- **Truncated y_D is reproducible, but only with its cutoff.** The models agree to about 4 %
+  up to 5 MeV, while moving the cutoff from 2 to 5 MeV raises y_D by about 30 %. 3 MeV is an
+  example: the cutoff should be the largest event the real electronics record without
+  saturating, which is not known here.
+- **Full y_D needs about 5e7 primaries for a 4-6 % standard error.** One run of 5e6 gives
+  anything from 5.6 to 10.4. The error quoted by a shorter run is itself unreliable, and
+  low runs come with small errors.
+- **The models are not separated by the full value** at these statistics: Binary cascade
+  and Bertini differ by 0.7 ± 0.5. Their spread is not a bound on the error of the models.
+- **Only an experiment can settle** which hadronic model is right for these rare events, and how much
+  of the charge of a short, dense heavy-recoil track is collected. The table assumes full
+  collection; recombination in such tracks would lower the full value most.
 
 ### Batches and sweeps
 

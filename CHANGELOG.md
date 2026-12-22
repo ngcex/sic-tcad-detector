@@ -35,7 +35,10 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 - `run_microdosimetry` metadata and page: standard errors `se_y_F`, `se_y_D`, and the rare
   events above 10 y_F (`n_high_y`, `high_y_share_of_y_D`), which can dominate y_D.
 - `scripts/geant4_microdosimeter.py --hadronic QGSP_BERT`: a second inelastic hadron model
-  (default `QGSP_BIC`, unchanged). Ten-seed study of y_D in `docs/USAGE.md` section 6.
+  (default `QGSP_BIC`, unchanged).
+- `lab/geant4_yd`: y_D of 62 MeV protons in the default SV with three hadronic models,
+  5e7 primaries each. EM only 3.36 keV/µm, events up to 3 MeV 4.1-4.3, all events 6.8-7.9
+  (`docs/USAGE.md` section 6, which replaces the "6-8" of the earlier ten-seed study).
 - Opt-in Schottky anode, 1D (`DeviceConfig(anode="schottky", schottky_barrier_eV=...)`,
   `etna.schottky_config`, `etna/core/schottky.py`): thermionic-emission contact in the
   batched engine and in devsim, implemented by `run_cv`, `run_field`, `run_cce` and

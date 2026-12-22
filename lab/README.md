@@ -91,3 +91,10 @@ order of accuracy), `convergence.py` (Richardson), `scaling.py` (vs SuperLU,
 tractability), `design_maps.py` (depletion voltage vs pitch / radius against the
 axisymmetric proxy, low-field map), `gpu_smoother.py` (MLX, run with `--with mlx`).
 Numbers in `notes/LOG.md`.
+
+## `lab/geant4_yd`
+
+y_D of 62 MeV protons in the default SiC SV with Geant4 (2026-12-22): three hadronic
+models at 5e7 primaries, dependence on the largest accepted event, and the offset of the
+cheap variant used for the statistics. `bench/yd_study.py` reuses
+`scripts/geant4_microdosimeter.py`; numbers in `notes/LOG.md`.
