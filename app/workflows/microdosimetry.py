@@ -32,16 +32,64 @@ from __future__ import annotations
 import hashlib
 import io
 
+import pandas as pd
 import streamlit as st
 
 import etna
 from app.components.page_utils import (
     about,
+    choice,
     require_config,
     show_error,
     show_stale_warning,
 )
 from app.components.results import build_microdosimetry_figure, to_csv_bytes
+from etna.api import options as O
+from etna.core.microdosimetry import compute_kappa_table
+
+
+def _apply_sv_preset() -> None:
+    picked = st.session_state["micro_sv_preset"]
+    if picked != O.CUSTOM:
+        width, thickness = O.MICRO_SV_UM[picked][0]
+        st.session_state["micro_sv_w"] = width
+        st.session_state["micro_sv_t"] = thickness
+
+
+def _sv_edited() -> None:
+    st.session_state["micro_sv_preset"] = O.CUSTOM
+
+
+def _response() -> dict:
+    """The opt-in ``run_microdosimetry`` keywords that differ from the defaults."""
+    enc = choice(
+        "Electronic noise (ENC)", O.MICRO_ENC_ELECTRONS, "micro_enc",
+        "ENC (e⁻ rms)", value=500.0, min_value=0.0,
+    )  # fmt: skip
+    threshold = choice(
+        "Trigger threshold", O.MICRO_THRESHOLD_KEV, "micro_thr",
+        "Threshold (keV)", value=20.0, min_value=0.0,
+    )  # fmt: skip
+    st.caption("A realistic threshold is a few times the noise; set both.")
+    fano = choice(
+        "Fano factor", O.MICRO_FANO, "micro_fano",
+        value=0.1, min_value=0.01, max_value=1.0,
+    )  # fmt: skip
+    energy = choice(
+        "Tissue conversion", O.TISSUE_PROTON_MEV, "micro_tissue",
+        "Proton energy (MeV)", value=62.0, min_value=0.1,
+    )  # fmt: skip
+    kw = {}
+    if enc:
+        kw["enc_electrons"] = enc
+    if threshold:
+        kw["threshold_keV"] = threshold
+    if fano is not None:
+        kw["fano"] = fano
+    if energy is not None:
+        kw["kappa_table"] = compute_kappa_table(source="bragg")
+        kw["particle_energy_MeV"] = energy
+    return kw
 
 
 def render() -> None:
@@ -74,18 +122,26 @@ def render() -> None:
         "CSV columns: event_id, x, y, z, edep — positions in cm, energy "
         "deposit in keV. One row per MC step; steps are summed per event_id."
     )
+    st.selectbox(
+        "Sensitive-volume preset",
+        [*O.MICRO_SV_UM, O.CUSTOM],
+        key="micro_sv_preset",
+        on_change=_apply_sv_preset,
+    )
+    st.session_state.setdefault("micro_sv_t", 10.0)
+    st.session_state.setdefault("micro_sv_w", 100.0)
     sv_thickness = st.number_input(
         "Sensitive-volume thickness (µm)",
-        value=10.0,
         min_value=0.1,
         key="micro_sv_t",
+        on_change=_sv_edited,
         help="Depth of the SV along the beam (the depleted epi for the microdosimeter).",
     )
     sv_width = st.number_input(
         "Sensitive-volume width (µm)",
-        value=100.0,
         min_value=0.1,
         key="micro_sv_w",
+        on_change=_sv_edited,
         help=(
             "Enters the mean chord length: Cauchy's l̄ = 4V/S of the finite box "
             "width × thickness × depth, with depth = width here (square footprint; "
@@ -101,9 +157,11 @@ def render() -> None:
         help="cauchy: l̄ = 4V/S of the finite box (default). slab: l̄ = 2 × thickness "
         "(the infinite-slab limit, the value used before 2026-10-20).",
     )
+    with st.expander("Detector response (opt-in)"):
+        response = _response()
     st.caption(
-        "The spectrum depends only on the uploaded events and the sensitive-"
-        "volume geometry above, not on the sidebar device settings."
+        "The spectrum depends only on the uploaded events and the page inputs "
+        "above, not on the sidebar device settings."
     )
 
     # page inputs the cached spectrum depends on (it ignores the sidebar config)
@@ -118,8 +176,15 @@ def render() -> None:
         "sensitive-volume thickness": float(sv_thickness),
         "sensitive-volume width": float(sv_width),
         "mean chord model": chord_model,
+        "electronic noise": response.get("enc_electrons", 0.0),
+        "threshold": response.get("threshold_keV", 0.0),
+        "Fano factor": response.get("fano"),
+        "tissue conversion": response.get("particle_energy_MeV"),
     }
-    if st.button("Run simulation"):
+    geometry = dict(
+        sv_thickness_um=sv_thickness, sv_width_um=sv_width, chord_model=chord_model
+    )
+    if st.button("Run simulation", key="micro_run"):
         if uploaded is None:
             st.warning("Upload an MC events CSV to run.")
             st.stop()
@@ -129,9 +194,8 @@ def render() -> None:
                 st.session_state["microdosimetry_result"] = etna.run_microdosimetry(
                     cfg,
                     mc_csv_path=io.BytesIO(uploaded.getvalue()),
-                    sv_thickness_um=sv_thickness,
-                    sv_width_um=sv_width,
-                    chord_model=chord_model,
+                    **geometry,
+                    **response,
                 )
             st.session_state["microdosimetry_inputs"] = inputs
         except (ValueError, KeyError) as e:
@@ -151,7 +215,12 @@ def render() -> None:
         l_bar = result.metadata.get("l_bar_um")
         st.caption(
             f"y_F = {result.metadata['y_F']:.2f} keV/µm    "
-            f"y_D = {result.metadata['y_D']:.2f} keV/µm (in SiC)"
+            f"y_D = {result.metadata['y_D']:.2f} keV/µm "
+            + (
+                "(water)"
+                if "particle_energy_MeV" in result.metadata.get("response", {})
+                else "(in SiC)"
+            )
             + ("" if l_bar is None else f"    l̄ = {float(l_bar):.2f} µm")
         )
         st.download_button(
@@ -160,3 +229,51 @@ def render() -> None:
             file_name="microdosimetry_result.csv",
             mime="text/csv",
         )
+
+    with st.expander("Compare noise and threshold"):
+        _compare(cfg, uploaded, geometry, response, inputs)
+
+
+def _compare(cfg, uploaded, geometry, response, inputs) -> None:
+    """y_F / y_D for every ENC x threshold scenario; the other settings as above."""
+    if st.button("Run comparison", key="micro_compare"):
+        if uploaded is None:
+            st.warning("Upload an MC events CSV to run.")
+            return
+        rows = []
+        for enc, _ in O.MICRO_ENC_ELECTRONS.values():
+            for threshold, _ in O.MICRO_THRESHOLD_KEV.values():
+                row = {"enc_electrons": enc, "threshold_keV": threshold}
+                try:
+                    md = etna.run_microdosimetry(
+                        cfg,
+                        mc_csv_path=io.BytesIO(uploaded.getvalue()),
+                        **geometry,
+                        **{**response, "enc_electrons": enc, "threshold_keV": threshold},
+                    ).metadata
+                except (ValueError, KeyError) as e:  # e.g. every event below threshold
+                    rows.append({**row, "error": str(e)})
+                    continue
+                below = md.get("response", {}).get("n_below_threshold", 0)
+                rows.append(
+                    {**row, "y_F": md["y_F"], "y_D": md["y_D"],
+                     "n_below_threshold": below}
+                )  # fmt: skip
+        st.session_state["microdosimetry_scan"] = (inputs, rows)
+
+    if "microdosimetry_scan" not in st.session_state:
+        return
+    used, rows = st.session_state["microdosimetry_scan"]
+    # the noise and threshold selectors do not enter the table
+    skip = ("electronic noise", "threshold")
+    show_stale_warning(
+        None, None, used, {k: v for k, v in inputs.items() if k not in skip}
+    )
+    df = pd.DataFrame(rows)
+    st.dataframe(df, hide_index=True)
+    st.download_button(
+        "Download table",
+        data=df.to_csv(index=False).encode(),
+        file_name="microdosimetry_comparison.csv",
+        mime="text/csv",
+    )

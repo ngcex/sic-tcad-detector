@@ -159,8 +159,8 @@ full-depletion definitions in [USAGE §8](docs/USAGE.md#8-validity-and-limits).
 | Measurement inputs              | `etna.measurements` (C-V, SIMS/SRP and I(T) CSV loaders, model comparison, C-V inversion)                                                                                                                                                              | [USAGE §17](docs/USAGE.md#17-measurement-inputs-etnameasurements)     |
 | Notebooks                       | 21 notebooks in `notebooks/`, committed without outputs                                                                                                                                                                                                | [USAGE §12](docs/USAGE.md#12-notebooks)                               |
 
-**The app** (17 pages): Home, Simulate → Figures, Run All, C-V Analysis, Charge
-Collection (CCE), Field Map, Radiation Damage, Dark Current, Microdosimetry, Batch Sweep,
+**The app** (18 pages): Home, Simulate → Figures, Run All, C-V Analysis, Charge
+Collection (CCE), Field Map, Radiation Damage, FLASH, Dark Current, Microdosimetry, Batch Sweep,
 Export, Measurements, and the opt-in model pages Breakdown & Avalanche, Monte Carlo
 Deposition, Track Engine, Trap Kinetics & Calibration, 2D Structures (fv2d). The device is set once in the sidebar (geometry, doping,
 temperature, area, presets) and shared by every page. Each result shows its solver and

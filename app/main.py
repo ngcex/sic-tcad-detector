@@ -4,7 +4,7 @@ Run with: streamlit run app/main.py
 
 Wires the device-config sidebar (renders on every page, before pg.run(),
 so device_config persists across navigation per UI-07) and registers
-Home + the workflow pages (17 st.Page entries) via callable-based st.Page.
+Home + the workflow pages (18 st.Page entries) via callable-based st.Page.
 """
 
 import sys
@@ -21,6 +21,7 @@ from app.workflows.cce import render as render_cce
 from app.workflows.field_map import render as render_field_map
 from app.workflows.radiation_damage import render as render_radiation_damage
 from app.workflows.dark_current import render as render_dark_current
+from app.workflows.flash import render as render_flash
 from app.workflows.microdosimetry import render as render_microdosimetry
 from app.workflows.batch_sweep import render as render_batch_sweep
 from app.workflows.run_all import render as render_run_all
@@ -82,6 +83,7 @@ pages = [
         icon=":material/warning:",
         url_path="radiation-damage",
     ),
+    st.Page(render_flash, title="FLASH", icon=":material/flare:", url_path="flash"),
     st.Page(
         render_dark_current,
         title="Dark Current",

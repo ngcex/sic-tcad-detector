@@ -1244,7 +1244,19 @@ Default detector (10 um epi, 0.04 cm^2, -30 V), 1 us pulse: 16.5 nC and 16.5 mA 
 Gy (per Gy/us). At 1 Gy per pulse the pulse CCE stays above 0.997 up to R = 1.6 kohm
 (alone) or down to C = 0.55 nF (alone); it collapses at R = 2 kohm or C = 0.5 nF. The
 limits scale as 1 / (dose rate within the pulse) for R and as the dose per pulse for C.
-No values of R, C or pulse shape are built in: use those of the real setup.
+`etna.api.options` holds selectable scenarios (beam, R, C; microdosimeter volume, noise,
+threshold, Fano, tissue conversion). They are **assumed typical values, not measurements**:
+use those of the real setup when known.
+
+`etna.run_flash_pulse_scan(config, doses_per_pulse_Gy=[...], pulse_widths_s=[...],
+series_resistances_ohm=[...], bias_capacitances_F=[...])` crosses every pulse (the two
+lists are paired) with every R and C, solving CCE(V) once per distinct dose rate. It
+returns one dict per combination, with `solved` and `quasi_static` flags (the latter
+False when R times the diode capacitance exceeds 10 % of the pulse).
+
+In the app: the **FLASH** page (scenario selectors, "Compare combinations") and, on the
+**Microdosimetry** page, the sensitive-volume preset, "Detector response (opt-in)" and
+"Compare noise and threshold".
 
 #### Transient terminal current (conduction + displacement)
 

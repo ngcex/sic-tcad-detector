@@ -14,6 +14,7 @@ import numpy as np
 import streamlit as st
 
 from app.components.results import provenance_text
+from etna.api.options import CUSTOM
 
 SOLVER_LABELS = {
     "batched": "batched 1D engine (numba)",
@@ -162,7 +163,9 @@ def cross_check_text(result) -> str:
     v_cc = result.metadata.get("cross_checked_to_V")
     if v_cc is None:
         return ""
-    x = np.asarray(result.x, dtype=float)
+    # the flash x axis is a dose rate: its one bias is in the metadata
+    biases = [result.metadata["V_bias"]] if result.sim_type == "flash" else result.x
+    x = np.asarray(biases, dtype=float)
     beyond = int(np.sum(np.abs(x) > v_cc + 1e-9))
     if not beyond:
         return ""
@@ -204,3 +207,17 @@ def show_result_notes(result) -> None:
     cc = cross_check_text(result)
     if cc:
         st.warning(cc)
+
+
+def choice(label: str, options: dict, key: str, custom_label: str = "", **number_input):
+    """Selectbox over an ``etna.api.options`` dict plus "Custom…", which opens a
+    ``number_input`` (its value times ``scale`` is returned); returns the value."""
+    picked = st.selectbox(label, [*options, CUSTOM], key=key)
+    if picked != CUSTOM:
+        value, note = options[picked]
+        st.caption(note)
+        return value
+    scale = number_input.pop("scale", 1.0)
+    return scale * st.number_input(
+        custom_label or label, key=f"{key}_custom", **number_input
+    )

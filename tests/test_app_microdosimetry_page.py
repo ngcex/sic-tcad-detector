@@ -27,6 +27,7 @@ import numpy as np
 
 import etna
 from etna import DeviceConfig, SimResult
+from etna.api import options as O
 from streamlit.testing.v1 import AppTest
 
 
@@ -70,7 +71,7 @@ def test_no_file_on_run_warns(monkeypatch):
 
     assert at.exception == [], f"page crashed on boot: {at.exception}"
 
-    at.button[0].click()
+    at.button(key="micro_run").click()
     at.run()
 
     assert at.exception == [], f"page crashed on Run click: {at.exception}"
@@ -96,7 +97,7 @@ def test_upload_run_caches_spectrum(monkeypatch):
     at.file_uploader[0].upload("events.csv", data, "text/csv")
     at.run()
 
-    at.button[0].click()
+    at.button(key="micro_run").click()
     at.run()
 
     assert at.exception == [], f"page crashed on upload+Run: {at.exception}"
@@ -117,7 +118,7 @@ def test_malformed_csv_shows_error_not_crash(monkeypatch):
     at.file_uploader[0].upload("junk.csv", b"not,a,valid\n1,2", "text/csv")
     at.run()
 
-    at.button[0].click()
+    at.button(key="micro_run").click()
     at.run()
 
     assert (
@@ -150,7 +151,7 @@ def test_real_pipeline_reads_the_upload_in_memory(monkeypatch):
 
     monkeypatch.setattr(etna, "run_microdosimetry", spy)
     at = _uploaded_page()
-    at.button[0].click()
+    at.button(key="micro_run").click()
     at.run()
     assert at.exception == []
     assert seen == ["BytesIO"]
@@ -167,7 +168,7 @@ def test_changed_sensitive_volume_flags_the_cached_spectrum(monkeypatch):
     """audit C-11: the spectrum depends on page inputs, not the sidebar."""
     monkeypatch.setattr(etna, "run_microdosimetry", _fake_run_microdosimetry)
     at = _uploaded_page()
-    at.button[0].click()
+    at.button(key="micro_run").click()
     at.run()
     assert not any("different page inputs" in (w.value or "") for w in at.warning)
     at.number_input(key="micro_sv_t").set_value(20.0)
@@ -180,7 +181,7 @@ def test_failed_rerun_clears_the_previous_spectrum(monkeypatch):
     """audit C-11 (b): a failed run does not leave the old spectrum on screen."""
     monkeypatch.setattr(etna, "run_microdosimetry", _fake_run_microdosimetry)
     at = _uploaded_page()
-    at.button[0].click()
+    at.button(key="micro_run").click()
     at.run()
     assert "microdosimetry_result" in at.session_state
 
@@ -188,8 +189,62 @@ def test_failed_rerun_clears_the_previous_spectrum(monkeypatch):
         raise ValueError("the MC events CSV contains no events")
 
     monkeypatch.setattr(etna, "run_microdosimetry", _bad)
-    at.button[0].click()
+    at.button(key="micro_run").click()
     at.run()
     assert at.exception == []
     assert any("no events" in (e.value or "") for e in at.error)
     assert "microdosimetry_result" not in at.session_state
+
+
+def _recording(monkeypatch):
+    seen = []
+
+    def run(cfg, mc_csv_path, **kw):
+        seen.append(kw)
+        return _fake_run_microdosimetry(cfg, mc_csv_path, **kw)
+
+    monkeypatch.setattr(etna, "run_microdosimetry", run)
+    return seen
+
+
+def _press(at, key):
+    at.button(key=key).click()
+    at.run()
+    assert at.exception == []
+
+
+def test_default_call_has_no_opt_in_arguments(monkeypatch):
+    seen = _recording(monkeypatch)
+    _press(_uploaded_page(), "micro_run")
+    assert set(seen[0]) == {"sv_thickness_um", "sv_width_um", "chord_model"}
+
+
+def test_sv_preset_and_detector_response_reach_the_facade(monkeypatch):
+    seen = _recording(monkeypatch)
+    at = _uploaded_page()
+    at.selectbox(key="micro_sv_preset").set_value(_label(O.MICRO_SV_UM, (150.0, 10.0)))
+    at.selectbox(key="micro_enc").set_value(_label(O.MICRO_ENC_ELECTRONS, 1000.0))
+    at.selectbox(key="micro_thr").set_value(_label(O.MICRO_THRESHOLD_KEV, 30.0))
+    at.selectbox(key="micro_fano").set_value(_label(O.MICRO_FANO, 0.1))
+    at.selectbox(key="micro_tissue").set_value(_label(O.TISSUE_PROTON_MEV, 62.0))
+    at.run()
+    _press(at, "micro_run")
+    kw = seen[0]
+    assert (kw["sv_width_um"], kw["sv_thickness_um"]) == (150.0, 10.0)
+    assert kw["enc_electrons"] == 1000.0
+    assert kw["threshold_keV"] == 30.0
+    assert kw["fano"] == 0.1
+    assert kw["particle_energy_MeV"] == 62.0 and kw["kappa_table"]
+
+
+def test_comparison_table_covers_noise_and_threshold(monkeypatch):
+    at = _uploaded_page()
+    _press(at, "micro_compare")
+    assert at.error == []
+    df = at.dataframe[0].value
+    assert len(df) == len(O.MICRO_ENC_ELECTRONS) * len(O.MICRO_THRESHOLD_KEV)
+    assert {"enc_electrons", "threshold_keV", "y_F", "y_D"} <= set(df.columns)
+
+
+def _label(options, value):
+    return next(k for k, (v, _) in options.items() if v == value)
