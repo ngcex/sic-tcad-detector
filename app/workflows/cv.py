@@ -47,7 +47,7 @@ def render() -> None:
         "(badge under the run)."
     )
 
-    cfg = require_config()
+    cfg = require_config(schottky=True)
 
     if cfg.half_width_um is not None:
         st.warning(

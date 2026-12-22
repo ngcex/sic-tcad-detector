@@ -32,6 +32,7 @@ Contents
 19. [Single-ion track engine (opt-in, `etna.core.track`)](#19-single-ion-track-engine-opt-in-etnacoretrack)
 20. [Uncertainty quantification and global sensitivity (`etna.uq`, `run_uq`)](#20-uncertainty-quantification-and-global-sensitivity-etnauq-run_uq)
 21. [Design optimisation (`etna.run_design`, `etna.design`)](#21-design-optimisation-etnarun_design-etnadesign)
+22. [Schottky anode (opt-in, 1D)](#22-schottky-anode-opt-in-1d)
 
 ---
 
@@ -261,6 +262,8 @@ default), and the JSON carries `x_label` / `y_label` next to `x` / `y`.
 | area                    | **0.04 cm² = 4 mm²** (the dosimeter); C and I are absolute for this area                                                    | `area_cm2`                                                           |
 | dark-current fit        | N_t 1.355575e12 cm^-3 s^-1 (Hurkx refit 2026-10-20), E_t 0.67 eV                                                            | `N_t`, `E_t`                                                         |
 | temperature             | 300 K                                                                                                                       | `T`                                                                  |
+
+An opt-in Schottky anode (`anode="schottky"`, a metal on the n- epi in place of the p+ layer) is in section 22.
 
 `DeviceConfig` validates on construction: it rejects non-positive or non-finite sizes,
 doping and area, N_D >= N_A, T outside 100-600 K and an inconsistent transition, with a
@@ -3414,3 +3417,71 @@ For each it reports the fraction of the front that stays feasible and non-domina
 - The planar SV half-width of DESIGN-2 is not discriminated by the laterally uniform models, so it is not a variable.
 
 **Bench:** `lab/design_opt/bench/design_bench.py`; numbers in `lab/design_opt/notes/LOG.md`.
+
+## 22. Schottky anode (opt-in, 1D)
+
+The default anode is the p+ layer and nothing about it changed. `anode="schottky"` replaces it by a metal directly on the n- epi (`etna/core/schottky.py`). **Nothing in this section is validated against a measurement**: the two solvers agree with each other and with the analytic limits, which checks the numerics, not the contact.
+
+```python
+import etna
+
+cfg = etna.schottky_config(1.32)          # barrier height in eV; no default
+cv = etna.run_cv(cfg, 0.0, -50.0, 11)     # also run_field, run_cce, run_dark_current
+```
+
+`schottky_config(barrier_eV, **overrides)` is `DeviceConfig(anode="schottky", schottky_barrier_eV=..., substrate_thickness_um=0.0, ...)`. The config is refused unless `substrate_thickness_um == 0` (there is no p+ layer), the n+ layer is on, `incomplete_ionization` is off and the barrier is within 0.8-2.0 eV. `N_A` is not read.
+
+### Model
+
+At the contact node (x = 0), in both the batched engine and devsim:
+
+- potential: `psi = V_anode + V_t ln(n_s / n_i)`, with `n_s = N_C exp(-phi_B / V_t)`. The built-in potential is `phi_B - V_t ln(N_C / N_D)` (0.98 V at 1.32 eV on 3.4e13 cm^-3, against 3.2 V for the p+ junction);
+- electrons: thermionic flux `J_n = q v_R (n - n_s)`, `v_R = A* T^2 / (q N_C)` (4.8e6 cm/s at 300 K). The reverse current over the barrier is then part of the drift-diffusion solution, `A* T^2 exp(-phi_B / V_t) / (1 + v_R / v_D)` (thermionic emission-diffusion), and it is in `run_dark_current`'s total on top of the generation components;
+- holes: pinned at `n_i^2 / n_s` (collected by the metal).
+
+**Not modelled:** image-force barrier lowering, tunnelling (thermionic-field and field emission), barrier inhomogeneity, interface states and Fermi-level pinning, forward conduction. Tunnelling dominates the measured reverse leakage of 4H-SiC Schottky diodes at high field, so the emission current here is a lower bound of the leakage of a real contact, not a prediction of it.
+
+### Barrier height and Richardson constant
+
+There is no default barrier: it depends on metal, surface preparation and anneal. Use the value measured (I-V or C-V) on the contact being modelled.
+
+- `etna.core.schottky.BARRIER_NI_VIVONA_EV = 1.32` eV: unannealed Ni on an n-type 4H-SiC epilayer (N_D 1e16 cm^-3), thermionic-emission fit of the forward I-V. Vivona et al., "Ni Schottky barrier on heavily doped phosphorous implanted 4H-SiC", arXiv:2102.08927 (opened). The same paper quotes 1.3-1.6 eV as typical for Ni on lightly doped epilayers. It is the app's initial value, one contact of one paper.
+- `RICHARDSON_4H_SIC = 146` A cm^-2 K^-2: the value that paper uses for 4H-SiC (its ref. [30], Roccaforte et al. 2003, not opened here).
+
+### What runs, what raises
+
+| Entry point | Schottky anode |
+| --- | --- |
+| `run_cv`, `run_cv_batch`, `run_field` (1D), `run_cce`, `run_cce_batch`, `run_dark_current` | implemented, batched engine and devsim |
+| everything else: `run_field` 2D, `run_field_3d`, `run_radiation_damage`, `run_temperature_sweep`, `run_flash_*`, `run_transient`, the track facades, `run_breakdown`, `run_avalanche`, `run_transit_time`, `run_uq`, `run_design`, `evaluate_configs`, `invert_cv`, the layout / cross-section exports | `NotImplementedError` |
+
+`run_all` reports the refusal per section. No path runs the p+ model on a Schottky config: `device_kwargs(config)` refuses it unless the caller passes `schottky=True`.
+
+Two limits of the implemented facades:
+
+- `run_cce` does not subtract a dark current, so it raises a `ValueError` when the thermionic saturation current exceeds 1e-4 of the generated current (below about 0.9 eV at 300 K, or 1.32 eV at 450 K, with the default generation).
+- `run_dark_current` on a sweep that includes 0 V with a barrier below about 1 eV runs on devsim: the net current at equilibrium is the round-off of two large emission fluxes and the engine's relative stop cannot be met there.
+
+### Checks (`tests/test_schottky.py`)
+
+- Analytic: Mott-Schottky slope and intercept of 1/C^2 on a uniform epi (intercept within 1 mV), depletion width and surface field, the Richardson saturation current, and the emission-diffusion current of the solved potential (within 0.5 %).
+- devsim against the batched engine on the same mesh: depletion width 1e-9, capacitance 1e-6, potential 1e-10 V, CCE 1e-8, dark current 1e-7 (default stack at 1.32 eV; uniform 2e14 cm^-3 at 350 K, 1.7 eV; 0.8 eV at 150 K; 2.0 eV at 450 K).
+
+Default stack at 1.32 eV, 300 K, against the p+ default: C(0 V) 625 pF against 208 pF (less built-in potential, narrower depletion), 34.9 pF for both at -50 V; alpha CCE 0.706 against 0.972 at -1 V and 0.9998 for both at -40 V; dark current 24.5 pA against 24.9 pA at -100 V (generation; the emission term is 9e-16 A/cm^2).
+
+### App
+
+Sidebar: _Anode contact_ (p+ / schottky) and, for schottky, the barrier height; the p+ thickness and N_A inputs disappear. The C-V, Field Map (1D), CCE and Dark Current pages run it. Every other page stops with a message naming those four.
+
+### JBS: not modelled
+
+A junction-barrier Schottky diode alternates p+ stripes with Schottky openings under one anode metal. It is a 2D structure and no 1D stand-in is offered: `anode="schottky"` with `half_width_um` set raises.
+
+What the 2D code has today: `etna.core.fv2d` takes any number of contacts on one surface (the guard-ring structure has two on top), but every contact is ohmic, its type is read from the doping under it, and the dark state assumes flat quasi-Fermi levels set by those types. A JBS needs:
+
+1. a per-contact Schottky type in the fv2d solver: potential offset, the thermionic electron row in the numba continuity kernels and their chord factorisations, the contact's role in the flat-quasi-Fermi dark ramp and in the balanced current extraction;
+2. a JBS structure builder (stripe implant with lateral straggle, mesh graded at the stripe corners) and the matching devsim reference with two contact types on one surface;
+3. the cross-check and mesh-convergence study the other fv2d structures have;
+4. field-dependent barrier lowering and tunnelling at the Schottky opening. Without them the model has no field-dependent leakage, and shielding that field is what the p+ stripes are for: a JBS would differ from the plain Schottky diode only in its electrostatics and collection.
+
+Items 1-3 are a new contact type through the 2D kernels, solver, builders and tests, not a parameter; item 4 is a new physical model that needs measured leakage to calibrate. This was not started.

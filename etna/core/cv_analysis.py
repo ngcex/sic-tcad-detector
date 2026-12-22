@@ -158,6 +158,11 @@ def small_signal_capacitance(device_info, step_V=_SS_STEP_V):
     Holes - IonizedAcceptors (holes bound to neutral Al leave through the anode too):
     the quasi-static, low-frequency C (dopant occupancy follows the signal).
 
+    Schottky anode (``device_info["schottky"]``, etna.core.schottky): there are no anode
+    holes; the charge counted is the electrons, which leave through the cathode (those
+    emitted over the barrier are a negligible, bias-independent density in reverse
+    bias), so the same sum runs over the Electrons.
+
     Valid for a DD-initialised 1D device (create_dd_device / build_device).
     """
     from devsim.python_packages.model_create import InNodeModelList
@@ -173,6 +178,7 @@ def small_signal_capacitance(device_info, step_V=_SS_STEP_V):
     )
     snap = _snapshot_solution(device, region)
     ionized = InNodeModelList(device, region, "IonizedAcceptors")
+    schottky = device_info.get("schottky") is not None
     holes = {}
     try:
         for sign in (+1, -1):
@@ -195,7 +201,11 @@ def small_signal_capacitance(device_info, step_V=_SS_STEP_V):
                     maximum_iterations=100,
                 )
             holes[sign] = np.array(
-                devsim.get_node_model_values(device=device, region=region, name="Holes")
+                devsim.get_node_model_values(
+                    device=device,
+                    region=region,
+                    name="Electrons" if schottky else "Holes",
+                )
             )
             if ionized:
                 # carrier-dependent ionization (A-02): a neutral acceptor is a bound

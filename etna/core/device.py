@@ -434,7 +434,9 @@ def build_diode_mesh(
 ):
     """Build and finalize the graded 1D mesh of the p+/n- diode (mesh ``<device_name>_mesh``).
 
-    Anode contact at x = 0, one region spanning the device. Without an n+ layer
+    Anode contact at x = 0, one region spanning the device. ``junction_pos == 0`` is the
+    Schottky anode (no p+ layer): the metal sits on the epi surface, meshed at 1 nm like
+    the junction. Without an n+ layer
     (``nplus_thickness_cm=None``, the historical model) the cathode is at
     ``total_length`` (= the epi end). With an n+ layer the epi end ``total_length``
     is refined (1 nm, abrupt n-/n+ step) and the mesh continues through the n+ to
@@ -445,18 +447,22 @@ def build_diode_mesh(
     mesh_name = f"{device_name}_mesh"
     devsim.create_1d_mesh(mesh=mesh_name)
 
-    # p+ substrate: x = 0 (anode contact) to junction_pos
-    # Coarse spacing in bulk (~100 nm = 1e-5 cm)
-    devsim.add_1d_mesh_line(mesh=mesh_name, pos=0.0, ps=1e-5, tag="top")
+    if junction_pos > 0:
+        # p+ substrate: x = 0 (anode contact) to junction_pos
+        # Coarse spacing in bulk (~100 nm = 1e-5 cm)
+        devsim.add_1d_mesh_line(mesh=mesh_name, pos=0.0, ps=1e-5, tag="top")
 
-    # Approach junction from p-side: finer spacing
-    # (skipped for a p+ layer thinner than 50 nm, as in the 2D builder: the line would
-    # sit at or below x = 0 and devsim fails with an opaque contact error; audit A-14)
-    if junction_pos - 5e-6 > 1e-8:
-        devsim.add_1d_mesh_line(mesh=mesh_name, pos=junction_pos - 5e-6, ps=1e-6)
+        # Approach junction from p-side: finer spacing
+        # (skipped for a p+ layer thinner than 50 nm, as in the 2D builder: the line would
+        # sit at or below x = 0 and devsim fails with an opaque contact error; audit A-14)
+        if junction_pos - 5e-6 > 1e-8:
+            devsim.add_1d_mesh_line(mesh=mesh_name, pos=junction_pos - 5e-6, ps=1e-6)
 
-    # Junction vicinity: very fine spacing (~1 nm = 1e-7 cm)
-    devsim.add_1d_mesh_line(mesh=mesh_name, pos=junction_pos, ps=1e-7)
+        # Junction vicinity: very fine spacing (~1 nm = 1e-7 cm)
+        devsim.add_1d_mesh_line(mesh=mesh_name, pos=junction_pos, ps=1e-7)
+    else:
+        # Schottky anode: the contact is the junction
+        devsim.add_1d_mesh_line(mesh=mesh_name, pos=0.0, ps=1e-7, tag="top")
 
     # Depletion region in n-side: fine spacing near junction, coarser in bulk
     # Only add intermediate mesh points if they fall strictly within the epi layer
@@ -511,8 +517,15 @@ def create_sic_device(
     donor_table=None,
     incomplete_ionization=None,
     mobility=DEFAULT_MOBILITY,
+    schottky_barrier_eV=None,
 ):
     """Create a 1D p+/n- 4H-SiC diode device in devsim.
+
+    ``schottky_barrier_eV`` (opt-in, default None = the p+ anode): a SCHOTTKY anode of
+    that barrier height (eV) directly on the n- epi (etna.core.schottky): no p+ layer
+    (``substrate_thickness_cm`` must be 0, ``N_A`` is not read), the anode is the
+    thermionic-emission contact of that module (etna.core.poisson.setup_poisson,
+    etna.core.drift_diffusion.setup_sic_drift_diffusion).
 
     ``mobility``: the low-field mobility set (etna.core.physics_models.
     LOW_FIELD_MOBILITY): "c_axis" (default, parallel to c = the vertical current) or
@@ -608,6 +621,17 @@ def create_sic_device(
 
     mobility_set(mobility)  # ValueError naming the registered sets
     params = SiC4H_Parameters(mobility=mobility)
+    schottky = schottky_barrier_eV is not None
+    if schottky != (substrate_thickness_cm == 0):
+        raise ValueError(
+            "a Schottky anode has no p+ layer and a p+ anode needs one: "
+            "schottky_barrier_eV goes with substrate_thickness_cm=0 and only with it "
+            f"(got {schottky_barrier_eV!r}, {substrate_thickness_cm!r})"
+        )
+    if schottky and resolve_ionization(incomplete_ionization) is not None:
+        raise NotImplementedError(
+            "incomplete_ionization with a Schottky anode is not implemented"
+        )
     junction_pos = substrate_thickness_cm
     epi_end = substrate_thickness_cm + epi_thickness_cm
     _check_nplus(nplus_thickness_cm, N_D_nplus)
@@ -727,7 +751,11 @@ def create_sic_device(
 
     # --- Set doping profile ---
     ionization = resolve_ionization(incomplete_ionization)
-    N_A_ionized = ionized_acceptor_concentration_for(N_A, T, ionization)
+    # Schottky anode: no acceptors anywhere (the step(0) = 1 of the doping expressions
+    # would otherwise put the p+ value on the contact node)
+    N_A_ionized = (
+        0.0 if schottky else ionized_acceptor_concentration_for(N_A, T, ionization)
+    )
 
     if table is not None:
         set_tabulated_doping_profile(
@@ -773,7 +801,11 @@ def create_sic_device(
             buffer=buffer,
         )
     add_local_mobility_models(
-        device_name, region_name, T, acceptor_total_scale(N_A, N_A_ionized), params
+        device_name,
+        region_name,
+        T,
+        1.0 if schottky else acceptor_total_scale(N_A, N_A_ionized),
+        params,
     )
 
     num_nodes = len(
@@ -821,6 +853,12 @@ def create_sic_device(
             else tuple((float(d), float(n)) for d, n in donor_table)
         ),
     }
+    if schottky:
+        from etna.core.schottky import contact
+
+        info["schottky_barrier_eV"] = schottky_barrier_eV
+        # (n_s cm^-3, v_R cm/s) of the anode contact
+        info["schottky"] = tuple(float(v) for v in contact(schottky_barrier_eV, T))
     if ionization is not None:  # opt-in carrier-dependent ionization (A-02)
         info["incomplete_ionization"] = ionization
         apply_ionization_fields(info)

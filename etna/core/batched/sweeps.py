@@ -36,6 +36,7 @@ from etna.core.incomplete_ionization import (
     ionized_acceptor_concentration,
     resolve_ionization,
 )
+from etna.core.schottky import contact as schottky_contact
 from etna.core.sic_material import intrinsic_concentration, srh_lifetime
 
 
@@ -84,8 +85,13 @@ def make_batch(
     donor_table=None,
     incomplete_ionization=None,
     mobility=None,
+    schottky_barrier_eV=None,
 ):
     """PoissonBatch for graded p+/n- diodes on mesh ``x`` (uniform: N_D_junction == N_D_bulk).
+
+    ``schottky_barrier_eV`` (the create_sic_device keyword; one value for the batch, None
+    = the p+ anode): a Schottky anode (etna.core.schottky) on the epi surface; then
+    ``junction_pos`` must be 0, ``N_A`` is not read and there are no acceptors.
 
     ``mobility`` (the create_sic_device keyword; one value for the batch, None = the
     default "c_axis"): the low-field mobility set, stored as ``pb.mobility`` and used by
@@ -111,7 +117,19 @@ def make_batch(
     model = resolve_ionization(incomplete_ionization)
     params = material_params(mobility)  # validates the name before any work
     T = np.atleast_1d(np.asarray(T, dtype=float))
-    if model is None:
+    schottky = schottky_barrier_eV is not None
+    if schottky != (junction_pos == 0):
+        raise ValueError(
+            "schottky_barrier_eV goes with junction_pos=0 and only with it "
+            f"(got {schottky_barrier_eV!r}, {junction_pos!r})"
+        )
+    if schottky and model is not None:
+        raise NotImplementedError(
+            "incomplete_ionization with a Schottky anode is not implemented"
+        )
+    if schottky:
+        N_A_ion = 0.0
+    elif model is None:
         N_A_ion = _per_device(_n_a_ionized, N_A, T)
     else:
         N_A_ion = _per_device(lambda a, t: _n_a_ionized_model(a, t, model), N_A, T)
@@ -142,7 +160,13 @@ def make_batch(
             fields.append(f)
         ionization = (fields, netdop)
     pb = PoissonBatch(
-        x, donors, acceptors, n_i, thermal_voltage(T), ionization=ionization
+        x,
+        donors,
+        acceptors,
+        n_i,
+        thermal_voltage(T),
+        ionization=ionization,
+        schottky=schottky_contact(schottky_barrier_eV, T) if schottky else None,
     )
     if model is not None:
         # mobility total doping: Acceptors carry the model's ionized p+ value (A-02)

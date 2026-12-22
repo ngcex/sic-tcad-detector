@@ -33,6 +33,7 @@ import logging
 
 import devsim
 from devsim.python_packages.model_create import (
+    CreateContactNodeModel,
     CreateSolution,
     CreateNodeModel,
     CreateNodeModelDerivative,
@@ -190,6 +191,28 @@ def setup_sic_drift_diffusion(device_info):
     for contact in region_contacts(device_info):
         simple_physics.CreateSiliconDriftDiffusionAtContact(
             device, region, contact, is_circuit=False
+        )
+    if device_info.get("schottky") is not None:
+        # Schottky anode (etna.core.schottky) instead of the ohmic values: holes pinned
+        # at n_i^2 / n_s (derivative = 1 unchanged); electrons by the thermionic flux
+        # J_n = q v_R (n - n_s) into the contact node (1D: contact area 1, and devsim
+        # weights a contact node model by NodeVolume, hence the division)
+        n_s, v_R = device_info["schottky"]
+        flux = f"-ElectronCharge*{v_R!r}/NodeVolume"
+        CreateContactNodeModel(
+            device, "anode", "anodenodeholes", f"Holes - n_i^2/{n_s!r}"
+        )
+        CreateContactNodeModel(
+            device, "anode", "anodenodeelectrons", f"{flux}*(Electrons - {n_s!r})"
+        )
+        CreateContactNodeModel(device, "anode", "anodenodeelectrons:Electrons", flux)
+        devsim.contact_equation(
+            device=device,
+            contact="anode",
+            name="ElectronContinuityEquation",
+            node_model="anodenodeelectrons",
+            edge_model="ElectronCurrent",
+            edge_current_model="ElectronCurrent",
         )
 
     # --- Step 9: Initial coupled solve at equilibrium ---
@@ -484,10 +507,15 @@ def extract_steady_state_current(device_info, contact="cathode", node_set=None):
     if node_set is None:
         # Edges leaving S end on the other contacts: their flux sum is minus the direct
         # contact current, well conditioned only where the carrier is a minority.
+        # a Schottky anode holds n <= n_s << N_D (etna.core.schottky): electrons are no
+        # majority there whatever the doping says, the flux into it is well conditioned
+        schottky = device_info.get("schottky") is not None
         same = [
             c
             for c in contacts
-            if c != contact and contact_majority_carrier(device, region, c) == carrier
+            if c != contact
+            and not (schottky and c == "anode")
+            and contact_majority_carrier(device, region, c) == carrier
         ]
         if same:
             raise ValueError(
@@ -992,7 +1020,14 @@ def engine_seed_state(device_info, V_anode, V_cathode):
     device = device_info["device_name"]
     region = device_info["region_name"]
     xc, net, n_i, V_t, to_devsim = _seed_column(device, region)
-    pb = PoissonBatch(xc, net[None, :], 0.0, n_i, V_t)
+    pb = PoissonBatch(
+        xc,
+        net[None, :],
+        0.0,
+        n_i,
+        V_t,
+        schottky=device_info.get("schottky"),
+    )
     ramp = _Ramp(pb, _SEED_ENGINE_TOL, MAX_STEP_V)
     res = ramp.to(V_rev) if V_rev > 0.0 else None
     if not ramp.converged.all():

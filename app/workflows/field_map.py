@@ -57,7 +57,7 @@ def render() -> None:
         "- Predicted, not validated against measurement."
     )
 
-    cfg = require_config()
+    cfg = require_config(schottky=True)
 
     bias_V = st.number_input(
         "Reverse bias (V)",

@@ -13,6 +13,7 @@ import io
 import textwrap
 from xml.sax.saxutils import escape
 
+from etna.api.device import require_pplus_anode
 from etna.export.layout_params import (
     as_layout_params,
     device_for_config,
@@ -39,6 +40,7 @@ def _fmt_um(v: float) -> str:
 
 def stack_layers(config) -> "list[dict]":
     """Layers top (anode) to bottom (cathode): name, depth range (um), doping text, note."""
+    require_pplus_anode(config)  # the stack drawn and specified here starts with a p+
     t_p = config.substrate_thickness_um
     t_e = config.epi_thickness_um
     layers = [

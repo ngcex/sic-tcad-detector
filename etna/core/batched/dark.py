@@ -130,12 +130,15 @@ def dark_sweep(
     mobility=None,
     mu_n_scale=None,
     mu_p_scale=None,
+    schottky=None,
 ):
     """Dark-current components of B devices on mesh ``x`` at each anode bias of
     ``voltages`` (<= 0, in the order given). ``mobility``: the low-field mobility set
     (None = default; the devsim device's ``params.mobility``). ``mu_n_scale`` /
     ``mu_p_scale`` (scalar or (B,), None = 1: bit-identical): per-device factors on the
-    edge mobilities (uncertainty studies, etna.uq).
+    edge mobilities (uncertainty studies, etna.uq). ``schottky`` (None = p+ anode): the
+    Schottky anode of ``PoissonBatch``; J_total then holds the thermionic emission over
+    the barrier on top of the generation components (J_SRH, J_TAT: volume integrals).
 
     ``donors`` / ``acceptors`` (B, N): the doping the devsim device carries (acceptors
     ionized, as devsim's Acceptors model); ``T``, ``N_A`` (total, for the local mobility),
@@ -155,7 +158,9 @@ def dark_sweep(
     voltages = np.asarray(voltages, dtype=float)
     if not np.all(np.isfinite(voltages)) or np.any(voltages > 0):
         raise ValueError("voltages must be finite reverse biases (<= 0)")
-    pb = PoissonBatch(x, donors, acceptors, n_i, thermal_voltage(T))
+    pb = PoissonBatch(
+        x, donors, acceptors, n_i, thermal_voltage(T), schottky=schottky
+    )
     mu_n, mu_p = edge_mobilities(donors, acceptors, N_A, T, mobility=mobility)
     if mu_n_scale is not None:
         mu_n = mu_n * _col(mu_n_scale, B)[None, :]

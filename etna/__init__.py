@@ -15,6 +15,7 @@ from etna.api.device import (
     measured_cv_tabulated_config,
     microdosimeter_config,
     nplus_calibrated_config,
+    schottky_config,
 )
 from etna.api.results import MeshData, SimResult
 from etna.api.simulation import (
@@ -69,6 +70,7 @@ __all__ = [
     "measured_cv_tabulated_config",
     "NPLUS_CALIBRATED_PRESET",
     "nplus_calibrated_config",
+    "schottky_config",
     "SimResult",
     "MeshData",
     "run_cv",

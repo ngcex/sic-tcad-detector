@@ -94,7 +94,7 @@ def _end_currents(psi_T, n_T, p_T, kn, kp, V_t):
 
 @njit(cache=True)
 def _carrier_column(
-    j, x, psi_T, n_other, G_T, denom, aug, has_aug, k, v, V_t, n_i, bc0, bc1, electrons
+    j, x, psi_T, n_other, G_T, denom, aug, has_aug, k, v, V_t, n_i, bc0, bc1, s0, electrons
 ):
     """Assembly + Thomas solve of the linear SG continuity system of
     ``ContinuityBatch._solve_carrier`` for device j in one pass, with the numpy
@@ -110,6 +110,11 @@ def _carrier_column(
     dl = (psi_T[0, j] - psi_T[1, j]) / vt  # edge i-1 of row i = 1
     Bp_l = _bern(dl)
     Bm_l = _bern(-dl)
+    if s0[j] > 0.0:
+        # row 0, thermionic flux instead: k_0 (x_1 Bm - x_0 Bp) - s0 (x_0 - bc0) = 0
+        inv = 1.0 / -(k[0, j] * Bp_l + s0[j])
+        cp[0] = k[0, j] * Bm_l * inv
+        dp[0] = -s0[j] * bc0[j] * inv
     for i in range(1, N - 1):
         dr = (psi_T[i, j] - psi_T[i + 1, j]) / vt  # edge i
         Bp_r = _bern(dr)
@@ -147,7 +152,7 @@ def _carrier_column(
 
 @njit(cache=True)
 def _carrier_solve_seq(
-    psi_T, n_other, G_T, denom, aug, has_aug, k, v, V_t, n_i, bc0, bc1, electrons
+    psi_T, n_other, G_T, denom, aug, has_aug, k, v, V_t, n_i, bc0, bc1, s0, electrons
 ):
     """``_carrier_column`` over the B devices, serially (small B: a parallel region's
     launch costs more than the solves)."""
@@ -156,14 +161,14 @@ def _carrier_solve_seq(
     for j in range(B):
         _carrier_column(
             j, x, psi_T, n_other, G_T, denom, aug, has_aug, k, v, V_t, n_i, bc0, bc1,
-            electrons,
+            s0, electrons,
         )  # fmt: skip
     return x
 
 
 @njit(cache=True, parallel=True)
 def _carrier_solve_par(
-    psi_T, n_other, G_T, denom, aug, has_aug, k, v, V_t, n_i, bc0, bc1, electrons
+    psi_T, n_other, G_T, denom, aug, has_aug, k, v, V_t, n_i, bc0, bc1, s0, electrons
 ):
     """``_carrier_column`` over the B devices, one prange iteration each."""
     N, B = psi_T.shape
@@ -171,7 +176,7 @@ def _carrier_solve_par(
     for j in prange(B):
         _carrier_column(
             j, x, psi_T, n_other, G_T, denom, aug, has_aug, k, v, V_t, n_i, bc0, bc1,
-            electrons,
+            s0, electrons,
         )  # fmt: skip
     return x
 
@@ -250,6 +255,15 @@ class ContinuityBatch:
                 np.where(D[:, -1] < 0, chole(D[:, -1]), n_i**2 / celec(D[:, -1])),
             ]
         )
+        # q v_R of the thermionic electron flux Jn_0 = q v_R (n_0 - n_bc[0]) at a Schottky
+        # anode (etna.core.schottky); 0 = Dirichlet n_0 = n_bc[0] (ohmic anode)
+        self.s_n = np.zeros(B)
+        self._no_flux = np.zeros(B)
+        if pb.schottky is not None:
+            n_s, v_R = pb.schottky
+            self.n_bc[0] = n_s
+            self.p_bc[0] = n_i**2 / n_s
+            self.s_n = Q * v_R
 
     def _solve_carrier(self, psi_T, n_other, which, G_T, denom, bc, aug=None):
         """One linear SG continuity solve for electrons ('n') or holes ('p'); (N, B) arrays.
@@ -278,6 +292,7 @@ class ContinuityBatch:
             pb.n_i,
             np.ascontiguousarray(bc[0], dtype=float),
             np.ascontiguousarray(bc[1], dtype=float),
+            self.s_n if which == "n" else self._no_flux,
             which == "n",
         )
 
@@ -310,6 +325,10 @@ class ContinuityBatch:
             b[1:-1] = (k[1:] * Bm[1:] + k[:-1] * Bp[:-1]) + srh_lin
             rhs[1:-1] = qv * G_T[1:-1] + srh_const
         rhs[0], rhs[-1] = bc[0], bc[1]
+        if which == "n" and np.any(self.s_n > 0):  # thermionic flux at a Schottky anode
+            b[0] = -(k[0] * Bp[0] + self.s_n)
+            c[0] = k[0] * Bm[0]
+            rhs[0] = -self.s_n * bc[0]
         return thomas_batch(a, b, c, rhs)
 
     def currents(self, psi_T, n_T, p_T):

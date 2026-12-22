@@ -55,6 +55,7 @@ from etna.core.flash_recombination import (
     flash_load_line,
 )
 from etna.core.generation_profiles import dose_rate_to_generation
+from etna.core.schottky import saturation_current_density
 from etna.core.mc_coupling import load_mc_events_csv
 from etna.core.mc_response import pulse_heights
 from etna.core.microdosimetry import (
@@ -213,12 +214,11 @@ def validated_domain_reason(config: DeviceConfig) -> "str | None":
         return None if reason is None else f"2D engine: {reason}"
     if config.doping_profile not in ("graded", "uniform"):
         return f"doping_profile={config.doping_profile!r}"
-    checks = {
-        "T": config.T,
-        "N_A": config.N_A,
-        "epi_thickness_um": config.epi_thickness_um,
-        "substrate_thickness_um": config.substrate_thickness_um,
-    }
+    checks = {"T": config.T, "epi_thickness_um": config.epi_thickness_um}
+    if config.anode == "p+":  # a Schottky anode has no p+ layer (barrier: validate())
+        checks.update(
+            N_A=config.N_A, substrate_thickness_um=config.substrate_thickness_um
+        )
     if config.nplus_thickness_um is not None:
         checks.update(
             nplus_thickness_um=config.nplus_thickness_um, N_D_nplus=config.N_D_nplus
@@ -396,7 +396,7 @@ def _refine_reach_through(
     k1 = int(np.ceil(v_grid_rt / step - 1e-9))
     lattice = np.arange(k0, k1 + 1) * step
     try:
-        kws = [device_kwargs(config)]
+        kws = [device_kwargs(config, schottky=True)]
         pb, _ = _engine_batch(kws)
         res = reverse_sweep(
             pb,
@@ -488,6 +488,8 @@ def _engine_batch(kws, x=None):
         incomplete_ionization=kws[0].get("incomplete_ionization"),
         # low-field mobility set: one per group (_engine_groups)
         mobility=kws[0].get("mobility"),
+        # Schottky anode barrier (None = p+ anode): one per group (_engine_groups)
+        schottky_barrier_eV=kws[0].get("schottky_barrier_eV"),
     )
     return pb, x
 
@@ -521,7 +523,7 @@ def _engine_groups(configs, bias_array, facade, skipped):
                     stacklevel=5,
                 )
             continue
-        kw = device_kwargs(config)
+        kw = device_kwargs(config, schottky=True)
         key = (
             kw["epi_thickness_cm"],
             kw["substrate_thickness_cm"],
@@ -530,6 +532,7 @@ def _engine_groups(configs, bias_array, facade, skipped):
             kw.get("donor_table"),  # a tabulated profile is shared by its group
             kw.get("incomplete_ionization"),  # one ionization model per group
             kw.get("mobility"),  # one low-field mobility set per group
+            kw.get("schottky_barrier_eV"),  # one anode (p+ or one barrier) per group
         )
         groups.setdefault(key, []).append(i)
     return groups
@@ -586,7 +589,7 @@ def _cv_batch(configs, v_start, v_stop, n_points, capture):
     fell_back = set()
     skipped = {}
     for idxs in _engine_groups(configs, bias_array, "run_cv", skipped).values():
-        kws = [device_kwargs(configs[i]) for i in idxs]
+        kws = [device_kwargs(configs[i], schottky=True) for i in idxs]
         pb, _ = _engine_batch(kws)
         res = reverse_sweep(
             pb, bias_array, kws[0]["substrate_thickness_cm"], kws[0]["epi_thickness_cm"]
@@ -671,7 +674,7 @@ def _cce_batch(configs, v_start, v_stop, n_points, capture):
     fell_back = set()
     skipped = {}
     for idxs in _engine_groups(configs, bias_array, "run_cce", skipped).values():
-        kws = [device_kwargs(configs[i]) for i in idxs]
+        kws = [device_kwargs(configs[i], schottky=True) for i in idxs]
         pb, x = _engine_batch(kws)
         sub = kws[0]["substrate_thickness_cm"]
         # Full-depletion voltage from a dark Poisson sweep on the same grid
@@ -744,11 +747,34 @@ def _cce_batch(configs, v_start, v_stop, n_points, capture):
     ]
     for i, r in enumerate(out):
         if r.metadata.get("solver") != "failed":
+            _check_schottky_leakage(configs[i], r.metadata["I_generated"])
             r.metadata["reach_through_V"] = reach.get(i)
             r.metadata["reach_through_known"] = i in reach
             if i in reach:
                 r.metadata["reach_through_method"] = _RT_ENGINE
     return out
+
+
+# Largest thermionic saturation current of a Schottky anode, relative to the generated
+# current of run_cce, at which the CCE is still reported (the error it causes).
+SCHOTTKY_CCE_LEAKAGE_MAX = 1e-4
+
+
+def _check_schottky_leakage(config: DeviceConfig, J_generated: float) -> None:
+    """Refuse a CCE whose collected current is not the signal: the reverse current
+    emitted over a Schottky barrier is collected with the generated charge (run_cce
+    does not subtract a dark current), which is harmless only while it is negligible."""
+    if config.anode != "schottky":
+        return
+    J_sat = float(saturation_current_density(config.schottky_barrier_eV, config.T))
+    if J_sat > SCHOTTKY_CCE_LEAKAGE_MAX * J_generated:
+        raise ValueError(
+            f"run_cce: the thermionic leakage of the Schottky anode (saturation "
+            f"{J_sat:.3g} A/cm^2 at phi_B = {config.schottky_barrier_eV:g} eV, "
+            f"{config.T:g} K) is above {SCHOTTKY_CCE_LEAKAGE_MAX:g} of the generated "
+            f"current ({J_generated:.3g} A/cm^2): it would be counted as collected "
+            "signal. Use run_dark_current for this contact, or a higher barrier / lower T."
+        )
 
 
 @serialized
@@ -1091,7 +1117,7 @@ def _field_1d_engine_reason(config: DeviceConfig, bias_V: float) -> "str | None"
     """
     if config.half_width_um is not None:
         return "2D device"
-    if device_kwargs(config).get("incomplete_ionization") is not None:
+    if device_kwargs(config, schottky=True).get("incomplete_ionization") is not None:
         return "incomplete_ionization (dark carriers not cross-checked on the engine)"
     reason = _engine_unsupported_reason(config, np.array([float(bias_V)]))
     if reason is not None:
@@ -1111,7 +1137,7 @@ def _run_field_1d_engine(config: DeviceConfig, bias_V: float) -> SimResult:
     tails). Same mesh, node order, region name and contacts as the devsim device.
     Raises RuntimeError if either solve does not converge (the caller falls back).
     """
-    kw = device_kwargs(config)
+    kw = device_kwargs(config, schottky=True)
     pb, x = _engine_batch([kw])
     sub, epi = kw["substrate_thickness_cm"], kw["epi_thickness_cm"]
     sw = reverse_sweep(
@@ -1543,7 +1569,7 @@ def _run_cce_devsim(config: DeviceConfig, bias_array) -> SimResult:
     # config doping via device_kwargs (D-01) so run_cce(DeviceConfig()) is
     # self-consistent with the user's configuration. Do NOT reset/build/delete
     # any device here — that would double-delete cce_vs_bias's own device.
-    kw = device_kwargs(config)
+    kw = device_kwargs(config, schottky=True)
     result = cce_vs_bias(
         V_range=bias_array,
         epi_thickness_cm=kw.pop("epi_thickness_cm"),
@@ -2545,7 +2571,7 @@ def run_dark_current(
     N_t_used = config.N_t if N_t is None else N_t
     fallback = None
     if solver != "devsim":
-        kw = device_kwargs(config)
+        kw = device_kwargs(config, schottky=True)
         reason = validated_domain_reason(config) or dark_engine_reason(kw, bias_array)
         if reason is not None and solver == "engine":
             raise ValueError(f"run_dark_current: batched engine unavailable ({reason})")
@@ -2581,7 +2607,7 @@ def run_dark_current(
         E_t=config.E_t,
         S_n=S_n,
         S_p=S_p,
-        **device_kwargs(config),
+        **device_kwargs(config, schottky=True),
     )
 
     try:

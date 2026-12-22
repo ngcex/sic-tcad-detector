@@ -36,6 +36,11 @@ INVALID_CONFIG_TEXT = (
     "The device configuration in the sidebar is invalid, so nothing can be run: "
     "{error}. Fix the value in the sidebar."
 )
+SCHOTTKY_PAGE_TEXT = (
+    "This page models the p+ anode only. The Schottky anode is implemented on the "
+    "C-V Analysis, Field Map (1D), Charge Collection (CCE) and Dark Current pages; "
+    "set 'Anode contact' to p+ in the sidebar to use this one."
+)
 CROSS_CHECK_SCOPE = (
     "cross-check = the batched engine and devsim agree (relative difference "
     "≤ 3e-6, typically far smaller) at the checked biases down to −40 V "
@@ -58,14 +63,19 @@ def _cathode_text(result) -> str:
     return "the 1 µm n⁺ layer under the epi, cathode on its far end"
 
 
-def require_config():
+def require_config(schottky: bool = False):
     """The current DeviceConfig, or stop the page with a clear message.
 
     Never falls back to a stale valid config: when the sidebar holds an invalid
     value, ``device_config`` is absent and ``device_config_error`` explains why.
+    ``schottky=True`` is passed by the pages whose facade implements the Schottky
+    anode; every other page stops on such a config (as the facades themselves raise).
     """
     cfg = st.session_state.get("device_config")
     if cfg is not None:
+        if cfg.anode == "schottky" and not schottky:
+            st.warning(SCHOTTKY_PAGE_TEXT)
+            st.stop()
         return cfg
     err = st.session_state.get("device_config_error")
     if err:

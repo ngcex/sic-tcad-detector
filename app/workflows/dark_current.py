@@ -62,7 +62,7 @@ def render() -> None:
         "(badge under the plot)."
     )
 
-    cfg = require_config()
+    cfg = require_config(schottky=True)
 
     if cfg.half_width_um is not None:
         st.warning("This workflow is 1D-only. Set Dimensionality to 1D in the sidebar.")

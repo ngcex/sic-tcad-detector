@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from etna.api.device import DeviceConfig
+from etna.api.device import DeviceConfig, require_pplus_anode
 from etna.api.results import SimResult
 
 STRUCTURES = ("column", "trench", "coax", "slab")
@@ -86,6 +86,7 @@ def run_field_3d(
     from etna.core.fv3d.analysis import depletion_scan, depletion_voltage
 
     config = config or DeviceConfig()
+    require_pplus_anode(config)  # the 3D structures carry their own p+ / ohmic electrodes
     st = _structure(structure, config, geometry)
     p = Poisson3D(st, cut_cell=cut_cell)
     Vs = [float(v) for v in np.atleast_1d(V_bias)]

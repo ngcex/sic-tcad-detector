@@ -19,6 +19,11 @@ from __future__ import annotations
 import streamlit as st
 
 from etna import NPLUS_CALIBRATED_PRESET, DeviceConfig
+from etna.core.schottky import (
+    BARRIER_NI_VIVONA_EV,
+    BARRIER_RANGE_EV,
+    saturation_current_density,
+)
 
 
 def assemble_config(values: dict) -> DeviceConfig:
@@ -70,6 +75,9 @@ def assemble_config(values: dict) -> DeviceConfig:
         # low-field mobility set (default "c_axis"; the historical presets carry
         # "legacy_perp")
         mobility=values.get("mobility", DeviceConfig.mobility),
+        # opt-in Schottky anode (default: the p+ anode)
+        anode=values.get("anode", DeviceConfig.anode),
+        schottky_barrier_eV=values.get("schottky_barrier_eV"),
     )
 
 
@@ -94,6 +102,7 @@ FIELD_LABELS = {
     "donor_table": "tabulated epi profile (knots)",
     "incomplete_ionization": "Incomplete ionization",
     "radiation_traps": "Damage model (radiation_traps)",
+    "schottky_barrier_eV": "Schottky barrier height (eV)",
 }
 
 
@@ -153,15 +162,42 @@ def render_device_sidebar() -> None:
         key="cfg_epi_thickness_um",
         help="n- epitaxial layer (the sensitive volume). Default 10 µm (the dosimeter).",
     )
-    substrate_thickness_um = st.sidebar.number_input(
-        "p+ anode thickness (µm)",
-        value=DeviceConfig.substrate_thickness_um,
-        step=0.1,
-        format="%.2f",
-        key="cfg_substrate_thickness_um",
-        help="p+ anode layer on top of the epi (DeviceConfig.substrate_thickness_um; "
-        "not the n+ substrate under the epi, which is fixed at 1 µm, 1e19 cm⁻³).",
+    anode = st.sidebar.selectbox(
+        "Anode contact",
+        ["p+", "schottky"],
+        index=0,
+        key="cfg_anode",
+        help="p+ (default): the p+ anode layer of the dosimeter. schottky (opt-in): a "
+        "metal directly on the n- epi, no p+ layer (thermionic-emission contact; no "
+        "image-force lowering, no tunnelling). 1D only; implemented on the C-V, Field "
+        "Map, CCE and Dark Current pages, every other page refuses it. A JBS diode "
+        "(p+ stripes in a Schottky contact) is a 2D structure and is not modelled.",
     )
+    schottky_barrier_eV = None
+    substrate_thickness_um = 0.0  # Schottky: no p+ layer
+    if anode == "schottky":
+        schottky_barrier_eV = st.sidebar.number_input(
+            "Schottky barrier height (eV)",
+            value=BARRIER_NI_VIVONA_EV,
+            step=0.05,
+            format="%.2f",
+            key="cfg_schottky_barrier_eV",
+            help=f"Barrier phi_B of the metal on n-type 4H-SiC, {BARRIER_RANGE_EV[0]:g}-"
+            f"{BARRIER_RANGE_EV[1]:g} eV. Default {BARRIER_NI_VIVONA_EV:g} eV: unannealed "
+            "Ni on a 1e16 cm⁻³ epilayer, forward I-V fit (Vivona et al., "
+            "arXiv:2102.08927, who quote 1.3-1.6 eV as typical for Ni). It depends on "
+            "metal, surface and anneal: use the value measured on your contact.",
+        )
+    else:
+        substrate_thickness_um = st.sidebar.number_input(
+            "p+ anode thickness (µm)",
+            value=DeviceConfig.substrate_thickness_um,
+            step=0.1,
+            format="%.2f",
+            key="cfg_substrate_thickness_um",
+            help="p+ anode layer on top of the epi (DeviceConfig.substrate_thickness_um; "
+            "not the n+ substrate under the epi, which is fixed at 1 µm, 1e19 cm⁻³).",
+        )
     legacy_on = st.sidebar.checkbox(
         "historical model (cathode directly on n- epi)",
         value=False,
@@ -218,16 +254,18 @@ def render_device_sidebar() -> None:
 
     # --- Group 3: doping ---
     st.sidebar.header("Doping")
-    N_A = st.sidebar.number_input(
-        "N_A p+ anode (cm⁻³)",
-        value=1e19,
-        step=1e18,
-        format="%.3e",
-        key="cfg_N_A",
-        help="Al acceptor doping of the p+ anode (>= 1e17, above every epi N_D). "
-        "Ionized fraction: the legacy scalar (13 % at 1e19, 300 K) unless "
-        "'Incomplete ionization' is on.",
-    )
+    N_A = DeviceConfig.N_A
+    if anode == "p+":
+        N_A = st.sidebar.number_input(
+            "N_A p+ anode (cm⁻³)",
+            value=1e19,
+            step=1e18,
+            format="%.3e",
+            key="cfg_N_A",
+            help="Al acceptor doping of the p+ anode (>= 1e17, above every epi N_D). "
+            "Ionized fraction: the legacy scalar (13 % at 1e19, 300 K) unless "
+            "'Incomplete ionization' is on.",
+        )
     if profile == "uniform":
         N_D = st.sidebar.number_input(
             "N_D uniform (cm⁻³)",
@@ -383,6 +421,8 @@ def render_device_sidebar() -> None:
         "buffer_thickness_um": buffer_thickness_um,
         "buffer_end_doping": buffer_end_doping,
         "incomplete_ionization": bool(incomplete_ionization),
+        "anode": anode,
+        "schottky_barrier_eV": schottky_barrier_eV,
     }
 
     if legacy_on:
@@ -439,6 +479,13 @@ def render_device_sidebar() -> None:
     from etna.api.simulation import validated_domain_reason
 
     cfg = st.session_state["device_config"]
+    if cfg.anode == "schottky":
+        J_sat = float(saturation_current_density(cfg.schottky_barrier_eV, cfg.T))
+        st.sidebar.caption(
+            f"Schottky anode (opt-in): thermionic saturation current {J_sat:.2e} A/cm² "
+            "(A* 146 A cm⁻² K⁻², ideal contact: a lower bound of a real leakage). "
+            "Solver cross-check only, not validated against a measurement."
+        )
     if cfg.half_width_um is None:
         reason = validated_domain_reason(cfg)
         if reason is None:

@@ -561,9 +561,25 @@ class PoissonBatch:
     (N,)) plus the static equilibrium net doping as ``(fields_list, netdop (B, N))``
     (``batch_ionization``): the Poisson charge is then N_D+(n) - N_A-(p) and the
     contacts / neutral guess use the static equilibrium value, as the devsim builders.
+
+    ``schottky`` (opt-in; None = ohmic anode, bit-identical): ``(n_s, v_R)`` (cm^-3,
+    cm/s; scalars or (B,)) of a SCHOTTKY anode at node 0 (``etna.core.schottky.contact``):
+    psi_0 = V_anode + V_t ln(n_s / n_i) in ``solve``, the thermionic electron flux and
+    the pinned holes in ``transport.ContinuityBatch``, and the small-signal C from the
+    charge on the metal (there are no anode holes to count).
     """
 
-    def __init__(self, x, donors, acceptors, n_i, V_t, ionization=None, traps=None):
+    def __init__(
+        self,
+        x,
+        donors,
+        acceptors,
+        n_i,
+        V_t,
+        ionization=None,
+        traps=None,
+        schottky=None,
+    ):
         self.x = np.asarray(x, dtype=float)
         self.N = len(self.x)
         D = np.asarray(donors, dtype=float) - np.asarray(acceptors, dtype=float)
@@ -582,6 +598,17 @@ class PoissonBatch:
         self.B = D.shape[0]
         self.n_i = np.broadcast_to(np.asarray(n_i, dtype=float), (self.B,)).copy()
         self.V_t = np.broadcast_to(np.asarray(V_t, dtype=float), (self.B,)).copy()
+        self.schottky = None
+        if schottky is not None:
+            if ionization is not None or traps is not None:
+                raise NotImplementedError(
+                    "PoissonBatch: a Schottky anode with carrier-dependent ionization "
+                    "or charged traps is not implemented"
+                )
+            self.schottky = tuple(
+                np.broadcast_to(np.asarray(v, dtype=float), (self.B,)).copy()
+                for v in schottky
+            )
         self.N0 = np.abs(D).max(axis=1)  # (B,)
         self.donors = np.asarray(donors, dtype=float)
         # ionized acceptors (B, N), as devsim's Acceptors node model (local mobility)
@@ -676,6 +703,9 @@ class PoissonBatch:
             self._contact = contact_values(
                 self.netdop[:, 0], self.netdop[:, -1], self.n_i, self.V_t, V_a, V_c
             )
+            if self.schottky is not None:
+                psi_a = V_a + self.V_t * np.log(self.schottky[0] / self.n_i)
+                self._contact = (psi_a, self._contact[1])
             self._contact_key = key
         psi_a, psi_c = self._contact
         u = np.ascontiguousarray(np.asarray(psi0, dtype=float) / Vt)
@@ -767,6 +797,8 @@ class PoissonBatch:
             )
         n_hat = np.ascontiguousarray(res.n / self.N0[:, None])
         p_hat = np.ascontiguousarray(res.p / self.N0[:, None])
+        if self.schottky is not None:
+            return Q * self.N0 * self._metal_charge_response(n_hat, p_hat) / self.V_t
         out = np.empty(self.B)
         if self.ionization is None:
             _dpsi_dvc_batch(n_hat, p_hat, self.lam2, self._inv_h, self.v, out)
@@ -775,6 +807,28 @@ class PoissonBatch:
                 n_hat, p_hat, *self.ionization, self.lam2, self._inv_h, self.v, out
             )
         return Q * self.N0 * out / self.V_t
+
+    def _metal_charge_response(self, n_hat, p_hat):
+        """Schottky anode: d(charge on the metal)/du_c, scaled as ``_dpsi_dvc_column``.
+
+        Same linearisation (J du = -dF/du_c, du_0 = 0, du_{N-1} = 1), solved here in
+        numpy; the terminal charge is the flux lam2 (u_1 - u_0) / h_0 leaving the contact
+        node plus the holes (none to speak of at a Schottky anode, kept for exactness).
+        """
+        from etna.core.batched.transport import thomas_batch
+
+        N, B = self.N, self.B
+        l2, ih, v = self.lam2[None, :], self._inv_h[:, None], self.v[:, None]
+        a, b, c, r = (np.zeros((N, B)) for _ in range(4))
+        b[[0, -1]] = 1.0
+        r[-1] = 1.0
+        a[1:-1] = l2 * ih[:-1]
+        c[1:-1] = l2 * ih[1:]
+        b[1:-1] = -l2 * (ih[:-1] + ih[1:]) - v[1:-1] * (p_hat + n_hat).T[1:-1]
+        r[1:-1] = -v[1:-1] * n_hat.T[1:-1]
+        du = thomas_batch(a, b, c, r)
+        holes = np.sum(v[1:-1] * p_hat.T[1:-1] * du[1:-1], axis=0)
+        return self.lam2 * self._inv_h[0] * du[1] + holes
 
     def trap_charge(self, res):
         """Net charged-trap density (B, N), cm^-3, of a PoissonResult (zeros without

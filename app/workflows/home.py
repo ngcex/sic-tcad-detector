@@ -45,7 +45,7 @@ def render() -> None:
     )
     st.markdown(PAGES_TEXT)
 
-    cfg = require_config()
+    cfg = require_config(schottky=True)
 
     st.subheader("Current device (DeviceConfig)")
     st.caption(

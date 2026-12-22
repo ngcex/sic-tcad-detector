@@ -18,6 +18,13 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 - `scripts/geant4_microdosimeter.py` and the optional extra `geant4` (`geant4-pybind`): a
   minimal Geant4 11.5 simulation of the SiC sensitive volume that writes the event CSV of
   `run_microdosimetry`. First Geant4 check of the ETNA sampler (62 MeV protons).
+- Opt-in Schottky anode, 1D (`DeviceConfig(anode="schottky", schottky_barrier_eV=...)`,
+  `etna.schottky_config`, `etna/core/schottky.py`): thermionic-emission contact in the
+  batched engine and in devsim, implemented by `run_cv`, `run_field`, `run_cce` and
+  `run_dark_current` and on the corresponding app pages. Every other facade raises
+  `NotImplementedError`. No image-force lowering or tunnelling; not validated against a
+  measurement; JBS is not modelled (`docs/USAGE.md` section 22). The p+ default is
+  unchanged.
 - `SimResult.x_label` / `y_label` (quantity and unit of the axes, e.g. `"Bias (V)"`) and
   `SimResult.summary()` (one labelled line). The `run_all` key figures name each axis
   with its unit, the damage row states the particle energy, and `Report.to_json()`

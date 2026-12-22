@@ -22,6 +22,7 @@ from typing import Literal, Optional, Tuple, Union, get_args
 from etna.core.devsim_lock import serialized
 from etna.core.incomplete_ionization import IonizationModel, resolve_ionization
 from etna.core.radiation_traps import RadiationTrapModel, resolve_traps
+from etna.core.schottky import BARRIER_RANGE_EV
 from etna.core.sic_material import DEFAULT_MOBILITY, mobility_set
 from etna.core.device2d import create_sic_2d_device
 from etna.core.drift_diffusion import create_dd_device, setup_sic_drift_diffusion
@@ -42,6 +43,16 @@ from etna.core.device import (
 # figure header and its provenance must be unique per physics).
 DopingProfile = Literal["graded", "uniform"]
 DOPING_PROFILES: Tuple[str, ...] = get_args(DopingProfile)
+
+# Anode contact types (exact strings, as doping_profile).
+Anode = Literal["p+", "schottky"]
+ANODES: Tuple[str, ...] = get_args(Anode)
+# What a facade that does not implement the Schottky anode says (device_kwargs)
+SCHOTTKY_NOT_IMPLEMENTED = (
+    "anode='schottky' is implemented only by the 1D run_cv / run_cv_batch, run_field, "
+    "run_cce / run_cce_batch and run_dark_current (docs/USAGE.md, 'Schottky anode'); "
+    "this path models the p+ anode and does not run a Schottky device."
+)
 
 
 def _um(cm):
@@ -67,6 +78,7 @@ _NUMERIC_FIELDS = (
     "E_t",
     "buffer_thickness_um",
     "buffer_end_doping",
+    "schottky_barrier_eV",
 )
 
 
@@ -155,6 +167,16 @@ class DeviceConfig:
     # bit for bit. "ishikawa2025" (opt-in) = the thesis's full c-axis T laws (holes: Hall).
     # 2D devices use the vertical (c-axis) scalar for the lateral direction too (no tensor).
     mobility: str = DEFAULT_MOBILITY
+    # OPT-IN anode contact: "p+" (default: the p+ layer of substrate_thickness_um / N_A)
+    # or "schottky" = a metal directly on the n- epi (etna.core.schottky), no p+ layer:
+    # substrate_thickness_um must then be 0 (the junction is the surface), N_A is not
+    # read, schottky_barrier_eV (eV, the barrier height phi_B; no default: it depends on
+    # metal and process, e.g. etna.core.schottky.BARRIER_NI_VIVONA_EV) is required, the
+    # n+ layer must be on and incomplete_ionization off. Preset: schottky_config(). 1D
+    # only, and only run_cv / run_field / run_cce / run_dark_current implement it: every
+    # other facade raises NotImplementedError.
+    anode: Anode = "p+"
+    schottky_barrier_eV: Optional[float] = None
 
     def __post_init__(self) -> None:
         """Normalise the derived fields, then reject meaningless values (``validate``).
@@ -233,7 +255,13 @@ class DeviceConfig:
                 "use doping_profile='uniform' with N_D)"
             )
         _positive("epi_thickness_um", self.epi_thickness_um)
-        _positive("substrate_thickness_um", self.substrate_thickness_um)
+        if self.anode != "schottky":
+            _positive("substrate_thickness_um", self.substrate_thickness_um)
+        elif self.substrate_thickness_um != 0:
+            problems.append(
+                "anode='schottky' has no p+ layer: set substrate_thickness_um=0 (got "
+                f"{self.substrate_thickness_um!r}; etna.schottky_config() does it)"
+            )
         _positive("area_cm2", self.area_cm2)
         _positive("L_transition_um", self.L_transition_um)
         _positive("N_D_junction", self.N_D_junction)
@@ -324,6 +352,33 @@ class DeviceConfig:
                 "trap model runs on the batched engine only, the carrier-dependent "
                 "ionization of the fluence sweep on devsim)"
             )
+        if self.anode not in ANODES:
+            problems.append(
+                f"anode must be one of {list(ANODES)} (exact; got {self.anode!r})"
+            )
+        elif self.anode == "p+" and self.schottky_barrier_eV is not None:
+            problems.append(
+                f"schottky_barrier_eV={self.schottky_barrier_eV!r} is not used by "
+                "anode='p+' (set anode='schottky')"
+            )
+        elif self.anode == "schottky":
+            lo, hi = BARRIER_RANGE_EV
+            if self.schottky_barrier_eV is None or not (
+                lo <= self.schottky_barrier_eV <= hi
+            ):
+                problems.append(
+                    f"anode='schottky' requires schottky_barrier_eV in [{lo:g}, {hi:g}] "
+                    f"eV (got {self.schottky_barrier_eV!r}); there is no default"
+                )
+            if self.nplus_thickness_um is None:
+                problems.append(
+                    "anode='schottky' requires the n+ layer (nplus_thickness_um)"
+                )
+            if self.incomplete_ionization not in (False, None):
+                problems.append(
+                    "anode='schottky' and incomplete_ionization are exclusive (not "
+                    "implemented)"
+                )
         if not (100.0 <= self.T <= 600.0):
             problems.append(f"T must be between 100 and 600 K (got {self.T!r})")
         try:
@@ -334,8 +389,13 @@ class DeviceConfig:
             raise ValueError("Invalid DeviceConfig: " + "; ".join(problems))
 
 
-def device_kwargs(config: DeviceConfig) -> dict:
+def device_kwargs(config: DeviceConfig, schottky: bool = False) -> dict:
     """Map a DeviceConfig onto ``create_dd_device`` keyword arguments (cm, K).
+
+    ``schottky``: True only where the caller implements the Schottky anode (the builder
+    keywords then carry ``schottky_barrier_eV``, with ``substrate_thickness_cm`` 0). With the
+    default False a config with ``anode="schottky"`` raises NotImplementedError, so no
+    path can run the p+ model on it by omission.
 
     Single source of truth for the config -> core unit conversion, shared by
     ``build_device`` and every simulation facade so no config field is dropped.
@@ -385,7 +445,18 @@ def device_kwargs(config: DeviceConfig) -> dict:
     mobility = getattr(config, "mobility", DEFAULT_MOBILITY)
     if mobility != DEFAULT_MOBILITY:
         kw.update(mobility=mobility)
+    if config.anode == "schottky":
+        if not schottky:
+            require_pplus_anode(config)
+        kw.update(schottky_barrier_eV=config.schottky_barrier_eV)
     return kw
+
+
+def require_pplus_anode(config) -> None:
+    """Raise NotImplementedError for a Schottky-anode config: the entry guard of every
+    path that models the p+ anode only (``device_kwargs`` applies it by default)."""
+    if config.anode != "p+":
+        raise NotImplementedError(SCHOTTKY_NOT_IMPLEMENTED)
 
 
 # LEGACY preset: the default model before the n+ flip (cathode directly on the n- epi,
@@ -505,6 +576,21 @@ def measured_cv_tabulated_config(**overrides) -> DeviceConfig:
     return DeviceConfig(**{**MEASURED_CV_TABULATED_PRESET, **overrides})
 
 
+def schottky_config(barrier_eV: float, **overrides) -> DeviceConfig:
+    """DeviceConfig of the default stack with an OPT-IN Schottky anode of barrier height
+    ``barrier_eV`` (eV; no default, see etna.core.schottky) in place of the p+ layer,
+    plus ``overrides``. Implemented by run_cv / run_field / run_cce / run_dark_current
+    (1D) only."""
+    return DeviceConfig(
+        **{
+            "anode": "schottky",
+            "schottky_barrier_eV": barrier_eV,
+            "substrate_thickness_um": 0.0,
+            **overrides,
+        }
+    )
+
+
 def has_table(config) -> bool:
     """True when ``config`` carries a tabulated epi donor profile (``donor_table``)."""
     return getattr(config, "donor_table", None) is not None
@@ -580,8 +666,11 @@ def build_device(config: DeviceConfig, device_name: Optional[str] = None) -> dic
     if config.half_width_um is None:
         # 1D branch: create_dd_device runs create_sic_device + setup_poisson +
         # solve_equilibrium + setup_sic_drift_diffusion, sets dd_initialized=True.
+        # (The 1D builder carries the Schottky anode; the 2D one below does not.)
         name = device_name or f"device1d_{uuid.uuid4().hex[:8]}"
-        device_info = create_dd_device(device_name=name, **device_kwargs(config))
+        device_info = create_dd_device(
+            device_name=name, **device_kwargs(config, schottky=True)
+        )
         return device_info
 
     # 2D branch: create_sic_2d_device builds only the mesh + doping — it does

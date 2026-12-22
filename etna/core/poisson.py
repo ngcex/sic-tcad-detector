@@ -38,6 +38,7 @@ import devsim
 import devsim.python_packages.simple_physics as simple_physics
 from devsim.python_packages.model_create import (
     CreateSolution,
+    CreateContactNodeModel,
     CreateNodeModel,
     CreateNodeModelDerivative,
     CreateEdgeModel,
@@ -172,6 +173,18 @@ def setup_poisson(device_info):
         bias_name = simple_physics.GetContactBiasName(contact)
         devsim.set_parameter(device=device, name=bias_name, value=0.0)
         simple_physics.CreateSiliconPotentialOnlyContact(device, region, contact)
+    if device_info.get("schottky") is not None:
+        # Schottky anode (etna.core.schottky): the contact potential follows the metal
+        # Fermi level instead of the ohmic (neutral-doping) value; the model's
+        # derivative ("...:Potential" = 1) is unchanged
+        n_s = device_info["schottky"][0]
+        CreateContactNodeModel(
+            device,
+            "anode",
+            simple_physics.GetContactNodeModelName("anode"),
+            f"Potential - {simple_physics.GetContactBiasName('anode')} "
+            f"- V_t*log({n_s!r}/n_i)",
+        )
 
     logger.info("Poisson equation setup complete")
 

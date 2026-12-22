@@ -41,6 +41,9 @@ ALL_FIELDS_VALUES = {
     "radiation_traps": "auto",
     # low-field mobility set (sidebar selectbox; non-default value here)
     "mobility": "legacy_perp",
+    # anode contact: the p+ default (the Schottky anode has its own test below)
+    "anode": "p+",
+    "schottky_barrier_eV": None,
 }
 
 
@@ -148,3 +151,29 @@ def test_sidebar_default_is_the_nplus_stack():
     assert at.session_state["device_config"] == dataclasses.replace(
         DeviceConfig(), buffer_thickness_um=None, buffer_end_doping=None
     )
+
+
+def test_sidebar_schottky_anode_is_opt_in():
+    from streamlit.testing.v1 import AppTest
+
+    from etna import schottky_config
+    from etna.core.schottky import BARRIER_NI_VIVONA_EV
+
+    assert assemble_config(ALL_FIELDS_VALUES).anode == "p+"
+    at = AppTest.from_file("app/main.py", default_timeout=120)
+    at.run()
+    assert at.sidebar.selectbox(key="cfg_anode").value == "p+"
+    at.sidebar.selectbox(key="cfg_anode").select("schottky")
+    at.run()
+    # the p+ fields are gone, the barrier appears with its cited default
+    keys = {w.key for w in at.sidebar.number_input}
+    assert "cfg_schottky_barrier_eV" in keys
+    assert not keys & {"cfg_substrate_thickness_um", "cfg_N_A"}
+    assert at.session_state["device_config"] == schottky_config(BARRIER_NI_VIVONA_EV)
+    texts = " ".join(c.value for c in at.sidebar.caption)
+    assert "Schottky anode (opt-in)" in texts and "not validated" in texts
+    # no n+ layer under a Schottky anode: the config is refused, not silently changed
+    at.sidebar.checkbox(key="cfg_legacy_on").check()
+    at.run()
+    assert "device_config" not in at.session_state
+    assert "n+ layer" in at.session_state["device_config_error"]

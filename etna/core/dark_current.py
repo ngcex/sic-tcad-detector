@@ -909,7 +909,9 @@ DARK_ENGINE_T = (150.0, 450.0)
 DARK_ENGINE_LEGACY_MAX_V = 60.0
 
 
-def engine_box_reason(dev_kw, voltages, N_D_junction=None, legacy_max_V=None):
+def engine_box_reason(
+    dev_kw, voltages, N_D_junction=None, legacy_max_V=None, schottky=False
+):
     """Why the batched 1D engine cannot serve a device given as create_sic_device
     keywords ``dev_kw`` at anode biases ``voltages`` (None = it can).
 
@@ -917,7 +919,9 @@ def engine_box_reason(dev_kw, voltages, N_D_junction=None, legacy_max_V=None):
     C-V/CCE engine box ``etna.api.simulation._ENGINE_BOX`` (the box where the engine was
     cross-checked against devsim; ``N_D_junction`` overrides its junction-doping range),
     the profile must be graded or uniform, T inside DARK_ENGINE_T, the biases reverse;
-    a legacy device (``nplus_thickness_cm=None``) only to ``legacy_max_V``.
+    a legacy device (``nplus_thickness_cm=None``) only to ``legacy_max_V``. A Schottky
+    anode (``schottky_barrier_eV``) is refused unless the caller's engine carries it
+    (``schottky=True``: the dark sweep; the p+ box keys are then not checked).
     """
     from etna.api.simulation import _ENGINE_BOX
     from etna.core.device import (
@@ -953,11 +957,13 @@ def engine_box_reason(dev_kw, voltages, N_D_junction=None, legacy_max_V=None):
     box = dict(_ENGINE_BOX)
     if N_D_junction is not None:
         box["N_D_junction"] = N_D_junction
-    checks = {
-        "N_A": kw["N_A"],
-        "epi_thickness_um": kw["epi_thickness_cm"] * 1e4,
-        "substrate_thickness_um": kw["substrate_thickness_cm"] * 1e4,
-    }
+    checks = {"epi_thickness_um": kw["epi_thickness_cm"] * 1e4}
+    if kw["schottky_barrier_eV"] is None:
+        checks.update(
+            N_A=kw["N_A"], substrate_thickness_um=kw["substrate_thickness_cm"] * 1e4
+        )
+    elif not schottky:
+        return "Schottky anode (not in this engine)"
     if kw["nplus_thickness_cm"] is not None:
         checks.update(
             nplus_thickness_um=kw["nplus_thickness_cm"] * 1e4, N_D_nplus=kw["N_D_nplus"]
@@ -1004,7 +1010,9 @@ def dark_engine_reason(dev_kw, voltages):
     """
     # create_dd_device's default profile is graded (create_sic_device's is uniform)
     dev_kw = {"doping_profile": "graded", **dev_kw}
-    return engine_box_reason(dev_kw, voltages, legacy_max_V=DARK_ENGINE_LEGACY_MAX_V)
+    return engine_box_reason(
+        dev_kw, voltages, legacy_max_V=DARK_ENGINE_LEGACY_MAX_V, schottky=True
+    )
 
 
 def dark_reference(dev_kw):
@@ -1040,6 +1048,17 @@ def _shared_mobility(infos):
     if len(names) != 1:
         raise ValueError(f"one mobility set per engine batch (got {sorted(names)})")
     return names.pop()
+
+
+def _batch_schottky(infos):
+    """((n_s per device), (v_R per device)) of Schottky anodes (``info["schottky"]``),
+    None for p+ anodes; one anode type per batch."""
+    contacts = [i.get("schottky") for i in infos]
+    if all(c is None for c in contacts):
+        return None
+    if any(c is None for c in contacts):
+        raise ValueError("one anode type (p+ or Schottky) per engine batch")
+    return tuple(zip(*contacts))
 
 
 def dark_current_engine(
@@ -1120,6 +1139,7 @@ def dark_current_engine(
         S_n=[i["params"].S_n if S_n is None else S_n for i in infos],
         S_p=[i["params"].S_p if S_p is None else S_p for i in infos],
         mobility=_shared_mobility(infos),
+        schottky=_batch_schottky(infos),
     )
     out = []
     for b in range(B):
