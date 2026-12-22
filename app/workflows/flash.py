@@ -23,8 +23,9 @@ from app.components.results import build_result_figure, to_csv_bytes
 from etna.api import options as O
 
 NOT_VALIDATED = (
-    "NOT VALIDATED against measured charge per pulse. The option values are assumed "
-    "scenarios, not your setup."
+    "NOT VALIDATED: against the charge per pulse of Milluzzo et al. 2024 two of three "
+    "criteria fail (docs/VV_REPORT.md). The option values are assumed scenarios, not "
+    "your setup."
 )
 
 

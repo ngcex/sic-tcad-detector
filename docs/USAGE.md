@@ -1231,6 +1231,9 @@ print(f.y.round(6), t.metadata["transient_cce_raw"].round(6))
 
 #### FLASH external circuit (opt-in, pulsed beams; NOT validated)
 
+Compared with measured charge per pulse (Milluzzo et al. 2024, [VV_REPORT](VV_REPORT.md)):
+two of three criteria fail; the third only excludes a collapse of the bias.
+
 The sweep above ignores the readout chain. For a pulsed beam, give
 `run_flash_recombination` a rectangular pulse and the circuit:
 
@@ -2527,9 +2530,9 @@ uv run pytest -n0 -x tests/test_api_cce.py        # serial, e.g. with --pdb
 uv run pytest -n auto -q --durations=20           # slowest tests
 ```
 
-- 171 modules and 2241 tests (2026-12-22). `pytest.ini` deselects the `exhaustive` marker
+- 171 modules and 2242 tests (2026-12-22). `pytest.ini` deselects the `exhaustive` marker
   (10 redundant deep variants, each implied by a kept test), so the default run collects
-  2231: all pass with `--extra dev --extra viz --extra geant4`; tests of an optional extra
+  2232: all pass with `--extra dev --extra viz --extra geant4`; tests of an optional extra
   that is not installed (manim, gdstk, Geant4) are skipped. The `slow` marker labels the devsim integration tests
   but does not deselect them.
 - `pytest.ini` adds `--dist loadgroup --no-loadscope-reorder` (inert without `-n`), so

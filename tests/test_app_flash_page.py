@@ -170,3 +170,10 @@ def test_single_run_warns_when_the_load_line_does_not_apply(R, warned):
     at.run()
     _run(at)
     assert any("not quasi-static" in w.value for w in at.warning) is warned
+
+
+def test_not_validated_note_reports_the_comparison_that_exists():
+    from app.workflows.flash import NOT_VALIDATED
+
+    assert "NOT VALIDATED" in NOT_VALIDATED
+    assert "Milluzzo" in NOT_VALIDATED and "two of three" in NOT_VALIDATED
