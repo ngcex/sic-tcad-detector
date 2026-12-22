@@ -315,8 +315,37 @@ How to read the non-verification rows:
     different measurements and was removed.
   - **Pulse mode** (`collection="pulse"`, independent electron and hole trapping) gives
     0.37 (alpha) and 0.56 (uniform generation): the proton-like value agrees, the alpha
-    one does not and the order is reversed. The likely cause is the trap table (electron
-    capture by EH4 too strong, hole capture too weak). Nothing was tuned.
+    one does not and the order is reversed. Nothing was tuned.
+  - **Why it fails** (diagnosis 2026-12-22,
+    `lab/radiation_traps/bench/gsponer_pulse_diagnosis.py`, `LOG.md` section 7; measured
+    values read off Figs. 3-5, ±0.03):
+    - *Demonstrated: the trapping asymmetry is reversed.* The model has a uniform field
+      (2.0e5 V/cm), tau_n = 62 ps and tau_p = 1.4 ns. Electron capture is 1.6e10 /s, all
+      of it by empty EH4 (sigma_n 5e-13, Burin Table I, a literature value never checked
+      against CCE). With constant lifetimes in that field, alpha 0.85 and uniform 0.49
+      need tau_n of several ns or more and tau_p of about 20 ps or less: electrons
+      about 100x less trapped, holes about 70x more.
+    - *Demonstrated: no pair of lifetimes fits the whole data set.* At 5e15 neq the
+      measured uniform CCE (0.17) allows an alpha CCE of at most 0.24; measured 0.40.
+      The best fit of 1/tau = beta Phi to the eight points at 1000 V (beta_e 1.5e-6,
+      beta_h 7.0e-6 cm²/s) has rms 0.063 and gives 0.52 at 400 V, 1e15 (measured 0.30).
+      The model's bias dependence is too weak: 0.52 to 0.56 from 400 to 1000 V, measured
+      0.30 to 0.49. So changing cross sections alone cannot repair it.
+    - *Demonstrated: the occupancy choice does not repair it.* Steady state, the
+      deep-acceptor preset and the uncalibrated literature preset all keep tau_n near
+      60 ps, because EH4 stays empty: the epi has 1.5e14 donors for 2.4e15 EH4 sites.
+      Filling every acceptor level would be a space charge of 7.4e15 cm⁻³, of which
+      1000 V depletes 12 µm (hand estimate).
+    - *Setup difference, small:* the alphas crossed 8 mm of air (about 4.7 MeV, range
+      14.7 µm instead of 18.4 µm). That lowers the model value to 0.34.
+    - *Hypothesis, not demonstrated:* the measured values follow a depleted width.
+      W = sqrt(2 eps V / (q g Phi)) with g = 1.43 /cm (the positive space charge of the
+      steady-state occupancy) and no trapping gives a uniform CCE W/L of
+      0.77 / 0.55 / 0.24 / 0.17 at 1000 V (measured 0.71 / 0.49 / 0.17 / 0.115) and
+      0.35 at 400 V, 1e15 (measured 0.30); the alpha track lies inside W up to 1e15
+      and partly outside above. This needs a signal induced as 1/W, which the measured
+      flat C-V does not support for a semi-insulating undepleted layer, and an EH6/7
+      emission that thermal rates exclude. No model change follows from it.
   - **De Napoli** (Front. Phys. 10 (2022) 898833, opened 2026-10-21): 14 MeV neutrons,
     20 µm / 1e14 Schottky diodes, ²³⁹Pu alphas at 300 V. The measured CCE losses are
     about 7.0 % and 22.5 % at 1.31e14 and 7.29e14 n/cm². The default model (NJOY SiC

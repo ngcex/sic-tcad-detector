@@ -73,3 +73,46 @@ Bias dependence (traps) at 1e14 / 1e15 / 5e15 p/cm^2:
 - **Dark Newton.** It needs a step clamp of 2 V_t (TRAP_CLAMP) and up to about 190
   iterations for the cold 0 -> 5 V step. With the legacy clamp of 20 V_t it does not
   converge at 1.9e15 neq.
+
+## 7. Pulse mode vs Gsponer: diagnosis (2026-12-22)
+
+`bench/gsponer_pulse_diagnosis.py` (about 1 min). Device 50 um, uniform 1.5e14, default
+preset, `collection="pulse"` internals (1.2 us, ishikawa2025). Fluences 5e14 / 1e15 /
+5e15 / 1e16 neq. Measured values read off arXiv:2310.02047 Figs. 3-5 (+-0.03), 1000 V:
+alpha 0.93 / 0.85 / 0.40 / 0.19; uniform (62.4 MeV p, UV-TCT) 0.71 / 0.49 / 0.17 / 0.115;
+uniform at 400 V 0.47 / 0.30 / 0.11 / 0.068. The alphas were measured in air at 8 mm:
+about 4.7 MeV at the diode (estimate), range 14.7 um.
+
+- **Model state at 1e15, -1000 V.** Field 2.0e5 V/cm, uniform (EH6/7 stays filled and
+  neutral, the acceptors are empty, the donors are removed). tau_n 62 ps, tau_p 1.4 ns.
+  - Electron capture: EH4 1.60e10 /s, Z1 1.8e7, Z2 2.3e7, EH6/7 4e4.
+  - Hole capture: EH6/7 7.1e8 /s, the rest below 1e5.
+- **Model CCE at 1000 V.** Alpha (18.4 um) 0.52 / 0.37 / 0.18 / 0.12; alpha (14.7 um)
+  0.49 / 0.34 / 0.16 / 0.11; uniform 0.69 / 0.56 / 0.25 / 0.15. Uniform at 400 V:
+  0.66 / 0.52 / 0.22 / 0.12.
+- **Lifetime map** (constant tau_n, tau_p from 3e-13 to 1e-7 s, 45 x 45). Largest alpha
+  CCE among the pairs that give the measured uniform CCE within 0.03:
+  - 14.7 um: 0.96 / 0.85 / 0.24 / 0.17. 18.4 um: 0.94 / 0.81 / 0.24 / 0.17.
+  - At 1e15 the maximum sits at tau_n 1e-7 s, tau_p 1.8e-11 s (the corner of the map).
+  - At 5e15 no pair reaches the measured 0.40.
+- **Effective trapping fit**, 1/tau = beta Phi, eight points at 1000 V: beta_e 1.54e-6,
+  beta_h 7.02e-6 cm2/s, rms 0.063. Alpha 0.87 / 0.77 / 0.36 / 0.20, uniform
+  0.68 / 0.56 / 0.27 / 0.17; uniform at 400 V 0.64 / 0.52 / 0.25 / 0.15. The model's own
+  values are beta_e 1.60e-5, beta_h 7.1e-7.
+- **Occupancy variants** at 1000 V (alpha 14.7 um / uniform):
+  - deep acceptor, kinetic: 0.45 / 0.32 / 0.19 / 0.16 and 0.70 / 0.60 / 0.41 / 0.32.
+  - steady: 0.44 / 0.31 / 0.13 / 0.05 and 0.46 / 0.22 / 0.04 / 0.02 (field 2.2e4 V/cm at
+    mid epi at 1e15: partial depletion).
+  - literature, kinetic: 0.50 / 0.34 / 0.16 / 0.11 and 0.69 / 0.56 / 0.25 / 0.15.
+  - tau_n stays 54-65 ps in all three.
+- **Hypothesis (not a model).** Depleted width only, g = 1.43 /cm, no trapping:
+  - 1000 V: W 38.6 / 27.3 / 12.2 / 8.6 um, W/L 0.77 / 0.55 / 0.24 / 0.17, alpha energy
+    inside W 1.00 / 1.00 / 0.77 / 0.48.
+  - 400 V: W/L 0.49 / 0.35 / 0.16 / 0.11.
+  - It needs the undepleted layer to act as a conductor within 1.2 us (resistivity
+    above 1e14 Ohm cm and the flat 10 kHz C-V say it does not) and EH6/7 to be ionised
+    (thermal emission time about 1e14 s). Unresolved.
+
+Reading: the failure is not one wrong cross section. Uniform field plus linear trapping
+cannot give the measured alpha-to-uniform ratio above 1e15 or the measured bias
+dependence. The benchmark stays EXPECTED-FAIL; nothing was fitted.

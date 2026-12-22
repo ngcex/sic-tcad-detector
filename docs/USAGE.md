@@ -821,7 +821,10 @@ within `integration_time_s` does not lose the carrier. Valid at low injection. T
 baseline trapping time of both carriers is the minority lifetime of the region (an
 assumption). It reproduces the DC CCE on a pristine device. After irradiation it matches
 De Napoli (7.0 / 27 % vs 7.0 / 22.5 %) but **fails** the Gsponer alpha CCE (0.37 vs 0.83):
-do not quote its numbers as predictions ([VV_REPORT.md](VV_REPORT.md) section 5).
+do not quote its numbers as predictions. Cause (demonstrated): electrons are trapped in
+62 ps by EH4 and holes in 1.4 ns, the reverse of what the data need, and no pair of
+trapping times in a uniform field fits the alpha and proton data at all fluences and
+biases ([VV_REPORT.md](VV_REPORT.md) section 5).
 
 **Main assumption (read before using numbers beyond compensation).** In a depleted
 region, steady-state occupancy empties both acceptors (emission times: Z1/2 about 40 ms,
