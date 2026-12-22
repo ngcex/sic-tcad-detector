@@ -3,13 +3,17 @@ single-carrier transport problems and the Ramo weighting field."""
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pytest
 
+from etna import DeviceConfig, microdosimeter_config, run_radiation_damage
 from etna.core.batched.material import Q, thermal_voltage
 from etna.core.batched.poisson import PoissonBatch
 from etna.core.batched.transport import ContinuityBatch
 from etna.core.charge_collection import pulse_cce, weighting_field
+from etna.core.physics_models import PhysicsModels
 from etna.core.radiation_traps import (
     DEFAULT_TRAP_MODEL,
     capture_availability,
@@ -153,3 +157,60 @@ def test_pulse_cce_is_independent_of_the_generation_amplitude():
     b, _ = pulse_cce(cb, psi, 20.0, 1e18 * G, 1e-9, 1e-8)
     assert 0.0 < a[0] < 1.0
     assert a == pytest.approx(b, rel=1e-10)
+
+
+# ------------------------------------------------------------------ fluence wiring
+def _pulse_kw(**over):
+    kw = dict(
+        collection="pulse",
+        integration_time_s=1.2e-6,
+        models=PhysicsModels(high_field_mobility="ishikawa2025"),
+    )
+    kw.update(over)
+    return kw
+
+
+@pytest.mark.parametrize("name", ["default", "microdosimeter"])
+def test_pristine_pulse_cce_matches_dc(name):
+    cfg = DeviceConfig() if name == "default" else microdosimeter_config()
+    phi = np.array([0.0])
+    for V in (0.0, -2.0, -5.0, -10.0, -20.0, -40.0):
+        dc = run_radiation_damage(cfg, fluences=phi, V_bias=V)
+        pulse = run_radiation_damage(cfg, fluences=phi, V_bias=V, **_pulse_kw())
+        assert pulse.y[0] == pytest.approx(dc.y[0], abs=2e-3), V
+
+
+def test_pulse_mode_after_irradiation_loses_more_than_dc_and_records_itself():
+    cfg, phi = DeviceConfig(), np.array([0.0, 1e14])
+    kw = dict(fluences=phi, V_bias=-40.0, proton_energy_MeV=62.0)
+    dc = run_radiation_damage(cfg, **kw)
+    pulse = run_radiation_damage(cfg, **kw, **_pulse_kw())
+    long = run_radiation_damage(cfg, **kw, **_pulse_kw(integration_time_s=1.0))
+    assert pulse.y[1] < dc.y[1] - 5e-3
+    assert long.y[1] >= pulse.y[1]  # longer integration recovers re-emitted charge
+    assert dc.metadata["collection"] == "dc"
+    assert pulse.metadata["collection"] == "pulse"
+    assert pulse.metadata["integration_time_s"] == 1.2e-6
+    assert pulse.metadata["physics_models"]["high_field_mobility"]["name"] == "ishikawa2025"
+
+
+@pytest.mark.parametrize(
+    "bad, match",
+    [
+        (dict(integration_time_s=None), "integration_time_s"),
+        (dict(models=None), "high-field"),
+        (dict(collection="ac"), "collection"),
+    ],
+)
+def test_pulse_mode_refuses_missing_inputs(bad, match):
+    with pytest.raises(ValueError, match=match):
+        run_radiation_damage(DeviceConfig(), fluences=np.array([1e13]), **_pulse_kw(**bad))
+
+
+def test_pulse_mode_needs_charged_traps_and_dc_takes_no_pulse_options():
+    phi = np.array([1e13])
+    legacy = dataclasses.replace(DeviceConfig(), radiation_traps=False)
+    with pytest.raises(ValueError, match="charged-trap"):
+        run_radiation_damage(legacy, fluences=phi, **_pulse_kw())
+    with pytest.raises(ValueError, match="pulse"):
+        run_radiation_damage(DeviceConfig(), fluences=phi, integration_time_s=1e-6)

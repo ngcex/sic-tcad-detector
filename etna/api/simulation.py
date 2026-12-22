@@ -1696,6 +1696,9 @@ def run_radiation_damage(
     *,
     particle: str = "proton",
     niel_convention: "str | None" = None,
+    collection: str = "dc",
+    integration_time_s: "float | None" = None,
+    models=None,
 ) -> SimResult:
     """Run a CCE-vs-proton-fluence damage sweep and return a SimResult.
 
@@ -1714,6 +1717,10 @@ def run_radiation_damage(
     data/niel/README.md); the calibrated preset is built in the same convention (its
     removal d is re-fitted per convention so the per-proton calibration holds).
     Metadata records "particle", "niel_convention" and "kappa".
+
+    ``collection`` / ``integration_time_s`` / ``models``: as
+    ``etna.core.charge_collection.cce_vs_fluence``. "pulse" = opt-in single-event
+    readout with independent carrier trapping (NOT VALIDATED); default "dc".
 
     Bucket-a config->kwargs adapter over
     `etna.core.charge_collection.cce_vs_fluence`, which builds AND deletes
@@ -1813,6 +1820,9 @@ def run_radiation_damage(
         device_kwargs=kw,
         niel_table=table,
         **extra,
+        collection=collection,
+        integration_time_s=integration_time_s,
+        models=models,
     )
     traps = result.get("radiation_traps")
 
@@ -1854,6 +1864,12 @@ def run_radiation_damage(
             "damage_model": "carrier_removal" if traps is None else "charged_traps",
             "damage_model_label": "" if traps is None else traps.label,
             "damage_model_note": result.get("damage_model_note", ""),
+            "collection": collection,
+            **{
+                k: result[k]
+                for k in ("integration_time_s", "physics_models")
+                if k in result
+            },
             **(
                 {}
                 if traps is None

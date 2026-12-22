@@ -34,6 +34,7 @@ from etna.core.generation_profiles import (
     alpha_generation_profile,
     confine_generation_to_epi,
 )
+from etna.core.physics_models import resolve_models
 from etna.core.sic_material import (
     SiC4H_Parameters,
     mobility_caughey_thomas_T,
@@ -662,8 +663,18 @@ def cce_vs_fluence(
     solver="auto",
     radiation_traps=None,
     niel_table=None,
+    collection="dc",
+    integration_time_s=None,
+    models=None,
 ):
     """Compute CCE vs proton fluence at fixed reverse bias.
+
+    ``collection``: "dc" (default) = steady-state (current-mode) CCE. "pulse" = the
+    charge of a single event read by a charge-sensitive amplifier: independent electron
+    and hole trapping (``pulse_cce``). It needs charged traps with occupancy lifetimes,
+    ``integration_time_s`` (traps re-emitting within it do not lose the carrier) and
+    ``models`` with a high-field mobility set (``PhysicsModels``). NOT VALIDATED: see
+    docs/VV_REPORT.md.
 
     ``niel_table``: hardness table of
     ``etna.core.radiation_damage.hardness_table(particle, convention)`` (e.g. neutrons
@@ -764,6 +775,9 @@ def cce_vs_fluence(
         solver=solver,
         radiation_traps=radiation_traps,
         niel_table=niel_table,
+        collection=collection,
+        integration_time_s=integration_time_s,
+        models=models,
     )[0]
 
 
@@ -1039,17 +1053,13 @@ def _occupancy_taus(ref, dark, trap_model):
     """(tau_n, tau_p) (B,) of the dark trap states with occupancy-weighted capture
     (``RadiationTrapModel.lifetimes == "occupancy"``; radiation_traps.occupancy_lifetimes)
     and the pristine SRH lifetimes at the device T."""
-    from etna.core.radiation_traps import occupancy, occupancy_lifetimes, trap_fields
+    from etna.core.radiation_traps import occupancy_lifetimes
 
     T = float(ref["info"]["T"])
-    n_i = float(ref["info"]["n_i"])
     t0n, t0p = srh_lifetime(T, "electron"), srh_lifetime(T, "hole")
-    st = dark.get("state")
     avg = _epi_average_mask(ref)
     out_n, out_p = [], []
-    for b, F in enumerate(dark["fluences_neq"]):
-        fl = trap_fields(trap_model, F, ref["epi_mask"], T, n_i)
-        f = st.f[b] if st is not None else occupancy(fl, dark["res"].n[b], dark["res"].p[b])
+    for fl, f in _dark_occupancies(ref, dark, trap_model):
         tn, tp = occupancy_lifetimes(
             trap_model, fl, f, avg, T, t0n, t0p, x=ref["x"]
         )
@@ -1058,12 +1068,55 @@ def _occupancy_taus(ref, dark, trap_model):
     return np.array(out_n), np.array(out_p)
 
 
+def _dark_occupancies(ref, dark, trap_model):
+    """(TrapFields, occupancy rows) of each dark trap state of ``dark``."""
+    from etna.core.radiation_traps import occupancy, trap_fields
+
+    T = float(ref["info"]["T"])
+    n_i = float(ref["info"]["n_i"])
+    st = dark.get("state")
+    for b, F in enumerate(dark["fluences_neq"]):
+        fl = trap_fields(trap_model, F, ref["epi_mask"], T, n_i)
+        f = st.f[b] if st is not None else occupancy(fl, dark["res"].n[b], dark["res"].p[b])
+        yield fl, f
+
+
+def _pulse_taus(ref, dark, trap_model, integration_time_s):
+    """Nodal trapping times (N, B) of a pulse readout: 1/tau = 1/tau0 + capture rate of
+    the radiation traps still holding the carrier after ``integration_time_s``.
+
+    tau0 is the minority-carrier lifetime of the region (tau_p on n-type nodes, tau_n
+    on p-type nodes) for BOTH carriers: an assumption (one native centre, sigma_n ~
+    sigma_p)."""
+    from etna.core.radiation_traps import capture_rates
+
+    T = float(ref["info"]["T"])
+    net = dark["donors"][0] - dark["acceptors"][0]
+    tau0 = np.where(net > 0, srh_lifetime(T, "hole"), srh_lifetime(T, "electron"))
+    rates = [
+        capture_rates(trap_model, fl, f, T, integration_time_s)
+        for fl, f in _dark_occupancies(ref, dark, trap_model)
+    ]
+    return tuple(
+        np.array([1.0 / (1.0 / tau0 + r[c]) for r in rates]).T for c in (0, 1)
+    )
+
+
 def _cce_fluence_engine_traps(
-    ref, damaged_list, trap_model, V_bias, alpha_range_cm, generation_rate
+    ref,
+    damaged_list,
+    trap_model,
+    V_bias,
+    alpha_range_cm,
+    generation_rate,
+    pulse=None,
 ):
     """CCE with charged radiation traps: dark trap state at V_bias (self-consistent
     SRH occupancy), trap charge then FROZEN as fixed space charge in the illuminated
-    Gummel solve (etna.core.radiation_traps, point 3). Returns (cce, converged)."""
+    Gummel solve (etna.core.radiation_traps, point 3). Returns (cce, converged).
+
+    ``pulse`` = (integration_time_s, hf): pulse readout instead (``pulse_cce``), with
+    independent carrier trapping and high-field mobility hf."""
     from etna.core.batched.material import Q as Q_ENGINE
     from etna.core.batched.material import edge_mobilities, thermal_voltage
     from etna.core.batched.poisson import PoissonBatch
@@ -1082,12 +1135,21 @@ def _cce_fluence_engine_traps(
     mu_n, mu_p = edge_mobilities(
         donors, acceptors, info["N_A"], info["T"], mobility=info["params"].mobility
     )
+    G = _alpha_generation_values(info, x, alpha_range_cm, generation_rate)
+    if pulse is not None:
+        from etna.core.batched.models_dd import ModelContinuityBatch
+
+        integration_time_s, hf = pulse
+        tau_n, tau_p = _pulse_taus(ref, dark, trap_model, integration_time_s)
+        # the batch lifetimes are unused: pulse_cce takes the nodal trapping times
+        cb = ModelContinuityBatch(frozen, mu_n, mu_p, 1.0, 1.0, hf=hf)
+        cce, ok = pulse_cce(cb, dark["res"].psi, -float(V_bias), G, tau_n, tau_p)
+        return np.clip(cce, 0.0, 1.0), dark["converged"] & ok
     tau_n = np.array([d["tau_n"] for d in damaged_list], dtype=float)
     tau_p = np.array([d["tau_p"] for d in damaged_list], dtype=float)
     if trap_model.lifetimes == "occupancy":
         tau_n, tau_p = _occupancy_taus(ref, dark, trap_model)
     cb = ContinuityBatch(frozen, mu_n, mu_p, tau_n, tau_p)
-    G = _alpha_generation_values(info, x, alpha_range_cm, generation_rate)
     tr = cb.solve(
         dark["res"].psi,
         V_cathode=-float(V_bias),
@@ -1220,6 +1282,9 @@ def _cce_vs_fluence_multi(
     solver="auto",
     radiation_traps=None,
     niel_table=None,
+    collection="dc",
+    integration_time_s=None,
+    models=None,
 ):
     """cce_vs_fluence for several damage-parameter sets on one device and bias.
 
@@ -1245,8 +1310,11 @@ def _cce_vs_fluence_multi(
     trap_model, damage_note = resolve_damage_model(
         radiation_traps, dev_kw, V_bias, solver, niel_table
     )
-    # --- Pristine parameters for compute_damaged_params, at the device T ---
     T_dev = dev_kw.get("T", 300.0)
+    pulse = _pulse_inputs(
+        collection, integration_time_s, models, trap_model, T_dev, dev_kw
+    )
+    # --- Pristine parameters for compute_damaged_params, at the device T ---
     pristine_tau_n = srh_lifetime(T_dev, "electron")
     pristine_tau_p = srh_lifetime(T_dev, "hole")
     ref = _fluence_reference(dev_kw)
@@ -1301,8 +1369,11 @@ def _cce_vs_fluence_multi(
             )
         # a zero-fluence point has no traps: it stays on the legacy engine path, so
         # it is the pristine device exactly (bit-identical to the legacy sweep)
-        pristine = [t for t in todo if t[2]["fluence_neq"] == 0.0]
-        todo = [t for t in todo if t[2]["fluence_neq"] != 0.0]
+        # (pulse mode: zero fluence is solved by the pulse function too)
+        pristine = [
+            t for t in todo if pulse is None and t[2]["fluence_neq"] == 0.0
+        ]
+        todo = [t for t in todo if t not in pristine]
         if todo:
             cce_b, conv_b = _cce_fluence_engine_traps(
                 ref,
@@ -1311,11 +1382,13 @@ def _cce_vs_fluence_multi(
                 V_bias,
                 alpha_range_cm,
                 generation_rate,
+                pulse=pulse,
             )
+            label = "batched+traps" + ("" if pulse is None else "+pulse")
             for (p, i, _), cce, ok in zip(todo, cce_b, conv_b):
                 if ok:
                     cce_values[p, i], valid[p, i] = cce, True
-                    solvers[p][i] = "batched+traps"
+                    solvers[p][i] = label
                 else:
                     cce_values[p, i] = np.nan
                     reasons[p][i] = (
@@ -1359,6 +1432,12 @@ def _cce_vs_fluence_multi(
             cce_values[p, i] = np.nan
             reasons[p][i] = f"solver failure: {type(e).__name__}: {e}"
 
+    pulse_record = {}
+    if pulse is not None:
+        pulse_record = {
+            "integration_time_s": float(integration_time_s),
+            "physics_models": resolve_models(models).describe(dev_kw.get("mobility")),
+        }
     return [
         {
             "fluences": fluence_range,
@@ -1371,9 +1450,37 @@ def _cce_vs_fluence_multi(
             "lifetime_model": lifetime_model,
             "radiation_traps": trap_model,
             "damage_model_note": damage_note,
+            "collection": collection,
+            **pulse_record,
         }
         for p in range(P)
     ]
+
+
+def _pulse_inputs(collection, integration_time_s, models, trap_model, T, dev_kw):
+    """(integration_time_s, hf) of a pulse-mode sweep, None for "dc"; ValueError on an
+    option the mode cannot use or a missing one (nothing is defaulted silently)."""
+    if collection not in ("dc", "pulse"):
+        raise ValueError(f"collection must be 'dc' or 'pulse' (got {collection!r})")
+    if collection == "dc":
+        if integration_time_s is not None or models is not None:
+            raise ValueError("integration_time_s and models need collection='pulse'")
+        return None
+    if trap_model is None or trap_model.lifetimes != "occupancy":
+        raise ValueError(
+            "collection='pulse' needs a charged-trap damage model with occupancy lifetimes"
+        )
+    if integration_time_s is None or not integration_time_s >= 0:
+        raise ValueError("collection='pulse' needs integration_time_s >= 0 (s)")
+    hf = None
+    if models is not None:
+        hf = resolve_models(models).high_field_params(T, dev_kw.get("mobility"))
+    if hf is None:
+        raise ValueError(
+            "collection='pulse' needs models with a high-field mobility set "
+            "(PhysicsModels(high_field_mobility=...)): mu0 E overshoots v_sat"
+        )
+    return float(integration_time_s), hf
 
 
 def resolve_damage_model(
