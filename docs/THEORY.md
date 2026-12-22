@@ -990,8 +990,10 @@ grid, started at 1 keV with the mass-fraction harmonic mean of the elemental NIS
 (`_csda_table`; the same integration reproduces NIST's own Si range to $`<0.1`$ %, tested).
 The residual energy after a depth $`s`$ is read from the inverted range table
 (`residual_energy_MeV`). **Assumption:** Bragg additivity ignores chemical binding and phase;
-the module's error estimate (a few % above 1 MeV for protons, up to ~10 % near the stopping
-maximum) is an unverified literature estimate. Graphite instead of amorphous carbon changes the
+against measured SiC data (IAEA database) the electronic stopping agrees within the stated
+4-10 % errors on average for ⁴He at 0.06-2.42 MeV (3-6 % low at 0.47-0.83 MeV) and protons at
+0.035-0.26 MeV. Above those energies the error (a few % for protons) is an unverified
+literature estimate. Graphite instead of amorphous carbon changes the
 composed SiC stopping by $`\le1`$ % above 1 MeV.
 
 ### 8.3 Alpha particles: the Bragg curve in SiC
@@ -1058,7 +1060,8 @@ exactly, $`F(r_b)-F(r_a)`$, so the total is conserved on any mesh:
   thermalisation length of 4H-SiC is **not known**, so every result that depends on the core
   density is conditional on $`s`$.
 
-**Status:** NIST data and their Bragg composition: **literature data + assumption** (additivity);
+**Status:** NIST data and their Bragg composition: **literature data + assumption** (additivity,
+**validated** at low energy only, 8.2);
 the generation formulas are exact bookkeeping (**verified** by the worked example); the radial
 models are **assumptions** with literature shapes.
 
@@ -1795,7 +1798,7 @@ parameter, model and numerical uncertainty. What exists:
 | parameter: fit | the ± of the calibrated direct removal (data spread over depletion widths) | `etna/core/trap_presets.py` |
 | parameter: bracket | `cce_uncertainty_envelope`: min/max CCE over the 8 corners of $`\times0.5`$/$`\times2`$ on the three introduction rates | `etna/core/radiation_damage.py` |
 | parameter: alternatives | registries of literature sets (mobility, $`v_{\rm sat}`$, $`\alpha`$) whose spread is a model-uncertainty proxy, e.g. the $`V_{BD}`$ spread across impact-ionisation sets | `etna/core/physics_models.py`, USAGE §18 |
-| model: stated | provenance notes with ranges: electron mobility ±8 %, holes $`-35/+0`$ % along c, Auger $`10^{-31}`$-$`2\times10^{-30}`$, EH6/7 $`\sigma_n`$ $`6\times10^{-14}`$-$`2\times10^{-13}`$, $`r_n`$ 1.02-1.20, Bragg additivity a few % (unverified), Hurkx closed form ~30 % in shape | the cited modules |
+| model: stated | provenance notes with ranges: electron mobility ±8 %, holes $`-35/+0`$ % along c, Auger $`10^{-31}`$-$`2\times10^{-30}`$, EH6/7 $`\sigma_n`$ $`6\times10^{-14}`$-$`2\times10^{-13}`$, $`r_n`$ 1.02-1.20, Bragg additivity a few % (checked only below 2.42 MeV for ⁴He and 0.26 MeV for protons, 8.2), Hurkx closed form ~30 % in shape | the cited modules |
 | data | plausibility checks of measurement files (unit mix-ups, impossible values) | `etna/measurements/plausibility.py` |
 
 The dominant uncertainties of the physical predictions are not numerical: the doping profile is

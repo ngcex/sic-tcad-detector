@@ -18,8 +18,13 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 - Registry rows AN-PULSE-HECHT (pulse CCE vs two-carrier Hecht) and AN-SCHOTTKY-TE /
   AN-SCHOTTKY-TE-DEVSIM (Schottky emission current vs the closed form), all VERIFIED.
   `docs/USAGE.md` section 22 gives the size of the neglected image-force lowering.
+- SiC electronic stopping power against measurements (IAEA database extract in
+  `data/validation/iaea_sic_stopping_measured.csv`), registry rows VA-SIC-STOPPING-HE
+  (0.06-2.42 MeV) and VA-SIC-STOPPING-H (0.035-0.26 MeV). Higher energies stay unvalidated.
+- Registry rows EF-GAGGL-PULSE-ALPHA-5E14 / -1E15 (arXiv:2210.08570, the Gsponer diodes with
+  a fast amplifier): the pulse mode fails these too.
 - `docs/VV_REPORT.md` section 6: SiC stopping power against Geant4. Geant4 uses Bragg
-  additivity too, so additivity stays unvalidated.
+  additivity too, so this comparison does not test it.
 - `scripts/geant4_microdosimeter.py` and the optional extra `geant4` (`geant4-pybind`): a
   minimal Geant4 11.5 simulation of the SiC sensitive volume that writes the event CSV of
   `run_microdosimetry`. First Geant4 check of the ETNA sampler (62 MeV protons).

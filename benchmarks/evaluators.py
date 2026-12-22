@@ -310,8 +310,9 @@ def cc_csda_integral_vs_nist_si_alpha():
 def cc_kappa_62mev_independent():
     """SiC -> water linear LET ratio kappa at 62 MeV from etna.core.stopping_power vs an
     independent recomputation from the NIST CSVs (log-log interpolation, Bragg weights
-    0.7004 Si + 0.2996 C amorphous, electronic stopping, rho_SiC 3.21 g/cm3). Checks the table pipeline; the
-    Bragg-additivity approximation itself is NOT validated (data/nist_star/README.md).
+    0.7004 Si + 0.2996 C amorphous, electronic stopping, rho_SiC 3.21 g/cm3). Checks the
+    table pipeline only: no SiC stopping measurement at this energy (VA-SIC-STOPPING-H
+    ends at 0.26 MeV).
     """
     from etna.core import stopping_power as sp
 
@@ -327,6 +328,47 @@ def cc_kappa_62mev_independent():
     sic = 0.7004 * s_el("si") + 0.2996 * s_el("c_amorphous")
     D = s_el("water") * 1.0 / (sic * 3.21)
     return {"S": S, "D": D}
+
+
+# ------------------------------- VALIDATED: SiC stopping power vs measurements
+def measured_sic_stopping(particle):
+    """(E MeV, S MeV cm2/g, stated relative error, dataset id) of the measured electronic
+    stopping of SiC in data/validation (sources and exclusions in the file header)."""
+    import csv
+
+    from etna._paths import data_path
+
+    path = data_path("validation", "iaea_sic_stopping_measured.csv")
+    lines = [s for s in path.read_text(encoding="utf-8").splitlines() if s[0] != "#"]
+    rows = [r for r in csv.DictReader(lines) if r["particle"] == particle]
+    E, S, err = (np.array([float(r[k]) for r in rows]) for k in
+                 ("energy_keV", "S_1e-15_eV_cm2_per_atom", "error_percent"))  # fmt: skip
+    per_g = 6.02214076e23 / 20.048 * 1e-21  # 1e-15 eV cm2/atom -> MeV cm2/g
+    return E * 1e-3, S * per_g, err * 1e-2, np.array([r["ref_id"] for r in rows])
+
+
+def _sic_stopping_vs_measured(particle):
+    """S = rms over the points of (ETNA / measured - 1) / stated error; D = 0. S <= 1
+    means a model error no larger than the stated experimental uncertainty."""
+    from etna.core.stopping_power import sic_mass_stopping
+
+    E, S, u, ref = measured_sic_stopping(particle)
+    dev = sic_mass_stopping(particle, E) / S - 1.0
+    details = {"n_points": len(E), "E_MeV": [float(E.min()), float(E.max())]}
+    for r in sorted(set(ref)):
+        d = dev[ref == r]
+        details[str(r)] = {"mean": float(d.mean()), "rms": float(np.sqrt(np.mean(d**2))),
+                           "min": float(d.min()), "max": float(d.max()),
+                           "stated": float(u[ref == r][0])}  # fmt: skip
+    return {"S": float(np.sqrt(np.mean((dev / u) ** 2))), "D": 0.0, "details": details}
+
+
+def va_sic_stopping_alpha():
+    return _sic_stopping_vs_measured("alpha")
+
+
+def va_sic_stopping_proton():
+    return _sic_stopping_vs_measured("proton")
 
 
 # ------------------------------------------- CALIBRATED: agreement with fit data
@@ -752,6 +794,34 @@ def an_fv2d_coaxial_order():
 
 
 # ------------------------------- radiation damage vs literature (different devices)
+def _cnm_pulse_cce(fluences_neq, V_bias, alpha_range_cm, integration_time_s):
+    """Pulse-mode CCE (independent carrier trapping, ishikawa2025, calibrated kinetic
+    traps) of the neutron-irradiated CNM diode of arXiv:2310.02047 and arXiv:2210.08570:
+    50 um, uniform 1.5e14; fluences in neq/cm2."""
+    from etna import DeviceConfig
+    from etna.api.device import device_kwargs
+    from etna.core.charge_collection import cce_vs_fluence
+    from etna.core.physics_models import PhysicsModels
+    from etna.core.radiation_damage import get_hardness_factor, hardness_table
+
+    g = DeviceConfig(epi_thickness_um=50.0, doping_profile="uniform", N_D=1.5e14)
+    table = hardness_table("neutron", "sic-damage")
+    kappa = get_hardness_factor(1.0, table)
+    kw = device_kwargs(g)
+    r = cce_vs_fluence(
+        [f / kappa for f in fluences_neq], V_bias=V_bias,
+        epi_thickness_cm=kw.pop("epi_thickness_cm"), energy_MeV=1.0,
+        alpha_range_cm=alpha_range_cm, device_kwargs=kw, niel_table=table,
+        radiation_traps=g.radiation_traps, collection="pulse",
+        integration_time_s=integration_time_s,
+        models=PhysicsModels(high_field_mobility="ishikawa2025"),
+    )  # fmt: skip
+    return r["cce_values"]
+
+
+UNIFORM_RANGE_CM = 1.0  # a range far beyond the epi: flat generation
+
+
 def ef_gsponer_pulse_alpha_1e15():
     """Pulse mode (independent carrier trapping, 1.2 us integration, ishikawa2025),
     calibrated kinetic traps, Gsponer diode (50 um, uniform 1.5e14), 1e15 neq neutrons,
@@ -759,30 +829,40 @@ def ef_gsponer_pulse_alpha_1e15():
     The alphas crossed 8 mm of air (section 2.3 of the paper): 241Am, 5.486 MeV at the
     source, 4.765 MeV at the diode (lab/radiation_traps/bench/geant4_stopping.py).
     Details: the uniform-generation value (the paper's 62.4 MeV proton probe)."""
-    from etna import DeviceConfig
-    from etna.api.device import device_kwargs
-    from etna.core.charge_collection import cce_vs_fluence
-    from etna.core.physics_models import PhysicsModels
-    from etna.core.radiation_damage import get_hardness_factor, hardness_table
     from etna.core.stopping_power import csda_range_cm
 
-    g = DeviceConfig(epi_thickness_um=50.0, doping_profile="uniform", N_D=1.5e14)
-    table = hardness_table("neutron", "sic-damage")
-    kappa = get_hardness_factor(1.0, table)
-    kw = device_kwargs(g)
-    epi = kw.pop("epi_thickness_cm")
-    out = {}
     in_air = float(csda_range_cm("alpha", "sic", 4.765))
-    for name, alpha_range in (("alpha", in_air), ("uniform", 1.0)):
-        r = cce_vs_fluence(
-            [1e15 / kappa], V_bias=-1000.0, epi_thickness_cm=epi, energy_MeV=1.0,
-            alpha_range_cm=alpha_range, device_kwargs=kw, niel_table=table,
-            radiation_traps=g.radiation_traps, collection="pulse",
-            integration_time_s=1.2e-6,
-            models=PhysicsModels(high_field_mobility="ishikawa2025"),
-        )  # fmt: skip
-        out[name] = float(r["cce_values"][0])
-    return {"S": out["alpha"], "details": {"uniform": out["uniform"]}}
+    alpha, uniform = (float(_cnm_pulse_cce([1e15], -1000.0, rng, 1.2e-6)[0])
+                      for rng in (in_air, UNIFORM_RANGE_CM))  # fmt: skip
+    return {"S": alpha, "details": {"uniform": uniform}}
+
+
+@lru_cache(maxsize=1)
+def _gaggl():
+    """Model values for Table 1 of Gaggl et al., arXiv:2210.08570: {"alpha", "uniform"}
+    -> CCE at 5e14, 1e15 (1100 V) and 5e15 neq (1000 V, the highest bias reached there),
+    relative to the unirradiated diode at 1100 V as in the paper. Alpha: 3.83 MeV, the
+    paper's GATE most probable energy in the epi (1.4 um Au, 8.5 mm air, passivation and
+    metal); 2 ns: "signals are typically shorter than 2 ns"."""
+    from etna.core.stopping_power import csda_range_cm
+
+    out = {}
+    for name, rng in (("alpha", float(csda_range_cm("alpha", "sic", 3.83))),
+                      ("uniform", UNIFORM_RANGE_CM)):  # fmt: skip
+        ref, *low = _cnm_pulse_cce([0.0, 5e14, 1e15], -1100.0, rng, 2e-9)
+        high = _cnm_pulse_cce([5e15], -1000.0, rng, 2e-9)
+        out[name] = [float(c / ref) for c in (*low, *high)]
+    return out
+
+
+def ef_gaggl_pulse_alpha_5e14():
+    """Alpha CCE at 5e14 neq, 1100 V vs Gaggl Table 1; details: all three fluences."""
+    return {"S": _gaggl()["alpha"][0], "details": _gaggl()}
+
+
+def ef_gaggl_pulse_alpha_1e15():
+    """As above at 1e15 neq."""
+    return {"S": _gaggl()["alpha"][1], "details": _gaggl()}
 
 
 @lru_cache(maxsize=1)

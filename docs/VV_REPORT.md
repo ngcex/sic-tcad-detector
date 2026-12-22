@@ -85,7 +85,7 @@ credibility score (issue #3, open question 5).
 | factor                    | evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | assessment                                                                                                                                                                                       |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Verification**          | 12 analytic-limit and 12 code-to-code registry entries (sections 4 and 5). devsim parity gates across the unit tests. The mesh and time-step studies of section 4                                                                                                                                                                                                                                                                                                                                              | Strong for the numerics inside the boxes. Gaps: no method-of-manufactured-solutions (MMS) test for the 1D Poisson / drift-diffusion solvers; the 1D production mesh is first order (section 4.2) |
-| **Validation**            | One electrostatic fit (CALIBRATED), one leakage bound (CALIBRATED), damage removal fitted to other devices (CALIBRATED). Independent comparisons exist only for the opt-in breakdown library (other diodes) and qualitative damage CCE on other devices. The one device-level comparison that was not fitted, microdosimeter CCE(V), fails (EXPECTED-FAIL)                                                                                                                                                     | **Weak.** No output is validated on the modelled devices                                                                                                                                         |
+| **Validation**            | One electrostatic fit (CALIBRATED), one leakage bound (CALIBRATED), damage removal fitted to other devices (CALIBRATED). Independent comparisons exist only for the opt-in breakdown library (other diodes), the low-energy SiC stopping power (material data) and damage CCE on other devices (which fails). The one device-level comparison that was not fitted, microdosimeter CCE(V), fails (EXPECTED-FAIL)                                                                                                                                                     | **Weak.** No output is validated on the modelled devices                                                                                                                                         |
 | **Input pedigree**        | NIST PSTAR/ASTAR tables with SHA-256 of the raw responses ([data/nist_star/README.md](https://github.com/ngcex/sic-tcad-detector/blob/main/data/nist_star/README.md)). SR-NIEL and NJOY SiC NIEL ([data/niel/README.md](https://github.com/ngcex/sic-tcad-detector/blob/main/data/niel/README.md)). Literature parameter sets labelled primary / secondary ([USAGE §18](USAGE.md#provenance-what-was-opened)). Doping from one digitised C-V figure. Layout dimensions classed DOCUMENTED / MEASURED-FROM-FIGURE / PLACEHOLDER ([deliverables/DIMENSIONS-provenance.md](https://github.com/ngcex/sic-tcad-detector/blob/main/deliverables/DIMENSIONS-provenance.md)) | Mixed. Material data are traceable. Device inputs (doping, lifetimes, area, mask) are inferred or placeholders, so a SIMS profile and mask data are the main missing items (section 7)           |
 | **Results uncertainty**   | Numerical error estimates exist for C, W and CCE (section 4) and for V_BD (`mesh_error_V`). Parameter spreads are documented for impact ionization (about ±20 % between sets), the NIEL convention, the doping inversion (V_fd 2.7 vs 3.9-7.6 V if the bulk is at the documented doping) and τ (17-42 ns band)                                                                                                                                                                                                 | Partial. No propagated input-uncertainty analysis (UQ) of any output                                                                                                                             |
 | **Results robustness**    | Default flips are pinned before and after: the mobility, damage-model and NIEL-convention flips of 2026-10-21 ([lab/README.md](https://github.com/ngcex/sic-tcad-detector/blob/main/lab/README.md)). Sensitivity studies in the lab LOGs                                                                                                                                                                                                                                                                                                                         | Partial. Sensitivities are documented per study, not as a systematic analysis                                                                                                                    |
@@ -105,9 +105,9 @@ credibility score (issue #3, open question 5).
 | Hecht CCE (`run_temperature_sweep(method="hecht")`) | closed form VERIFIED                                                                   | a formula. Drift-diffusion with SRH does not reduce to it away from CCE → 1 (section 4.3)                                                                | AN-HECHT                                                                                                         |
 | dark current                                        | VERIFIED: SRH generation limit; CROSS-CHECKED vs devsim                                | **CALIBRATED**: N_t fitted to the < 18 pA bound at −60 V. Bias and T shape not validated                                                                 | AN-SRH-GEN, CC-DARK-DEVSIM, CA-DARK-60                                                                           |
 | damage: C-V removal                                 | —                                                                                      | **CALIBRATED** to the Radmanovac Table 2 slopes (other devices, 252.7 MeV)                                                                               | CA-RADMANOVAC-ONSEMI                                                                                             |
-| damage: CCE vs fluence                              | engine vs devsim (tests/test_fluence_engine.py)                                        | **EXPECTED-FAIL**: De Napoli-like device (default DC path, loss about 10-20x too small) and Gsponer alpha CCE (opt-in pulse mode). No validated damage-CCE comparison | EF-GSPONER-PULSE-*, EF-DENAPOLI-LOSS-* |
+| damage: CCE vs fluence                              | engine vs devsim (tests/test_fluence_engine.py)                                        | **EXPECTED-FAIL**: De Napoli-like device (default DC path, loss about 10-20x too small) and the irradiated CNM diodes, two alpha-CCE measurements: Gsponer, Gaggl (opt-in pulse mode). No validated damage-CCE comparison | EF-GSPONER-PULSE-*, EF-GAGGL-PULSE-*, EF-DENAPOLI-LOSS-* |
 | breakdown (opt-in library)                          | VERIFIED: uniform-field limit; McIntyre closed forms; DD gain vs McIntyre              | hatakeyama2004 **CALIBRATED** (fitted on those diodes); niwa2015 **VALIDATED** on Hatakeyama's diodes (−6.4 / +5.2 %)                                    | AN-BD-UNIFORM, AN-MCINTYRE-_, CC-AVAL-MCINTYRE, CA-HATAKEYAMA-1E17, VA-NIWA-_                                    |
-| stopping power, κ(E)                                | CROSS-CHECKED: CSDA integral vs NIST, κ pipeline                                       | data (NIST) + **unvalidated** Bragg additivity for SiC                                                                                                   | CC-CSDA-*, CC-KAPPA-62                                                                                           |
+| stopping power, κ(E)                                | CROSS-CHECKED: CSDA integral vs NIST, κ pipeline                                       | data (NIST) + Bragg additivity for SiC: electronic stopping **VALIDATED** for ⁴He 0.06-2.42 MeV and p 0.035-0.26 MeV only; unvalidated above (alphas at 4.8-5.5 MeV, therapeutic protons, κ)                                                                                                   | CC-CSDA-*, CC-KAPPA-62, VA-SIC-STOPPING-*                                                                                           |
 | energy-loss straggling (MC sampler)                 | VERIFIED: Bohr variance (+3.9 %, model form), CSDA mean, Vavilov cumulant              | not compared with a measured spectrum                                                                                                                    | AN-BOHR-VAR, AN-MEAN-DEP, AN-VAVILOV                                                                             |
 | single-ion track, PHD (opt-in)                      | ledgers, energy theorem, dark state vs batched (section 4.4)                           | Fig. 4b tail **CALIBRATED** (τ_scale 0.039); all 7 points **EXPECTED-FAIL**                                                                              | CA-TILTED-TAU-SCALE, EF-TILTED-TRACK-ALL7                                                                        |
 
@@ -234,8 +234,8 @@ Columns:
 - **reference D (u_D)**: D is `computed` when the evaluator computes it (an analytic
   formula or a devsim run).
 - **E recorded**: the comparison error pinned on 2026-10-21 for the non-verification
-  classes (EF-GSPONER-PULSE-ALPHA-1E15: 2026-12-22). For VERIFIED / CROSS-CHECKED the
-  measured E is in `benchmarks/results/`.
+  classes (EF-GSPONER-PULSE-ALPHA-1E15, EF-GAGGL-PULSE-* and VA-SIC-STOPPING-*:
+  2026-12-22). For VERIFIED / CROSS-CHECKED the measured E is in `benchmarks/results/`.
 - **gate**: for CALIBRATED / VALIDATED / EXPECTED-FAIL this is only a regression guard
   on E. It is not an acceptance criterion.
 
@@ -282,11 +282,15 @@ Columns:
 | CA-TILTED-TAU-SCALE | **CALIBRATED** | plasma-lifetime scale tau_scale fitted to the Micro Fig. 4b -20..-50 V tail (2.5D tilted track) | computed | S = 0.039 | regression +-0e+00 (abs) | record |
 | VA-NIWA-3E16 | **VALIDATED** | avalanche V_BD, p+/10 um/n+ at N_D 3e16, niwa2015 set (opt-in) [V] | 805.6 | -0.06444 | regression +-1e-03 (rel) | fast |
 | VA-NIWA-1E17 | **VALIDATED** | avalanche V_BD at N_D 1e17, niwa2015 set (opt-in) [V] | 307.5 | 0.05236 | regression +-1e-03 (rel) | fast |
+| VA-SIC-STOPPING-HE | **VALIDATED** | electronic stopping of SiC for 4He, 0.060-2.42 MeV: rms of (ETNA / measured - 1) / stated error, 54 points | 0 (+-1) | 0.5817 | regression +-1e-03 (abs) | fast |
+| VA-SIC-STOPPING-H | **VALIDATED** | electronic stopping of SiC for protons, 0.035-0.26 MeV: rms of (ETNA / measured - 1) / stated error, 9 points | 0 (+-1) | 0.892 | regression +-1e-03 (abs) | fast |
 | EF-PHOTONS-KNEE | **EXPECTED-FAIL** | rms residual of eps*A/C vs the 13 digitised knee markers (-3.25..-0.25 V) [um] | 0 (+-0.03) | 0.2365 | regression +-1e-02 (abs) | fast |
 | EF-TILTED-ALPHA-RMS | **EXPECTED-FAIL** | rms shape residual, microdosimeter tilted-alpha CCE(V) normalised at -50 V vs Micro Fig. 4b (7 points) | 0 (+-0.0005) | 0.03538 | regression +-2e-03 (abs) | fast |
 | EF-TILTED-ALPHA-0V | **EXPECTED-FAIL** | normalised tilted-alpha CCE at 0 V | 0.9083 (+-0.0005) | 0.08449 | regression +-3e-03 (abs) | fast |
 | EF-TILTED-TRACK-ALL7 | **EXPECTED-FAIL** | chi2 of the best single tau_scale over all 7 Micro Fig. 4b points (2.5D tilted track) | 0 | 371 | regression +-0e+00 (abs) | record |
 | EF-GSPONER-PULSE-ALPHA-1E15 | **EXPECTED-FAIL** | pulse-mode alpha CCE at 1e15 neq, -1000 V, Gsponer diode (50 um, uniform 1.5e14), calibrated kinetic traps | 0.83 (+-0.03) | -0.4922 | regression +-1e-02 (abs) | fast |
+| EF-GAGGL-PULSE-ALPHA-5E14 | **EXPECTED-FAIL** | pulse-mode alpha CCE at 5e14 neq, -1100 V, same CNM diodes read with a fast amplifier, calibrated kinetic traps | 0.64 (+-0.11) | -0.1871 | regression +-1e-02 (abs) | fast |
+| EF-GAGGL-PULSE-ALPHA-1E15 | **EXPECTED-FAIL** | as EF-GAGGL-PULSE-ALPHA-5E14, at 1e15 neq | 0.51 (+-0.1) | -0.2099 | regression +-1e-02 (abs) | fast |
 | EF-DENAPOLI-LOSS-729 | **EXPECTED-FAIL** | relative alpha-CCE loss at 7.29e14 n/cm2 (14 MeV neutrons), 20 um uniform 1e14, -300 V, default damage model | 0.225 | -0.9064 | regression +-2e-02 (rel) | fast |
 | EF-DENAPOLI-LOSS-131 | **EXPECTED-FAIL** | relative alpha-CCE loss at 1.31e14 n/cm2 (14 MeV neutrons), same device and model | 0.07 | -0.9375 | regression +-2e-02 (rel) | fast |
 
@@ -316,7 +320,13 @@ How to read the non-verification rows:
   - The default dosimeter's V_BD (1826-2226 V across the sets) is an extrapolation in
     doping and an upper bound with no edge termination
     ([USAGE §18](USAGE.md#validation-and-calibration-labels)).
-- **Radiation damage** (CA-RADMANOVAC-ONSEMI, EF-GSPONER-PULSE-ALPHA-1E15, EF-DENAPOLI-LOSS-*).
+- **SiC stopping power** (VA-SIC-STOPPING-*). The Bragg-additive table against measured
+  electronic stopping cross sections, not fitted (IAEA database, 2026-12-22). E is the rms
+  of (deviation / stated error of each point); E ≤ 1, tested in
+  `tests/test_stopping_power.py`, means a model error no larger than the experimental one.
+  The stated errors are 4-10 %; ranges and exclusions in section 6, item 6.
+- **Radiation damage** (CA-RADMANOVAC-ONSEMI, EF-GSPONER-PULSE-ALPHA-1E15,
+  EF-GAGGL-PULSE-*, EF-DENAPOLI-LOSS-*).
   - The removal slope is fitted to Radmanovac Table 2 (other devices). The −13 % on the
     onsemi slope is inside its ±0.81 data spread (±14 %).
   - **Gsponer** (arXiv:2310.02047, full text opened 2026-12-22): neutron-irradiated
@@ -368,6 +378,25 @@ How to read the non-verification rows:
       data at 5e15 and 1e16. It also needs a signal induced as 1/W, which the measured
       flat C-V does not support for a semi-insulating undepleted layer, and an EH6/7
       emission that thermal rates exclude. No model change follows from it.
+  - **Gaggl** (arXiv:2210.08570, full text opened 2026-12-22): the same irradiated diodes,
+    ²⁴¹Am alphas, a broad-band transimpedance amplifier (signals < 2 ns). Table 1, highest
+    bias reached (1100 V; 1000 V for alphas at 5e15, model row at 1000 V), against the pulse mode at the paper's 3.83 MeV:
+
+    | neq/cm² | alpha measured | alpha model | UV-TCT measured | uniform model |
+    | ------- | -------------- | ----------- | --------------- | ------------- |
+    | 5e14    | 0.64 ± 0.11    | 0.45        | 0.63 ± 0.03     | 0.69          |
+    | 1e15    | 0.51 ± 0.10    | 0.30        | 0.46 ± 0.03     | 0.56          |
+    | 5e15    | 0.15 ± 0.03    | 0.14        | 0.18 ± 0.02     | 0.25          |
+
+    - The gate (the stated error) was fixed before the run. Two of the three alpha points
+      **fail** it. The 5e15 one is inside, but the uniform value there is not, so it is
+      not support for the model. At 5e14 and 1e15 the measured alpha CCE is not below the
+      UV-TCT one, while the model puts it well below, as for Gsponer.
+    - This does not replace the Gsponer row. The two readings of the same diodes differ:
+      0.51 ± 0.10 here, 0.83 there, at 1e15. Gsponer et al. attribute their higher
+      values to the charge-sensitive amplifier. That the missing part is charge arriving late is a **hypothesis**: the
+      model integrates all the induced charge and has no readout bandwidth, so it cannot
+      test it (2 ns and 1.2 µs give the same CCE).
   - **De Napoli** (Front. Phys. 10 (2022) 898833, opened 2026-10-21): 14 MeV neutrons,
     20 µm / 1e14 Schottky diodes, ²³⁹Pu alphas at 300 V. The measured CCE losses are
     about 7.0 % and 22.5 % at 1.31e14 and 7.29e14 n/cm². The default model (NJOY SiC
@@ -416,8 +445,28 @@ and are not repeated here. Open items for credibility:
    P2.1 (i)). The 1D production mesh is first order (section 4.2).
 5. **No propagated uncertainty (UQ)** on any output. The input spreads are documented
    (section 2) but not pushed through.
-6. **Bragg additivity for SiC stopping power** is unvalidated (no SiC measurement in the
-   repository). κ(E) inherits it.
+6. **Bragg additivity for SiC stopping power** is validated only at low energy
+   (2026-12-22, VA-SIC-STOPPING-*, `data/validation/iaea_sic_stopping_measured.csv`).
+   - *Validated*, within the stated experimental errors (4-10 %) on average, electronic
+     stopping only:
+
+     | ion, energy (MeV) | points | rms deviation / stated error | largest deviation |
+     | ----------------- | ------ | ---------------------------- | ----------------- |
+     | ⁴He, 0.060-2.42   | 54     | 0.58                         | −5.6 % (0.59 MeV) |
+     | p, 0.035-0.26     | 9      | 0.89                         | −13 % (0.26 MeV)  |
+
+   - What is tested is the composed table (NIST elements plus additivity), not the
+     additivity rule on its own.
+   - *Local bias:* near the alpha maximum (0.47-0.83 MeV) ETNA is 3-6 % low against both
+     datasets there; 7 points are outside their 4 %. Elsewhere it is within 3.5 %.
+   - *The proton evidence is weak:* 9 points, one of them 2.2 stated errors away.
+   - *Not validated:* alphas above 2.42 MeV, including the 4.8-5.5 MeV of the detector
+     sources; protons above 0.26 MeV, including therapeutic ones, hence κ(E) as used;
+     ranges; nuclear stopping.
+   - *Excluded:* the SRIM rows of the database (a model), and Janson et al. 2004 (H and D,
+     1.3-30.3 keV/u). The latter are extracted from implant ranges, not measured energy
+     loss, and H and D differ by 22 % at the same velocity against a stated 6 %. ETNA does
+     not agree with them (up to +20 % for H, +43 % for D).
    - *Geant4 comparison* (11.5, option4, 2026-12-22,
      `lab/radiation_traps/bench/geant4_stopping.py`): it does **not** test additivity.
      Geant4 has no `G4_SILICON_CARBIDE` material. For protons and alphas in SiC built from its

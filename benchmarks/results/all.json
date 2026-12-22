@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T17:38:35+0100",
+ "generated": "2026-12-22T18:57:23+0100",
  "environment": {
   "python": "3.13.18",
   "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
@@ -11,7 +11,7 @@
   "devsim": "2.10.0",
   "uv_lock_sha256": "b855101a889ff9e1"
  },
- "wall_s": 9.95,
+ "wall_s": 27.04,
  "n_failed": 0,
  "rows": [
   {
@@ -34,7 +34,7 @@
     "V_bi": 2.959854209477456,
     "V": -40.0
    },
-   "runtime_s": 0.273
+   "runtime_s": 0.482
   },
   {
    "id": "AN-MS-ND",
@@ -74,7 +74,7 @@
    "details": {
     "V_fd_no_kT": 6.426227402555222
    },
-   "runtime_s": 0.007
+   "runtime_s": 0.011
   },
   {
    "id": "AN-MCINTYRE-AB",
@@ -95,7 +95,7 @@
    "details": {
     "I_n": 0.4999999999999992
    },
-   "runtime_s": 0.007
+   "runtime_s": 0.011
   },
   {
    "id": "AN-MCINTYRE-N",
@@ -133,7 +133,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.023
+   "runtime_s": 0.043
   },
   {
    "id": "AN-HECHT",
@@ -175,7 +175,7 @@
     "uniform_generation": 0.41107815210026316,
     "uniform_generation_hecht": 0.41136245506968333
    },
-   "runtime_s": 0.012
+   "runtime_s": 0.021
   },
   {
    "id": "AN-SCHOTTKY-TE",
@@ -198,7 +198,7 @@
     "v_R_over_v_D": 0.03575627903414969,
     "J_generation": 2.778557146052387e-10
    },
-   "runtime_s": 0.006
+   "runtime_s": 0.009
   },
   {
    "id": "AN-SCHOTTKY-TE-DEVSIM",
@@ -221,7 +221,7 @@
     "v_R_over_v_D": 0.03575627903414969,
     "J_generation": 2.77855714605239e-10
    },
-   "runtime_s": 0.071
+   "runtime_s": 0.127
   },
   {
    "id": "AN-SRH-GEN",
@@ -242,7 +242,7 @@
    "details": {
     "ratio_to_naive_qniW_2tau": 0.8980083419497596
    },
-   "runtime_s": 0.003
+   "runtime_s": 0.005
   },
   {
    "id": "AN-BOHR-VAR",
@@ -261,7 +261,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.014
+   "runtime_s": 0.027
   },
   {
    "id": "AN-MEAN-DEP",
@@ -299,7 +299,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.651
+   "runtime_s": 1.343
   },
   {
    "id": "AN-FV2D-ORDER",
@@ -325,7 +325,7 @@
     ],
     "geometric_mesh_error_V": 8.881784197001252e-16
    },
-   "runtime_s": 0.01
+   "runtime_s": 0.019
   },
   {
    "id": "CC-CV-DEVSIM",
@@ -347,7 +347,7 @@
     "max_rel_dC": 3.955111849140991e-08,
     "max_rel_dW": 8.881784197001252e-16
    },
-   "runtime_s": 0.817
+   "runtime_s": 1.552
   },
   {
    "id": "CC-CCE-DEVSIM",
@@ -373,7 +373,7 @@
      0.9998467478974488
     ]
    },
-   "runtime_s": 0.178
+   "runtime_s": 0.34
   },
   {
    "id": "CC-DARK-DEVSIM",
@@ -401,7 +401,7 @@
      2.4872344065363266e-11
     ]
    },
-   "runtime_s": 0.13
+   "runtime_s": 0.244
   },
   {
    "id": "CC-E2D-PSI",
@@ -422,7 +422,7 @@
    "details": {
     "max_rel_dE": 7.650546356301557e-15
    },
-   "runtime_s": 0.827
+   "runtime_s": 1.502
   },
   {
    "id": "CC-FV2D-MESA",
@@ -441,7 +441,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.092
+   "runtime_s": 0.187
   },
   {
    "id": "CC-FV2D-E2D",
@@ -460,7 +460,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.249
+   "runtime_s": 0.437
   },
   {
    "id": "CC-AVAL-MCINTYRE",
@@ -483,7 +483,7 @@
     "M": 34.486325277508335,
     "V": 2203.522991057647
    },
-   "runtime_s": 0.065
+   "runtime_s": 0.181
   },
   {
    "id": "CC-CSDA-P62",
@@ -502,7 +502,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.005
+   "runtime_s": 0.01
   },
   {
    "id": "CC-CSDA-A55",
@@ -521,7 +521,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.005
+   "runtime_s": 0.009
   },
   {
    "id": "CC-KAPPA-62",
@@ -559,7 +559,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 3.642
+   "runtime_s": 7.213
   },
   {
    "id": "CC-FV2D-GUARD-RING",
@@ -578,7 +578,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.759
+   "runtime_s": 1.363
   },
   {
    "id": "CA-PHOTONS-PLATEAU",
@@ -600,7 +600,7 @@
     "n_points": 208,
     "max_abs_um": 0.0361303388288583
    },
-   "runtime_s": 0.034
+   "runtime_s": 0.042
   },
   {
    "id": "CA-W-LABEL-0",
@@ -619,7 +619,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.211
+   "runtime_s": 0.338
   },
   {
    "id": "CA-W-LABEL-10",
@@ -678,7 +678,7 @@
    "details": {
     "N_t": 1355575000000.0
    },
-   "runtime_s": 0.005
+   "runtime_s": 0.009
   },
   {
    "id": "CA-RADMANOVAC-ONSEMI",
@@ -697,7 +697,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.963
+   "runtime_s": 2.626
   },
   {
    "id": "CA-HATAKEYAMA-1E17",
@@ -716,7 +716,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.029
+   "runtime_s": 0.052
   },
   {
    "id": "CA-BRUZZI-W40-MATCHED",
@@ -738,7 +738,7 @@
     "W_at_minus40_um": 4.330311583842153,
     "V_bi_pn": 2.9318857589384497
    },
-   "runtime_s": 0.014
+   "runtime_s": 0.026
   },
   {
    "id": "CA-BRUZZI-W40-RAW",
@@ -757,7 +757,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.013
+   "runtime_s": 0.024
   },
   {
    "id": "CA-TILTED-TAU-SCALE",
@@ -795,7 +795,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.027
+   "runtime_s": 0.043
   },
   {
    "id": "VA-NIWA-1E17",
@@ -814,7 +814,92 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.025
+   "runtime_s": 0.048
+  },
+  {
+   "id": "VA-SIC-STOPPING-HE",
+   "status": "VALIDATED",
+   "quantity": "electronic stopping of SiC for 4He, 0.060-2.42 MeV: rms of (ETNA / measured - 1) / stated error, 54 points",
+   "unit": "",
+   "metric": "abs",
+   "tolerance": 0.001,
+   "speed": "fast",
+   "reference_source": "Zhang & Weber, APL 83 (2003) 1665 (25 points, 4 %); Zhang et al., NIM B 261 (2007) 1180 (22, 4 %); Ntemou et al., Radiat. Phys. Chem. 194 (2022) 110033 (7, 6 %); values and errors from the IAEA database (Montanari et al., NIM B 551 (2024) 165336)",
+   "u_D": 1.0,
+   "golden_E": 0.58174,
+   "S": 0.581741482700955,
+   "D": 0.0,
+   "E": 0.581741482700955,
+   "ok": true,
+   "verdict": "ok (regression)",
+   "details": {
+    "n_points": 54,
+    "E_MeV": [
+     0.05973156,
+     2.42
+    ],
+    "Nte2022": {
+     "mean": 0.0026082007744236174,
+     "rms": 0.0209932894202246,
+     "min": -0.03037479762240891,
+     "max": 0.03145486763480809,
+     "stated": 0.06
+    },
+    "ZJ2007": {
+     "mean": -0.014561325382135696,
+     "rms": 0.027549206141609526,
+     "min": -0.05628641073026164,
+     "max": 0.029025313228731697,
+     "stated": 0.04
+    },
+    "Zha2003c": {
+     "mean": -0.0073909989506194184,
+     "rms": 0.02113910537664721,
+     "min": -0.05123533566163152,
+     "max": 0.014862150444857614,
+     "stated": 0.04
+    }
+   },
+   "runtime_s": 0.001
+  },
+  {
+   "id": "VA-SIC-STOPPING-H",
+   "status": "VALIDATED",
+   "quantity": "electronic stopping of SiC for protons, 0.035-0.26 MeV: rms of (ETNA / measured - 1) / stated error, 9 points",
+   "unit": "",
+   "metric": "abs",
+   "tolerance": 0.001,
+   "speed": "fast",
+   "reference_source": "Linnarsson et al., NIM B 332 (2014) 130 (4 points, 10 %); Ntemou et al., Radiat. Phys. Chem. 194 (2022) 110033 (5, 6 %); values and errors from the IAEA database (Montanari et al., NIM B 551 (2024) 165336)",
+   "u_D": 1.0,
+   "golden_E": 0.89197,
+   "S": 0.891965121773373,
+   "D": 0.0,
+   "E": 0.891965121773373,
+   "ok": true,
+   "verdict": "ok (regression)",
+   "details": {
+    "n_points": 9,
+    "E_MeV": [
+     0.0352,
+     0.2603688
+    ],
+    "Lns2014": {
+     "mean": 0.0380903576735194,
+     "rms": 0.05611896247490871,
+     "min": -0.0192028462701902,
+     "max": 0.08465875771172571,
+     "stated": 0.1
+    },
+    "Nte2022": {
+     "mean": -0.006521087083224675,
+     "rms": 0.06518044334794813,
+     "min": -0.13169436330465678,
+     "max": 0.0498883365010625,
+     "stated": 0.06
+    }
+   },
+   "runtime_s": 0.0
   },
   {
    "id": "EF-PHOTONS-KNEE",
@@ -835,7 +920,7 @@
    "details": {
     "n_points": 13
    },
-   "runtime_s": 0.002
+   "runtime_s": 0.005
   },
   {
    "id": "EF-TILTED-ALPHA-RMS",
@@ -856,7 +941,7 @@
    "details": {
     "model_at_0V": 0.9927941045544816
    },
-   "runtime_s": 0.032
+   "runtime_s": 0.059
   },
   {
    "id": "EF-TILTED-ALPHA-0V",
@@ -915,7 +1000,67 @@
    "details": {
     "uniform": 0.5565296853991822
    },
-   "runtime_s": 0.592
+   "runtime_s": 1.681
+  },
+  {
+   "id": "EF-GAGGL-PULSE-ALPHA-5E14",
+   "status": "EXPECTED-FAIL",
+   "quantity": "pulse-mode alpha CCE at 5e14 neq, -1100 V, same CNM diodes read with a fast amplifier, calibrated kinetic traps",
+   "unit": "",
+   "metric": "abs",
+   "tolerance": 0.01,
+   "speed": "fast",
+   "reference_source": "Gaggl et al., arXiv:2210.08570 Table 1 (opened 2026-12-22): 241Am behind 1.4 um Au and 8.5 mm air, broad-band transimpedance amplifier; highest bias, 1100 V (Fig. 6)",
+   "u_D": 0.11,
+   "golden_E": -0.18707,
+   "S": 0.4529301589752433,
+   "D": 0.64,
+   "E": -0.1870698410247567,
+   "ok": true,
+   "verdict": "ok (regression)",
+   "details": {
+    "alpha": [
+     0.4529301589752433,
+     0.30009923253639725,
+     0.13546927294502936
+    ],
+    "uniform": [
+     0.6916196252211246,
+     0.5591550392266758,
+     0.2545818026593566
+    ]
+   },
+   "runtime_s": 6.635
+  },
+  {
+   "id": "EF-GAGGL-PULSE-ALPHA-1E15",
+   "status": "EXPECTED-FAIL",
+   "quantity": "as EF-GAGGL-PULSE-ALPHA-5E14, at 1e15 neq",
+   "unit": "",
+   "metric": "abs",
+   "tolerance": 0.01,
+   "speed": "fast",
+   "reference_source": "Gaggl et al., arXiv:2210.08570 Table 1 (as EF-GAGGL-PULSE-ALPHA-5E14)",
+   "u_D": 0.1,
+   "golden_E": -0.2099,
+   "S": 0.30009923253639725,
+   "D": 0.51,
+   "E": -0.20990076746360276,
+   "ok": true,
+   "verdict": "ok (regression)",
+   "details": {
+    "alpha": [
+     0.4529301589752433,
+     0.30009923253639725,
+     0.13546927294502936
+    ],
+    "uniform": [
+     0.6916196252211246,
+     0.5591550392266758,
+     0.2545818026593566
+    ]
+   },
+   "runtime_s": 0.0
   },
   {
    "id": "EF-DENAPOLI-LOSS-729",
@@ -936,7 +1081,7 @@
    "details": {
     "kappa_neq_per_n": 1.5353288004329284
    },
-   "runtime_s": 0.137
+   "runtime_s": 0.275
   },
   {
    "id": "EF-DENAPOLI-LOSS-131",

@@ -346,7 +346,7 @@ tolerance = 1e-6
 speed = "fast"
 evaluator = "benchmarks.evaluators:cc_kappa_62mev_independent"
 reference = { source = "NIST PSTAR Si, C (amorphous), water; Bragg additivity 0.7004 Si + 0.2996 C, rho_SiC 3.21 g/cm3" }
-provenance = "checks the table pipeline only. The Bragg-additivity approximation for SiC is NOT validated (no SiC stopping measurement in the repo; a 'few percent' literature estimate is marked UNVERIFIED in data/nist_star/README.md). tests/test_stopping_power.py::TestKappa pins 0.378 at 62 MeV"
+provenance = "checks the table pipeline only. Bragg additivity for SiC is NOT validated at this energy (VA-SIC-STOPPING-H ends at 0.26 MeV). tests/test_stopping_power.py::TestKappa pins 0.378 at 62 MeV"
 
 [[benchmark]]
 id = "CC-CV-DEVSIM-DEEP"
@@ -543,6 +543,34 @@ reference = { value = 307.47, source = "Hatakeyama et al., APL 85, 1380 (2004)" 
 provenance = "as VA-NIWA-3E16; the spread over the five sets (about +-20 %) is the real model uncertainty"
 domain = "as VA-NIWA-3E16"
 
+[[benchmark]]
+id = "VA-SIC-STOPPING-HE"
+quantity = "electronic stopping of SiC for 4He, 0.060-2.42 MeV: rms of (ETNA / measured - 1) / stated error, 54 points"
+method = "etna.core.stopping_power.sic_mass_stopping (Bragg additivity of NIST ASTAR Si + amorphous C) vs data/validation/iaea_sic_stopping_measured.csv"
+status = "VALIDATED"
+metric = "abs"
+tolerance = 1e-3
+golden_E = 0.58174
+speed = "fast"
+evaluator = "benchmarks.evaluators:va_sic_stopping_alpha"
+reference = { value = 0.0, uncertainty = 1.0, source = "Zhang & Weber, APL 83 (2003) 1665 (25 points, 4 %); Zhang et al., NIM B 261 (2007) 1180 (22, 4 %); Ntemou et al., Radiat. Phys. Chem. 194 (2022) 110033 (7, 6 %); values and errors from the IAEA database (Montanari et al., NIM B 551 (2024) 165336)" }
+provenance = "recorded 2026-12-22. S <= 1 is a model error no larger than the stated experimental error; that acceptance (tests/test_stopping_power.py::TestMeasuredSiC) uses the stated errors only, but was written after the deviations had been seen. ETNA is 3-6 % LOW near the maximum (0.47-0.83 MeV, same sign in both datasets there, 7 points outside their 4 % error) and within 3.5 % elsewhere. Nothing was fitted"
+domain = "4He 0.060-2.42 MeV, electronic stopping only. NOT covered: alphas above 2.42 MeV (4.8-5.5 MeV at the entrance of a detector), ranges, kappa"
+
+[[benchmark]]
+id = "VA-SIC-STOPPING-H"
+quantity = "electronic stopping of SiC for protons, 0.035-0.26 MeV: rms of (ETNA / measured - 1) / stated error, 9 points"
+method = "as VA-SIC-STOPPING-HE, NIST PSTAR"
+status = "VALIDATED"
+metric = "abs"
+tolerance = 1e-3
+golden_E = 0.89197
+speed = "fast"
+evaluator = "benchmarks.evaluators:va_sic_stopping_proton"
+reference = { value = 0.0, uncertainty = 1.0, source = "Linnarsson et al., NIM B 332 (2014) 130 (4 points, 10 %); Ntemou et al., Radiat. Phys. Chem. 194 (2022) 110033 (5, 6 %); values and errors from the IAEA database (Montanari et al., NIM B 551 (2024) 165336)" }
+provenance = "as VA-SIC-STOPPING-HE. Weak: 9 points, and one (Ntemou, 0.260 MeV) is off by -13 %, 2.2 stated errors; the rms of that dataset alone (6.5 %) exceeds its 6 %. Excluded: Janson et al., JAP 96 (2004) 164 (<= 30.3 keV/u), derived from implant ranges and with H and D 22 % apart at equal velocity; ETNA is up to 20 % (H) and 43 % (D) above it"
+domain = "protons 0.035-0.26 MeV, electronic stopping only. NOT covered: therapeutic protons (62-150 MeV), kappa, protons below 35 keV"
+
 # ================================================ EXPECTED-FAIL (documented disagreements)
 [[benchmark]]
 id = "EF-PHOTONS-KNEE"
@@ -616,6 +644,36 @@ evaluator = "benchmarks.evaluators:ef_gsponer_pulse_alpha_1e15"
 reference = { value = 0.83, uncertainty = 0.03, source = "Gsponer et al., arXiv:2310.02047 Fig. 3, reverse 1000 V, 1e15 neq, read off the figure (opened 2026-12-22); 1.2 us shaping CSA" }
 provenance = "the measured alpha CCE is well above the 62.4 MeV proton CCE (Fig. 4: about 0.49), the model gives alpha 0.34 and uniform generation 0.56, the opposite order. Electrons are trapped too fast (empty EH4, sigma_n from Burin Table I) and holes too slowly, but no pair of trapping times in a uniform field fits all the alpha and proton data (lab/radiation_traps/notes/LOG.md section 7). Not tuned. Input corrected 2026-12-22: the paper (section 2.3) measured in air at 8 mm from a 239Pu/241Am/244Cm source; NIST ASTAR gives 4.765 MeV at the diode for 241Am, Geant4 transport 4.765 with the same stopping data and 4.769 with per-element data (LOG.md section 8). The former entry used 5.486 MeV (S 0.3709, E -0.4591)"
 domain = "normal incidence, no source window, metal or passivation loss; the 1e15 reverse points do not separate the isotopes: 239Pu / 244Cm would give 0.322 / 0.354; figure read-off"
+
+[[benchmark]]
+id = "EF-GAGGL-PULSE-ALPHA-5E14"
+quantity = "pulse-mode alpha CCE at 5e14 neq, -1100 V, same CNM diodes read with a fast amplifier, calibrated kinetic traps"
+method = "cce_vs_fluence(collection='pulse', integration_time_s=2e-9, ishikawa2025), 1 MeV neutrons, relative to the unirradiated diode; 3.83 MeV alpha (the paper's GATE most probable energy in the epi), range 11.02 um"
+status = "EXPECTED-FAIL"
+metric = "abs"
+tolerance = 0.01
+golden_E = -0.18707
+fail_threshold = 0.11
+speed = "fast"
+evaluator = "benchmarks.evaluators:ef_gaggl_pulse_alpha_5e14"
+reference = { value = 0.64, uncertainty = 0.11, source = "Gaggl et al., arXiv:2210.08570 Table 1 (opened 2026-12-22): 241Am behind 1.4 um Au and 8.5 mm air, broad-band transimpedance amplifier; highest bias, 1100 V (Fig. 6)" }
+provenance = "bias, energy, integration time and the gate (|E| > stated error = fail) were fixed before the run. A second reading of the diodes of EF-GSPONER-PULSE-ALPHA-1E15, not a replacement of it. The model order is reversed here too: alpha 0.45 / 0.30 / 0.14 and uniform 0.69 / 0.56 / 0.25 at 5e14 / 1e15 / 5e15, measured alpha 0.64 / 0.51 / 0.15 and UV-TCT 0.63 / 0.46 / 0.18 (lab/radiation_traps/notes/LOG.md section 10). Not tuned"
+domain = "normal incidence, most probable energy only. The paper quotes a penetration of 12-17 um; with those ranges the CCE is 0.46-0.51, still outside the error. integration_time_s only weights trap re-emission: the model does not describe the readout bandwidth"
+
+[[benchmark]]
+id = "EF-GAGGL-PULSE-ALPHA-1E15"
+quantity = "as EF-GAGGL-PULSE-ALPHA-5E14, at 1e15 neq"
+method = "as EF-GAGGL-PULSE-ALPHA-5E14"
+status = "EXPECTED-FAIL"
+metric = "abs"
+tolerance = 0.01
+golden_E = -0.20990
+fail_threshold = 0.10
+speed = "fast"
+evaluator = "benchmarks.evaluators:ef_gaggl_pulse_alpha_1e15"
+reference = { value = 0.51, uncertainty = 0.10, source = "Gaggl et al., arXiv:2210.08570 Table 1 (as EF-GAGGL-PULSE-ALPHA-5E14)" }
+provenance = "as EF-GAGGL-PULSE-ALPHA-5E14"
+domain = "as EF-GAGGL-PULSE-ALPHA-5E14; 0.31-0.36 with ranges of 12-17 um"
 
 [[benchmark]]
 id = "EF-DENAPOLI-LOSS-729"

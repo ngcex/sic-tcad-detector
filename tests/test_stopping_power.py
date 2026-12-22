@@ -165,3 +165,38 @@ class TestAlphaBraggCurve:
         assert E[0] == pytest.approx(5.486, rel=1e-6)
         assert np.all(np.diff(E) <= 0)
         assert np.all(E[d > R * 1.001] == 0.0)
+
+
+class TestMeasuredSiC:
+    """Bragg-additive SiC vs measured electronic stopping (IAEA database extract,
+    data/validation/iaea_sic_stopping_measured.csv)."""
+
+    def test_vendored_points(self):
+        from benchmarks.evaluators import measured_sic_stopping
+
+        counts = {}
+        for particle, lo, hi in (("alpha", 0.0597, 2.4201), ("proton", 0.035, 0.2604)):
+            E, S, u, ref = measured_sic_stopping(particle)
+            assert np.all((E >= lo) & (E <= hi))
+            assert np.all((u >= 0.04) & (u <= 0.10))
+            counts[particle] = {r: int(np.sum(ref == r)) for r in sorted(set(ref))}
+        # no SRIM2013 (a model) and no Js2004 (range-derived, <= 30.3 keV/u) rows
+        assert counts == {
+            "alpha": {"Nte2022": 7, "ZJ2007": 22, "Zha2003c": 25},
+            "proton": {"Lns2014": 4, "Nte2022": 5},
+        }
+
+    def test_unit_conversion_matches_the_database(self):
+        """2.42 MeV He (Zha2003c): the IAEA table's own conversion, MeV cm2/mg."""
+        from benchmarks.evaluators import measured_sic_stopping
+
+        E, S, _, _ = measured_sic_stopping("alpha")
+        assert S[np.argmax(E)] == pytest.approx(1019.708028846362, rel=5e-4)
+
+    @pytest.mark.parametrize("particle", ["alpha", "proton"])
+    def test_agreement_within_the_stated_experimental_uncertainty(self, particle):
+        """Acceptance: rms of deviation / stated error (per point, 4-10 %) <= 1. The
+        bound comes from the experiments; the registry pins the value itself."""
+        from benchmarks.evaluators import _sic_stopping_vs_measured
+
+        assert _sic_stopping_vs_measured(particle)["S"] <= 1.0

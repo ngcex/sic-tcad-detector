@@ -36,10 +36,11 @@ S_total` (MeV cm2/g), `csda_range`, `projected_range` (g/cm2), `detour_factor`.
 
 4H-SiC is composed in `etna/core/stopping_power.py` by **Bragg additivity**
 `(S/rho)_SiC = 0.7004 (S/rho)_Si + 0.2996 (S/rho)_C` (amorphous carbon by default).
-This ignores chemical binding/phase effects. Order of magnitude of the error (an
-UNVERIFIED literature estimate, not computed or checked in this repo): a few percent
-for protons above ~1 MeV, up to ~10% near the stopping maximum (protons < ~0.3 MeV,
-alphas < ~2 MeV).
+This ignores chemical binding/phase effects. Against measured SiC electronic stopping
+(`data/validation/iaea_sic_stopping_measured.csv`, stated errors 4-10%): 4He 0.06-2.42 MeV
+within 3.5%, except 3-6% low at 0.47-0.83 MeV; protons 0.035-0.26 MeV within 9%, except
+one point at -13%. Above those energies there is no SiC measurement in this repo: "a few
+percent for protons above ~1 MeV" is an UNVERIFIED literature estimate.
 Graphite instead of amorphous carbon changes SiC stopping by <= 1% above 1 MeV.
 A SRIM-2013 or ICRU-73/90 SiC table would be the natural cross-check (not done).
 

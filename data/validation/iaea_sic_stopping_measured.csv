@@ -1,0 +1,82 @@
+# Measured ELECTRONIC stopping cross sections of SiC for protons and 4He, extracted from the
+# IAEA electronic stopping power database (https://nds.iaea.org/stopping/download/tuples,
+# StoppingPower.csv, target SiC; downloaded 2026-12-22, SHA-256 of the zip
+# 0813d4137aa571eb8d8d48e96ed7ca3dd2b7ef10e510d627e7d01029379ba01b). Database paper:
+# Montanari et al., Nucl. Instrum. Methods B 551 (2024) 165336. Values and errors are the
+# database's; the original papers were not opened (the APL 2003 and JAP 2004 abstracts were).
+#   Zha2003c  Zhang, Weber, Appl. Phys. Lett. 83 (2003) 1665, doi:10.1063/1.1604473
+#   ZJ2007    Zhang et al., Nucl. Instrum. Methods B 261 (2007) 1180, doi:10.1016/j.nimb.2007.04.276
+#   Lns2014   Linnarsson et al., Nucl. Instrum. Methods B 332 (2014) 130, doi:10.1016/j.nimb.2014.02.045
+#   Nte2022   Ntemou et al., Radiat. Phys. Chem. 194 (2022) 110033, doi:10.1016/j.radphyschem.2022.110033
+# EXCLUDED, not measurements: the SRIM2013 rows of the database (a model).
+# EXCLUDED, H and D of Janson et al., J. Appl. Phys. 96 (2004) 164, doi:10.1063/1.1737810
+# (1.3-30.3 keV/u): not an energy-loss measurement (extracted from the mean projected ranges of
+# implants), and at 30.3 keV/u H and D differ by 22 % at the same velocity, against a stated 6 %.
+# ETNA does NOT agree with them: -6 to +20 % (H), -9 to +43 % (D). Nothing is validated there.
+# energy_keV: kinetic energy of the ion (the database labels the proton rows keV/u).
+# S: 1e-15 eV cm2 per atom (mean atom of SiC, 20.048 g/mol). error_percent: stated by the
+# database, per point; coverage factor not given.
+particle,energy_keV,S_1e-15_eV_cm2_per_atom,error_percent,ref_id
+alpha,59.73156,26.6407,6,Nte2022
+alpha,81.44138,30.63495,6,Nte2022
+alpha,100.8848,33.66299,6,Nte2022
+alpha,150.14947,38.8824,6,Nte2022
+alpha,202.36233,43.4085,6,Nte2022
+alpha,252.3088,46.96845,6,Nte2022
+alpha,301.4912,49.97593,6,Nte2022
+alpha,126.111,36.8783,4,ZJ2007
+alpha,161.515,40.1311,4,ZJ2007
+alpha,200.484,43.2481,4,ZJ2007
+alpha,253.663,46.7712,4,ZJ2007
+alpha,306.864,49.8876,4,ZJ2007
+alpha,381.441,52.4604,4,ZJ2007
+alpha,473.85,54.2188,4,ZJ2007
+alpha,591.222,54.8912,4,ZJ2007
+alpha,694.471,53.5301,4,ZJ2007
+alpha,811.937,52.4396,4,ZJ2007
+alpha,915.223,50.4005,4,ZJ2007
+alpha,1022.016,49.3105,4,ZJ2007
+alpha,1111.026,48.0858,4,ZJ2007
+alpha,1182.248,46.8619,4,ZJ2007
+alpha,1285.497,45.5008,4,ZJ2007
+alpha,1388.761,43.8686,4,ZJ2007
+alpha,1506.213,43.0492,4,ZJ2007
+alpha,1591.688,41.4178,4,ZJ2007
+alpha,1691.307,41.413,4,ZJ2007
+alpha,1773.238,39.5106,4,ZJ2007
+alpha,1851.489,39.9136,4,ZJ2007
+alpha,1915.645,37.7408,4,ZJ2007
+alpha,516,54.263,4,Zha2003c
+alpha,592,54.596,4,Zha2003c
+alpha,676,53.597,4,Zha2003c
+alpha,756,52.598,4,Zha2003c
+alpha,828,51.6,4,Zha2003c
+alpha,912,50.268,4,Zha2003c
+alpha,988,49.269,4,Zha2003c
+alpha,1060,47.938,4,Zha2003c
+alpha,1140,46.939,4,Zha2003c
+alpha,1220,45.607,4,Zha2003c
+alpha,1310,44.609,4,Zha2003c
+alpha,1390,43.61,4,Zha2003c
+alpha,1470,42.611,4,Zha2003c
+alpha,1550,41.945,4,Zha2003c
+alpha,1630,40.947,4,Zha2003c
+alpha,1700,39.948,4,Zha2003c
+alpha,1780,38.949,4,Zha2003c
+alpha,1870,38.284,4,Zha2003c
+alpha,1940,37.618,4,Zha2003c
+alpha,2020,36.952,4,Zha2003c
+alpha,2100,36.286,4,Zha2003c
+alpha,2190,35.953,4,Zha2003c
+alpha,2270,34.955,4,Zha2003c
+alpha,2340,34.289,4,Zha2003c
+alpha,2420,33.956,4,Zha2003c
+proton,35.2,16.719,10,Lns2014
+proton,70.5,18.478,10,Lns2014
+proton,70.5,20.136,10,Lns2014
+proton,120,17.724,10,Lns2014
+proton,59.50123,18.7875,6,Nte2022
+proton,100.6409,18.8066,6,Nte2022
+proton,149.6321,16.2157,6,Nte2022
+proton,180.2059,15.4749,6,Nte2022
+proton,260.3688,15.2217,6,Nte2022

@@ -177,3 +177,34 @@ lower still with its barrier).
 `compute_single_defect_params` only derives an effective sigma from the
 `RadiationDamageParams` rows. Lab-only trial levels (EH4 6e-14, EH5 5e-15 / 5e-14) are
 in no preset.
+
+## 10. Pulse mode vs Gaggl, the same diodes with a fast amplifier (2026-12-22)
+
+Gaggl et al., arXiv:2210.08570, full text opened. Benchmarks EF-GAGGL-PULSE-ALPHA-5E14 /
+-1E15; every number below but the sensitivities is in their `details`
+(`uv run python -m benchmarks --only EF-GAGGL-PULSE-ALPHA-1E15 --out /tmp/b`).
+
+- **From the paper.** 241Am behind 1.4 um of Au, 8.5 mm of air, passivation and metal
+  included in GATE: most probable energy in the epi 3.83 MeV, penetration 12-17 um.
+  Broad-band transimpedance amplifier, signals < 2 ns. CCE relative to the unirradiated
+  diode. Table 1 holds the highest values: 1100 V, but 1000 V for the alphas at 5e15
+  (breakdown of the readout board). The last row prints as 15 ± 3 and 18 ± 2 with a
+  superscript 1 (text extraction gives "31" and "21"); no footnote text is printed.
+- **Fixed before the run.** 3.83 MeV, range 11.02 um (our CSDA; shorter than the paper's
+  12-17 um), 2 ns, those biases, gate = the stated error.
+
+  | neq  | alpha measured | alpha model | UV-TCT measured | uniform model |
+  | ---- | -------------- | ----------- | --------------- | ------------- |
+  | 5e14 | 0.64 ± 0.11    | 0.453       | 0.63 ± 0.03     | 0.692         |
+  | 1e15 | 0.51 ± 0.10    | 0.300       | 0.46 ± 0.03     | 0.559         |
+  | 5e15 | 0.15 ± 0.03    | 0.135       | 0.18 ± 0.02     | 0.255         |
+
+- **Result: fails** at 5e14 and 1e15; 5e15 is inside for alphas only. The alpha / uniform
+  order is wrong at the first two, as in section 7.
+- **Sensitivity.** Range 12 / 17 um: alpha 0.46 / 0.51, 0.31 / 0.36, 0.14 / 0.17: the
+  verdict of each point is unchanged. 1.2 us instead of 2 ns: no change (< 2e-5).
+  `integration_time_s` only weights trap re-emission; all the induced charge is counted.
+- **Against Gsponer.** At 1e15 the two readouts give 0.51 (here) and 0.83. Gsponer et al.
+  (section 3.2) attribute their higher values to the charge-sensitive amplifier. That the
+  difference is late-arriving charge is a hypothesis; the model has no readout bandwidth
+  and cannot test it.

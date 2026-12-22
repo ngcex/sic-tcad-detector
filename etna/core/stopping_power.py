@@ -14,10 +14,11 @@ NIST has no SiC table. 4H-SiC is composed here by **Bragg additivity** of the
 elemental mass stopping powers, ``(S/rho)_SiC = w_Si (S/rho)_Si + w_C (S/rho)_C``
 (w_Si = 0.7004, w_C = 0.2996). Caveats, stated rather than corrected:
 
-- Bragg additivity ignores chemical-binding and phase effects (error sizes below are
-  an UNVERIFIED literature estimate, not checked in this repo). For protons above
-  ~1 MeV the error is usually a few percent or less; near the stopping-power maximum
-  (protons < ~0.3 MeV, alphas < ~2 MeV) it can reach ~10%.
+- Bragg additivity ignores chemical-binding and phase effects. Measured SiC electronic
+  stopping (4He 0.06-2.42 MeV, protons 0.035-0.26 MeV) agrees within its stated 4-10%
+  errors on average, with a local 3-6% deficit at 0.47-0.83 MeV for 4He (benchmarks
+  VA-SIC-STOPPING-*). Above those energies nothing is checked in this repo: "a few
+  percent for protons above ~1 MeV" is an UNVERIFIED literature estimate.
 - The carbon component is NIST "amorphous carbon" by default. Graphite instead
   changes the composed SiC stopping by <= 1% above 1 MeV (alphas: ~3% at 0.5 MeV).
 - The SiC CSDA range is computed by integrating 1/S_tot of the composed table (the
