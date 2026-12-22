@@ -540,7 +540,8 @@ def cv_at_fluence(
         frozen). NOTE: the two models disagree on the compensation fluence; the
         legacy default is kept for reproducibility.
         On this path ``depletion_widths`` is the capacitance-equivalent width eps A/C,
-        not the n/N_D = 0.5 edge.
+        not the n/N_D = 0.5 edge. It solves the semi-insulating epi too: it ignores
+        ``phi_crit_threshold`` and never returns None.
 
     Returns
     -------

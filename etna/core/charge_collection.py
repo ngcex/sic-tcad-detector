@@ -1146,6 +1146,7 @@ def _cce_fluence_engine_traps(
         # the batch lifetimes are unused: pulse_cce takes the nodal trapping times
         cb = ModelContinuityBatch(frozen, mu_n, mu_p, 1.0, 1.0, hf=hf)
         cce, ok = pulse_cce(cb, dark["res"].psi, -float(V_bias), G, tau_n, tau_p)
+        ok = ok & (cce <= 1.0 + 1e-6)  # above 1: wrong weighting field, not a result
         return np.clip(cce, 0.0, 1.0), dark["converged"] & ok
     tau_n = np.array([d["tau_n"] for d in damaged_list], dtype=float)
     tau_p = np.array([d["tau_p"] for d in damaged_list], dtype=float)
@@ -1372,10 +1373,9 @@ def _cce_vs_fluence_multi(
         # a zero-fluence point has no traps: it stays on the legacy engine path, so
         # it is the pristine device exactly (bit-identical to the legacy sweep)
         # (pulse mode: zero fluence is solved by the pulse function too)
-        pristine = [
-            t for t in todo if pulse is None and t[2]["fluence_neq"] == 0.0
-        ]
-        todo = [t for t in todo if t not in pristine]
+        is_pristine = lambda t: pulse is None and t[2]["fluence_neq"] == 0.0
+        pristine = [t for t in todo if is_pristine(t)]
+        todo = [t for t in todo if not is_pristine(t)]
         if todo:
             cce_b, conv_b = _cce_fluence_engine_traps(
                 ref,

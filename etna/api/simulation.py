@@ -2736,7 +2736,9 @@ def run_microdosimetry(
     cce_interp, fano, enc_electrons, threshold_keV, seed
         Opt-in detector response per EVENT (``etna.core.mc_response.pulse_heights``,
         LET = energy / sv_thickness_um): CCE(LET), pair statistics, electronic noise
-        (rms e-) and the threshold on the measured SiC energy. Defaults: the ideal
+        (rms e-) and the threshold on the measured SiC energy. With any of them set,
+        events measuring <= threshold_keV (including zero-energy ones) are dropped and
+        counted in ``response["n_below_threshold"]``. Defaults: the ideal
         detector (the spectrum of the deposited energies).
     kappa_table, kappa_constant, particle_energy_MeV
         Opt-in SiC -> water conversion of y

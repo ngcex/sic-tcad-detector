@@ -525,7 +525,8 @@ def capture_rates(model, fields, f, T, integration_time_s=None):
     ``integration_time_s`` t (pulse readout): a carrier caught by a level that re-emits
     it within t is not lost, so each level is weighted by exp(-e t), e_n = sigma_n v_n
     n1, e_p = r sigma_n v_n p1 (the convention of ``trap_diagnostics``). None or 0:
-    every capture counts."""
+    every capture counts. Two-level (negative-U) traps: each row re-emits with its own
+    single-electron rate (valid at low injection)."""
     from etna.core.sic_material import SiC4H_Parameters
 
     prm = SiC4H_Parameters()

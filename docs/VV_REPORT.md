@@ -322,8 +322,9 @@ How to read the non-verification rows:
     about 7.0 % and 22.5 % at 1.31e14 and 7.29e14 n/cm². The default model (NJOY SiC
     NIEL, `particle="neutron"`) gives 0.44 % and 2.1 %, about 10x less loss. That path
     is the steady-state limit, while the measurement is a pulse one. The opt-in pulse
-    mode gives 7.0 % and 27 %; this is **not** a validation, because the same model and
-    trap table fail the Gsponer alpha data.
+    mode gives 7.0 % and 27.4 % (the second just outside the 18-27 % band fixed before
+    the run); this is **not** a validation, and the same model and trap table fail the
+    Gsponer alpha data.
   - Before the 2026-10-21 default flip, the lab bench (si-neq convention, steady traps,
     fluence read directly as neq) gave about 10 % at 7.3e14. That is the basis of
     USAGE's "same decade". **That statement no longer holds for the default model**
