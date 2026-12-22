@@ -177,3 +177,20 @@ def test_sidebar_schottky_anode_is_opt_in():
     at.run()
     assert "device_config" not in at.session_state
     assert "n+ layer" in at.session_state["device_config_error"]
+
+
+def test_schottky_with_a_p_plus_preset_says_to_untick_it():
+    """The p+ thickness field is hidden for Schottky: do not ask the user to edit it."""
+    from streamlit.testing.v1 import AppTest
+
+    def side():
+        from app.components.device_sidebar import render_device_sidebar
+
+        render_device_sidebar()
+
+    at = AppTest.from_function(side, default_timeout=60)
+    at.run()
+    at.selectbox(key="cfg_anode").set_value("schottky").run()
+    next(c for c in at.checkbox if "previous calibrated" in c.label).check().run()
+    (error,) = [e.value for e in at.error]
+    assert "untick" in error and "p+ anode thickness" not in error

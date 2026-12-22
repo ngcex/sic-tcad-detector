@@ -115,7 +115,7 @@ def render() -> None:
         "≈ 0.38-0.43 × y_SiC."
     )
 
-    cfg = require_config()
+    cfg = require_config(schottky=True)  # the device stack does not enter
 
     uploaded = st.file_uploader("Upload MC events CSV", type=["csv"], key="micro_csv")
     st.caption(

@@ -403,8 +403,8 @@ def test_app_pages_of_p_plus_only_facades_stop_on_a_schottky_device(module):
 
 
 def test_only_the_implemented_app_pages_opt_in_to_the_schottky_anode():
-    """Only the pages of the implemented facades (and Home, which prints the config)
-    opt in to a Schottky config; require_config stops every other page."""
+    """Only the pages of the implemented facades (plus Home, which prints the config,
+    and Microdosimetry, which does not use the device) opt in to a Schottky config."""
     import pathlib
 
     opted_in = {
@@ -412,4 +412,32 @@ def test_only_the_implemented_app_pages_opt_in_to_the_schottky_anode():
         for path in pathlib.Path("app/workflows").glob("*.py")
         if "require_config(schottky=True)" in path.read_text()
     }
-    assert opted_in == {"cv", "cce", "field_map", "dark_current", "home"}
+    assert opted_in == {
+        "cv", "cce", "field_map", "dark_current", "home", "microdosimetry",
+    }  # fmt: skip
+
+
+def _schottky_page(name):
+    from streamlit.testing.v1 import AppTest
+
+    def page(name):
+        import importlib
+
+        importlib.import_module(f"app.workflows.{name}").render()
+
+    at = AppTest.from_function(page, args=(name,), default_timeout=60)
+    at.session_state["device_config"] = etna.schottky_config(1.32)
+    at.run()
+    assert not at.exception
+    return at
+
+
+def test_microdosimetry_page_is_not_blocked_by_the_anode():
+    """The spectrum does not use the device stack."""
+    at = _schottky_page("microdosimetry")
+    assert any(b.label == "Run simulation" for b in at.button)
+
+
+def test_dark_current_page_says_the_leakage_is_a_lower_bound():
+    at = _schottky_page("dark_current")
+    assert any("lower bound" in w.value for w in at.warning)

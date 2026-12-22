@@ -63,6 +63,11 @@ def render() -> None:
     )
 
     cfg = require_config(schottky=True)
+    if cfg.anode == "schottky":
+        st.warning(
+            "Schottky anode: the leakage is a lower bound (no image-force barrier "
+            "lowering and no tunnelling)."
+        )
 
     if cfg.half_width_um is not None:
         st.warning("This workflow is 1D-only. Set Dimensionality to 1D in the sidebar.")

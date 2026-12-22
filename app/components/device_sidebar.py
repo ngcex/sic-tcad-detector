@@ -471,6 +471,12 @@ def render_device_sidebar() -> None:
         # refuses to run (page_utils.require_config) until the value is fixed.
         st.session_state.pop("device_config", None)
         msg = humanize_config_error(str(e).removeprefix("Invalid DeviceConfig: "))
+        if anode == "schottky" and (legacy_on or nplus_cal_on):
+            # the field the validator names is hidden for a Schottky anode
+            msg = (
+                "the historical and previous calibrated presets are p+ devices: untick "
+                "them, or set 'Anode contact' to p+."
+            )
         st.session_state["device_config_error"] = msg
         st.sidebar.error(f"Invalid device configuration: {msg}")
         return

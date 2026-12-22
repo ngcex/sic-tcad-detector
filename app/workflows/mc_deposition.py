@@ -346,7 +346,7 @@ def _allpix(p):
             if snippet:
                 st.code(str(snippet), language="ini")
             st.caption(
-                "E in V/cm (points to the p+ side in the depleted epi), doping in 1/cm³ "
+                "E in V/cm (points to the anode side in the depleted epi), doping in 1/cm³ "
                 "(n positive), planar-pad weighting potential z/t. Allpix has no SiC "
                 "mobility model (use constant / custom). Known open issue #19: the maps "
                 "span the whole stack but the snippet sets no field_depth / doping_depth, "
