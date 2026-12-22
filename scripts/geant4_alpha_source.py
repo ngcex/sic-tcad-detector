@@ -27,7 +27,7 @@ from collections import Counter
 
 import geant4_pybind as g4
 import numpy as np
-from geant4_microdosimeter import compound, place, run_beam
+from geant4_microdosimeter import compound, initialize, place
 
 from etna.core.sic_material import SiC4H_Parameters
 
@@ -195,7 +195,8 @@ def simulate(args):
 
     half_xy = (diameter + width) / 2 + MARGIN
     stack = Stack(slabs, half_xy, args.depth_bin_um * g4.um)
-    run_beam(stack, "QGSP_BIC", make_actions, args.seed, args.events)
+    run, *_users = initialize(stack, "QGSP_BIC", make_actions, args.seed)
+    run.BeamOn(args.events)
     return *made, edges
 
 

@@ -111,12 +111,11 @@ HADRONIC = {
 
 class Physics(g4.G4VModularPhysicsList):
     """The constructors of QGSP_BIC, with option4 instead of the standard EM physics and
-    the inelastic hadron physics ``hadronic`` (a key of HADRONIC)."""
+    the inelastic hadron physics ``hadronic`` (a key of HADRONIC, or None: EM only)."""
 
     def __init__(self, hadronic):
         super().__init__()
-        for constructor in (
-            g4.G4EmStandardPhysics_option4,
+        nuclear = hadronic and (
             g4.G4EmExtraPhysics,
             g4.G4DecayPhysics,
             g4.G4HadronElasticPhysics,
@@ -124,6 +123,10 @@ class Physics(g4.G4VModularPhysicsList):
             g4.G4StoppingPhysics,
             g4.G4IonPhysics,
             g4.G4NeutronTrackingCut,
+        )
+        for constructor in (
+            g4.G4EmStandardPhysics_option4,
+            *(nuclear or ()),
             g4.G4StepLimiterPhysics,  # applies the G4UserLimits of the SV
         ):
             self.RegisterPhysics(constructor())
@@ -156,9 +159,19 @@ class Actions(g4.G4VUserActionInitialization):
         self.SetUserAction(self.beam)
 
 
-def run_beam(detector, hadronic, make_actions, seed, events, commands=()):
-    """One Geant4 run (one per process). ``make_actions`` is called once the particles
-    exist; ``commands`` are UI commands applied before the initialisation."""
+def beam_actions(particle, energy, beam_half, beam_z):
+    """``Actions`` of a parallel beam; call it once the particles exist."""
+    definition = g4.G4ParticleTable.GetParticleTable().FindParticle(particle)
+    if definition is None:
+        raise SystemExit(f"Geant4 has no particle named {particle!r}")
+    return Actions((definition, energy, beam_half, beam_z))
+
+
+def initialize(detector, hadronic, make_actions, seed, commands=()):
+    """Initialized run manager (one per process), with the user objects the caller must
+    keep alive until ``BeamOn`` is over. ``make_actions`` is called once the particles
+    exist; ``commands`` are UI commands applied before the initialisation, because
+    SetDefaultCutValue() in Python is reset by Initialize()."""
     g4.G4Random.setTheSeed(seed)
     run = g4.G4RunManagerFactory.CreateRunManager(g4.G4RunManagerType.SerialOnly)
     run.SetUserInitialization(detector)
@@ -167,28 +180,24 @@ def run_beam(detector, hadronic, make_actions, seed, events, commands=()):
     physics.ConstructParticle()
     actions = make_actions()
     run.SetUserInitialization(actions)
-
     for command in ("/process/em/verbose 0", "/process/had/verbose 0", *commands):
         g4.G4UImanager.GetUIpointer().ApplyCommand(command)
     run.Initialize()
-    run.BeamOn(events)
+    return run, physics, actions
 
 
 def simulate(args, writer):
     width, thickness = args.sv_width_um * g4.um, args.sv_thickness_um * g4.um
     surround = args.surround_um * g4.um
+    detector = Detector(width, thickness, surround, writer)
 
     def make_actions():
-        particle = g4.G4ParticleTable.GetParticleTable().FindParticle(args.particle)
-        if particle is None:
-            raise SystemExit(f"Geant4 has no particle named {args.particle!r}")
         energy = args.energy_MeV * g4.MeV
-        return Actions((particle, energy, width / 2 + surround, -surround))
+        return beam_actions(args.particle, energy, width / 2 + surround, -surround)
 
-    # the UI command, because SetDefaultCutValue() in Python is reset by Initialize()
     cut = f"/run/setCut {CUT_FRACTION * min(width, thickness) / g4.um} um"
-    detector = Detector(width, thickness, surround, writer)
-    run_beam(detector, args.hadronic, make_actions, args.seed, args.events, [cut])
+    run, *_users = initialize(detector, args.hadronic, make_actions, args.seed, [cut])
+    run.BeamOn(args.events)
 
 
 def parse_args():
