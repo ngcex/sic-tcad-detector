@@ -518,6 +518,29 @@ def capture_availability(fields, f):
     return lo, up
 
 
+def capture_rates(model, fields, f, T, integration_time_s=None):
+    """Per node (N,) capture rates (1/s) of free electrons and holes by the traps of
+    ``model`` at occupancy rows f: sum_k N_k sigma_k v_th e_avail,k.
+
+    ``integration_time_s`` t (pulse readout): a carrier caught by a level that re-emits
+    it within t is not lost, so each level is weighted by exp(-e t), e_n = sigma_n v_n
+    n1, e_p = r sigma_n v_n p1 (the convention of ``trap_diagnostics``). None or 0:
+    every capture counts."""
+    from etna.core.sic_material import SiC4H_Parameters
+
+    prm = SiC4H_Parameters()
+    vn, vp = _vth(T, prm.m_e_dos), _vth(T, prm.m_h_dos)
+    rows = level_table(model)
+    sn = np.array([r["sigma_n"] for r in rows])[:, None]
+    sp = np.array([r["sigma_p"] for r in rows])[:, None]
+    lo, up = capture_availability(fields, f)
+    if integration_time_s:
+        t = float(integration_time_s)
+        lo = lo * np.exp(-sn * vn * fields.n1 * t)
+        up = up * np.exp(-fields.r * sn * vn * fields.p1 * t)
+    return (fields.N_t * sn * vn * lo).sum(axis=0), (fields.N_t * sp * vp * up).sum(axis=0)
+
+
 def occupancy_lifetimes(model, fields, f, mask, T, tau0_n, tau0_p, x=None):
     """(tau_n, tau_p) (s) of one device with OCCUPANCY-weighted capture by the traps of
     ``model``: 1/tau_n = 1/tau0_n + <sum_k N_k sigma_n,k v_n e_avail,k>, 1/tau_p
@@ -535,17 +558,9 @@ def occupancy_lifetimes(model, fields, f, mask, T, tau0_n, tau0_p, x=None):
     rate of a uniform carrier density) is the consistent scalar; a tau(x) field is not
     implemented. ``x=None`` (or one node): the plain node mean, which depends on the
     mesh grading (the default path before 2026-10-21, issue #13)."""
-    from etna.core.sic_material import SiC4H_Parameters
-
-    prm = SiC4H_Parameters()
-    vn, vp = _vth(T, prm.m_e_dos), _vth(T, prm.m_h_dos)
-    rows = level_table(model)
-    sn = np.array([r["sigma_n"] for r in rows])[:, None]
-    sp = np.array([r["sigma_p"] for r in rows])[:, None]
-    lo, up = capture_availability(fields, f)
+    rate_n, rate_p = capture_rates(model, fields, f, T)
     m = np.asarray(mask, dtype=bool)
-    rate_n = (fields.N_t * sn * vn * lo).sum(axis=0)[m]
-    rate_p = (fields.N_t * sp * vp * up).sum(axis=0)[m]
+    rate_n, rate_p = rate_n[m], rate_p[m]
     if x is None or m.sum() < 2:
         rn, rp = rate_n.mean(), rate_p.mean()
     else:
