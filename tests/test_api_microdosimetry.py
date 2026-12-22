@@ -179,3 +179,47 @@ def test_particle_energy_without_a_kappa_source_is_refused():
     _, csv = _events(10)
     with pytest.raises(ValueError, match="kappa"):
         _run(csv, particle_energy_MeV=62.0)
+
+
+# ------------------------------------------------- normal chord, standard errors
+def test_normal_chord_is_the_thickness():
+    """A beam along the thickness: l_bar = t, whatever the footprint."""
+    _, csv = _events()
+    slab = _run(csv, chord_model="slab")
+    got = _run(csv, chord_model="normal", sv_width_um=100.0, sv_depth_um=250.0)
+    assert got.metadata["l_bar_um"] == 10.0
+    assert got.metadata["chord_model"] == "normal"
+    # twice the slab value (l_bar = 2 t), to the log-bin resolution
+    assert got.metadata["y_F"] == pytest.approx(2 * slab.metadata["y_F"], rel=2e-3)
+
+
+def test_standard_errors_are_those_of_the_event_moments():
+    from etna.core.mc_response import lineal_moments
+
+    e, csv = _events()
+    md = _run(csv, chord_model="normal").metadata
+    want = lineal_moments(e, 10.0)
+    assert md["se_y_F"] == pytest.approx(want["se_y_F"], rel=1e-9)
+    assert md["se_y_D"] == pytest.approx(want["se_y_D"], rel=1e-9)
+    # they follow the events of the spectrum: response, threshold and kappa included
+    cut = _run(csv, chord_model="normal", threshold_keV=50.0, kappa_constant=0.4).metadata
+    want = lineal_moments(0.4 * e[e > 50.0], 10.0)
+    assert cut["se_y_D"] == pytest.approx(want["se_y_D"], rel=1e-9)
+
+
+def test_rare_high_energy_events_are_counted_with_their_share_of_y_D():
+    e = np.r_[np.full(998, 20.0), 2000.0, 3000.0, 0.0]
+    csv = "event_id,x,y,z,edep\n" + "".join(f"{i},0,0,0,{v}\n" for i, v in enumerate(e))
+    md = _run(csv).metadata
+    assert md["n_high_y"] == 2  # y > 10 y_F, i.e. above 250 keV
+    assert md["high_y_share_of_y_D"] == pytest.approx(1.3e7 / np.sum(e**2), rel=1e-9)
+    _, uniform = _events()
+    md = _run(uniform).metadata
+    assert (md["n_high_y"], md["high_y_share_of_y_D"]) == (0, 0.0)
+
+
+def test_events_outside_the_bins_do_not_enter_the_standard_errors():
+    csv = "event_id,x,y,z,edep\n0,0,0,0,100\n1,0,0,0,100\n2,0,0,0,1e9\n"
+    md = _run(csv).metadata
+    assert md["n_out_of_range"] == 1
+    assert md["se_y_F"] == 0.0 and md["n_high_y"] == 0

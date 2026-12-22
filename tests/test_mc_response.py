@@ -115,3 +115,12 @@ def test_pulse_heights_cce_table_and_let_modes():
             mr.pulse_heights(e, c, **bad)
     with pytest.raises(ValueError):
         mr.pulse_heights(-e, c)
+
+
+def test_chord_model_l_bar():
+    sv = (100.0, 200.0, 10.0)
+    assert mr.chord_model_l_bar_um("cauchy", sv) == pytest.approx(8e5 / 46e3)
+    assert mr.chord_model_l_bar_um("slab", sv) == 20.0
+    assert mr.chord_model_l_bar_um("normal", sv) == 10.0
+    with pytest.raises(ValueError, match="chord_model"):
+        mr.chord_model_l_bar_um("isotropic", sv)

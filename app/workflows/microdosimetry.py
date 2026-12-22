@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import math
 
 import pandas as pd
 import streamlit as st
@@ -92,6 +93,12 @@ def _response() -> dict:
     return kw
 
 
+def _with_se(md: dict, key: str) -> str:
+    """The mean ± its standard error; the mean alone without one (a single event)."""
+    se = md.get(f"se_{key}", math.nan)
+    return f"{md[key]:.2f}" + ("" if math.isnan(se) else f" ± {se:.2g}")
+
+
 def render() -> None:
     st.title("Microdosimetry")
     st.caption(
@@ -105,8 +112,11 @@ def render() -> None:
         "(geometry-only).\n"
         "- **Mean chord:** 'cauchy' (default) l̄ = 4V/S of the finite box "
         "width × thickness × depth (depth = width); 'slab' the infinite-slab limit "
-        "2 × thickness. Both are means for isotropic irradiation; for a normally "
-        "incident beam the chord is the thickness itself.\n"
+        "2 × thickness, both for isotropic irradiation; 'normal' l̄ = thickness, for a "
+        "beam along the thickness (the Geant4 files of "
+        "scripts/geant4_microdosimeter.py).\n"
+        "- **Uncertainty:** ± is the standard error over the events of the spectrum. "
+        "It covers the event statistics only, not the physics of the Monte Carlo.\n"
         "- **y is in SiC:** no tissue conversion is applied. The SiC → water "
         "lineal-energy factor is the LET ratio κ = L_water / L_SiC (NIST PSTAR, SiC by "
         "Bragg additivity; "
@@ -145,17 +155,19 @@ def render() -> None:
         help=(
             "Enters the mean chord length: Cauchy's l̄ = 4V/S of the finite box "
             "width × thickness × depth, with depth = width here (square footprint; "
-            "run_microdosimetry takes a separate sv_depth_um). 100 µm (DESIGN-2's SV) "
+            "run_microdosimetry takes a separate sv_depth_um); 'slab' and 'normal' do "
+            "not use it. 100 µm (DESIGN-2's SV) "
             "× 10 µm gives l̄ = 16.67 µm (slab limit 2 × thickness = 20 µm)."
         ),
     )
     chord_model = st.selectbox(
         "Mean chord model",
-        ["cauchy", "slab"],
+        ["cauchy", "slab", "normal"],
         index=0,
         key="micro_chord",
         help="cauchy: l̄ = 4V/S of the finite box (default). slab: l̄ = 2 × thickness "
-        "(the infinite-slab limit, the value used before 2026-10-20).",
+        "(the infinite-slab limit, the value used before 2026-10-20). Both assume "
+        "isotropic irradiation. normal: l̄ = thickness, a beam along the thickness.",
     )
     with st.expander("Detector response (opt-in)"):
         response = _response()
@@ -212,17 +224,26 @@ def render() -> None:
             None, None, st.session_state.get("microdosimetry_inputs"), inputs
         )
         st.plotly_chart(build_microdosimetry_figure(result))
-        l_bar = result.metadata.get("l_bar_um")
+        md = result.metadata
+        l_bar = md.get("l_bar_um")
         st.caption(
-            f"y_F = {result.metadata['y_F']:.2f} keV/µm    "
-            f"y_D = {result.metadata['y_D']:.2f} keV/µm "
+            f"y_F = {_with_se(md, 'y_F')} keV/µm    "
+            f"y_D = {_with_se(md, 'y_D')} keV/µm "
             + (
                 "(water)"
-                if "particle_energy_MeV" in result.metadata.get("response", {})
+                if "particle_energy_MeV" in md.get("response", {})
                 else "(in SiC)"
             )
             + ("" if l_bar is None else f"    l̄ = {float(l_bar):.2f} µm")
         )
+        if "n_high_y" in md:
+            st.caption(
+                f"{md['n_high_y']} event(s) above 10 × y_F, carrying "
+                f"{100 * md['high_y_share_of_y_D']:.0f} % of y_D. When a handful of "
+                "events dominates y_D, its standard error is itself unreliable: it is "
+                "estimated from those few events, and a file that by chance has none "
+                "gives a low y_D with a small error. Compare files with different seeds."
+            )
         st.download_button(
             "Download CSV",
             data=to_csv_bytes(result),

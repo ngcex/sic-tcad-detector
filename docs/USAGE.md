@@ -1337,8 +1337,9 @@ rebuild_let_tables.py`, notebook-16 keywords, about 12 min each with 6 workers, 
 Pure data pipeline (no devsim). It reads Monte Carlo per-step depositions from a CSV
 (columns `event_id, x, y, z, edep`; edep in keV, positions in cm) and returns the lineal
 energy spectrum: `x` is y (keV/µm), `y` is y·d(y). Metadata holds `y_F`, `y_D`, `f_y`,
-`l_bar_um` (mean chord length), `chord_model` and `sv_dimensions_um` (width, depth,
-thickness). `config` is carried for provenance only. `mc_csv_path` may be
+`l_bar_um` (mean chord length), `chord_model`, `sv_dimensions_um` (width, depth,
+thickness) and the statistics described below (`se_y_F`, `se_y_D`, `n_high_y`,
+`high_y_share_of_y_D`). `config` is carried for provenance only. `mc_csv_path` may be
 a path or a file-like object (e.g. `io.BytesIO`). It raises `ValueError` for non-positive or
 non-finite sensitive-volume dimensions, an unknown `chord_model`, a CSV with no events,
 non-finite or negative `edep`, or no event depositing energy. f(y), y_F and y_D are over
@@ -1351,7 +1352,8 @@ Cauchy's l̄ = 4V/S of the finite box w × d × t (`sv_depth_um=None` means a sq
 d = w), so the width matters: 16.67 µm for DESIGN-2's 100 × 100 × 10 µm SV (the new default
 width; it was 150 µm), 17.65 µm for 150 × 150 × 10 µm. `chord_model="slab"` gives the
 infinite-slab limit l̄ = 2t (20 µm, the value used before 2026-10-20). Both assume isotropic
-irradiation; for a normally incident beam the chord is t, which neither gives. The Cauchy
+irradiation. `chord_model="normal"` gives l̄ = t (10 µm) for a beam along the thickness, the
+geometry of the Geant4 files below. The Cauchy
 value raises y (and y_F, y_D) by 2t/l̄ = 1.2 for the default SV relative to the slab value.
 
 ```python
@@ -1362,6 +1364,16 @@ print(round(float(r.metadata["y_F"]), 2), round(float(r.metadata["y_D"]), 2), ro
 s = run_microdosimetry(DeviceConfig(), "data/synthetic_mc_events.csv", chord_model="slab")
 print(round(float(s.metadata["y_F"]), 2), round(float(s.metadata["y_D"]), 2), s.metadata["l_bar_um"])  # 17.23 53.22 20.0
 ```
+
+Statistics: `se_y_F` and `se_y_D` are the standard errors of the means over the events in
+f(y) (`mc_response.lineal_moments`, delta method; event statistics only). `n_high_y` counts
+the events with y > 10 y_F and `high_y_share_of_y_D` is their share of Σy², the numerator
+of y_D. The threshold is relative, so it does not depend on the chord or on a constant κ;
+for 62 MeV protons in 10 µm it is about 280 keV, twice the largest energy a proton can give
+to one electron (139 keV), so the events above it are almost all nuclear. **When a handful of events
+carries much of y_D, `se_y_D` is itself unreliable**: it is estimated from those same few
+events, and a file that by chance has none gives a low y_D with a small error. Then run more
+events and compare seeds.
 
 #### Lateral (edge) CCE weighting of MC hits (core API, audit B-11)
 
@@ -1533,11 +1545,13 @@ uv run python scripts/geant4_microdosimeter.py --help
 
 - **Datasets.** The first run asks to download them: 1.65 GB, 2.1 GB on disk, in
   `~/.geant4_pybind` (shared by all checkouts). Answer `y`: Enter alone declines.
-- **Options.** Particle, energy, events, SV width and thickness, surround, seed, output.
+- **Options.** Particle, energy, events, SV width and thickness, surround, hadronic model, seed, output.
   The default surround (100 µm) also covers the beam side: use `--surround-um 0` for
   short-range particles. The beam covers the whole surround, so about 1 primary in 9 hits
   the default SV. 1e6 primaries took 2.3 min on one core; 1e5 give a 10 MB file.
-- **Physics.** The QGSP_BIC constructors with `G4EmStandardPhysics_option4`. The
+- **Physics.** The QGSP_BIC constructors with `G4EmStandardPhysics_option4`.
+  `--hadronic QGSP_BERT` swaps only the inelastic hadron model (Bertini for the Binary
+  cascade); elastic, ion and EM physics stay the same. The
   production cut is 5 % of the smallest SV side (0.5 µm, electron threshold 990 eV); a
   four times larger cut moves the bare-SV mean by 0.02 % and y_D by 0.1 % (events below
   400 keV; within statistics). Steps in the SV are at most a tenth of its thickness.
@@ -1554,12 +1568,32 @@ rare nuclear events:
 - The bare SV is below NIST because delta rays leave it; with the surround the balance is
   restored. ETNA's sampler agrees within 1.6 % on y_F and is 4-5 % low on y_D.
 - **y_D needs statistics.** About 1 event in 10⁴ is above 400 keV (up to 4.8 MeV here), and
-  these few dominate the error of y_D. The sampler has no such events.
-- `run_microdosimetry` divides by the isotropic Cauchy chord (16.67 µm), not by t: the
-  file with the surround gives y_F 1.66 and y_D 3.04 keV/µm (2.03 without the 19 events
-  above 400 keV).
+  these few dominate the error of y_D. The sampler has no such events. The errors in the
+  last column (1e6 primaries, one seed) are too small: see the study below.
+- **Pass `chord_model="normal"` to `run_microdosimetry` for these files.** The file with
+  the surround then gives y_F 2.76 ± 0.01 and y_D 5.07 ± 0.72 keV/µm (3.39 without the 19
+  events above 400 keV). The default, the isotropic Cauchy chord (16.67 µm), gives 1.66
+  and 3.04 (2.03) for the same events.
 - **Not modelled:** the real stack (p+, metal, oxide, package; the surround is plain SiC),
   beam spectrum and divergence, channeling, charge collection.
+
+Statistics study (2026-12-22): 62 MeV protons, 100 µm surround, l̄ = t, 5 seeds of 1.8e6
+primaries per hadronic model (seeds 1-5 and 11-15, about 2.04e5 events in the SV each).
+"Rare" is y > 10 y_F (277 keV); the pooled error is the delta-method one.
+
+| `--hadronic` | y_D per seed (keV/µm)        | seed SD | pooled y_D  | y_D without rare | rare events, share of y_D |
+| ------------ | ---------------------------- | ------- | ----------- | ---------------- | ------------------------- |
+| `QGSP_BIC`   | 5.09, 11.68, 7.60, 9.81, 6.27 | 2.7     | 8.1 ± 1.0   | 3.384 ± 0.003    | 221 of 1.02e6, 59 %       |
+| `QGSP_BERT`  | 6.26, 5.01, 5.59, 7.99, 5.41  | 1.2     | 6.05 ± 0.60 | 3.388 ± 0.003    | 242 of 1.02e6, 45 %       |
+
+- **y_F is settled, y_D is not.** Pooled y_F is 2.773 ± 0.004 and 2.770 ± 0.003. y_D of one
+  1.8e6-primary run varies by a factor of 2.3 between seeds. In the pooled BIC sample 5
+  events of 1.02e6 carry 22 % of it (the largest deposit is 14.3 MeV).
+- **The quoted error misleads in a single run.** BIC seed 1 gives 5.09 ± 0.59, five of its
+  own standard errors below the pooled value; low runs come with small errors.
+- **The two hadronic models are not distinguished**: 2.0 ± 1.2 apart (1.7 standard errors).
+  Without the rare events they agree within 0.1 %.
+- Quote y_D of this beam as 6-8 keV/µm with the rare events, or 3.39 without them and say so.
 
 ### Batches and sweeps
 
@@ -1860,7 +1894,7 @@ header carries solver, domain, config and version.
 | Field Map               | `run_field`, 1D or 2D                                                           | reverse bias (default -50 V, down to -200)                                                                                                                                                                                                                                                                                             | 1D: E(x), potential, net doping, CSV. 2D: heatmap viewer (field, potential, doping)                                                                                                                                                                                                                                                                                                                              |
 | Radiation Damage        | `run_radiation_damage` | damage model selector (default: calibrated kinetic traps = `radiation_traps="auto"`; legacy carrier removal; Burin Table I steady traps), particle (proton/neutron), NIEL convention (default sic-damage), energy (1-1000 MeV protons), fluence range (traps: 0.01 x the model's compensation fluence to 1e16 neq; legacy: 0.7e-3 to 0.7 x), points (6), bias (-20 V) | CCE vs fluence with NaN gaps explained (legacy). A persistent banner says kappa is SR-NIEL in the sic-damage convention (r_n = 1.069) and what is calibrated; an info box gives the compensation fluence of the chosen model and the legacy reference |
 | Dark Current            | total leakage vs T at one bias (`ParametricSweep` over T of `run_dark_current`) | T range (250-400 K), points (6), bias (-20 V), advanced N_t                                                                                                                                                                                                                                                                            | I_total vs T, CSV. A calibration banner is shown; only the total is shown                                                                                                                                                                                                                                                                                                                                        |
-| Microdosimetry          | `run_microdosimetry`                                                            | MC events CSV upload, SV thickness (10 µm) and width (100 µm, depth = width)                                                                                                                                                                                                                                                           | y·d(y), y_F / y_D, CSV. Independent of the sidebar                                                                                                                                                                                                                                                                                                                                                               |
+| Microdosimetry          | `run_microdosimetry`                                                            | MC events CSV upload, SV thickness (10 µm) and width (100 µm, depth = width), mean chord model                                                                                                                                                                                                                                                           | y·d(y), y_F / y_D ± standard error, rare-event count, CSV. Independent of the sidebar                                                                                                                                                                                                                                                                                                                                                               |
 | Batch Sweep             | `ParametricSweep`                                                               | one of epi thickness, p+ thickness, N_A, N_D junction, N_D bulk, transition length, T, area; comma-separated values; facade (CCE vs bias, C-V, CCE vs temperature)                                                                                                                                                                     | overlaid curves, bulk CSV, per-value failures listed                                                                                                                                                                                                                                                                                                                                                             |
 | Export                  | engineering files (section 10)                                                  | spec sheet (reuses the Run All report when it matches); profile bias (default -30 V); animation button                                                                                                                                                                                                                                 | layout parameter file in use (upload an alternative TOML) with its PLACEHOLDER list; spec sheet JSON/CSV/Markdown/PDF; cross-section SVG/PNG; mesh/profile CSV, VTK and VTU (ParaView/VisIt/meshio); two 480p manim MP4s (needs `viz`); reference layout SVG and GDSII (needs `gdstk`) with the disclaimer "reference layout, not TCAD-validated; not a fabrication layout while any dimension is a PLACEHOLDER" |
 | Measurements            | owner-supplied C-V, SIMS/SRP, I(T) files vs the model (section 17)              | CSV upload per tab (header-only templates downloadable); C-V smoothing lambda; SIMS junction depth, knot spacing, resampling; I(T) prefactor exponent                                                                                                                                                                                  | validation messages (file line + column); measured-vs-model figure with residuals; donor-table JSON (C-V inversion or SIMS resampling), comparison / E_a JSON, Markdown report, PNG                                                                                                                                                                                                                              |
@@ -3158,7 +3192,7 @@ print([(q["factor"], round(q["ST"], 2)) for q in indices_table(r)])
 | `breakdown` | V_BD (V) [`impact_ionization`] | batched avalanche | doping, epi |
 | `compensation_fluence` | full-compensation proton fluence [`proton_energy_MeV`] | closed form | N_D_bulk, d, r_n |
 | `cce_fluence` | CCE vs proton fluence [`fluences`, `V_bias`, `proton_energy_MeV`] | `run_radiation_damage` per sample | N_D_bulk, epi, d, r_n |
-| `microdosimetry` | (y_F, y_D) from MC events [`mc_csv_path` (default: the checkout's `data/synthetic_mc_events.csv`, not in the wheel), `sv_width_um`, `chord_model`] | none | epi (= SV thickness) |
+| `microdosimetry` | (y_F, y_D) from MC events [`mc_csv_path` (default: the checkout's `data/synthetic_mc_events.csv`, not in the wheel), `sv_width_um`, `chord_model` (as in `run_microdosimetry`)] | none | epi (= SV thickness) |
 
 **The registry** (`etna.uq.default_parameters(config)`) holds only spreads that the
 repository documents. Each entry carries a distribution, its truncation, a `source` (file

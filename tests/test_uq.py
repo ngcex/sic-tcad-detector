@@ -224,6 +224,11 @@ def test_breakdown_compensation_microdosimetry_at_nominal():
     r = run_microdosimetry(CFG, data_path("synthetic_mc_events.csv"))
     assert yF == pytest.approx(r.metadata["y_F"], rel=0.02)  # facade: binned moments
     assert yD == pytest.approx(r.metadata["y_D"], rel=0.02)
+    normal = O.eval_microdosimetry(CFG, v, sp, chord_model="normal").Y[0]
+    r = run_microdosimetry(CFG, data_path("synthetic_mc_events.csv"), chord_model="normal")
+    assert normal[0] == pytest.approx(r.metadata["y_F"], rel=0.02)
+    with pytest.raises(ValueError, match="chord_model"):  # was silently the slab
+        O.eval_microdosimetry(CFG, v, sp, chord_model="x")
 
 
 def test_mobility_scales_enter_transport_only():

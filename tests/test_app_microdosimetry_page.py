@@ -248,3 +248,16 @@ def test_comparison_table_covers_noise_and_threshold(monkeypatch):
 
 def _label(options, value):
     return next(k for k, (v, _) in options.items() if v == value)
+
+
+def test_normal_chord_and_uncertainty_are_on_the_page():
+    at = _uploaded_page()
+    at.selectbox(key="micro_chord").set_value("normal")
+    at.run()
+    _press(at, "micro_run")
+    md = at.session_state["microdosimetry_result"].metadata
+    assert md["l_bar_um"] == 10.0
+    captions = " ".join(c.value for c in at.caption)
+    assert f"y_D = {md['y_D']:.2f} ± {md['se_y_D']:.2g} keV/µm" in captions
+    assert f"{md['n_high_y']} event(s) above 10 × y_F" in captions
+    assert "standard error is itself unreliable" in captions

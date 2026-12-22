@@ -11,7 +11,8 @@ vacuum. The surround supplies the delta rays that enter the SV; events that leav
 in the SV have no row.
 
 Physics: the constructors of Geant4's QGSP_BIC list, with G4EmStandardPhysics_option4 for
-the electromagnetic part. Not modelled: the real stack (p+, metal, oxide, package), beam spectrum and
+the electromagnetic part; ``--hadronic QGSP_BERT`` swaps the inelastic hadron model only
+(Bertini for the Binary cascade). Not modelled: the real stack (p+, metal, oxide, package), beam spectrum and
 divergence, channeling in the crystal, charge collection (ETNA applies the CCE later).
 """
 
@@ -95,17 +96,24 @@ def place(name, material, half_xy, half_z, mother, z):
     return g4.G4PVPlacement(None, centre, logical, name, mother_logical, False, 0)
 
 
-class Physics(g4.G4VModularPhysicsList):
-    """The constructors of QGSP_BIC, with option4 instead of the standard EM physics."""
+HADRONIC = {
+    "QGSP_BIC": g4.G4HadronPhysicsQGSP_BIC,
+    "QGSP_BERT": g4.G4HadronPhysicsQGSP_BERT,
+}
 
-    def __init__(self):
+
+class Physics(g4.G4VModularPhysicsList):
+    """The constructors of QGSP_BIC, with option4 instead of the standard EM physics and
+    the inelastic hadron physics ``hadronic`` (a key of HADRONIC)."""
+
+    def __init__(self, hadronic):
         super().__init__()
         for constructor in (
             g4.G4EmStandardPhysics_option4,
             g4.G4EmExtraPhysics,
             g4.G4DecayPhysics,
             g4.G4HadronElasticPhysics,
-            g4.G4HadronPhysicsQGSP_BIC,
+            HADRONIC[hadronic],
             g4.G4StoppingPhysics,
             g4.G4IonPhysics,
             g4.G4NeutronTrackingCut,
@@ -149,7 +157,7 @@ def simulate(args, writer):
     run = g4.G4RunManagerFactory.CreateRunManager(g4.G4RunManagerType.SerialOnly)
     detector = Detector(width, thickness, surround, writer)
     run.SetUserInitialization(detector)
-    physics = Physics()
+    physics = Physics(args.hadronic)
     run.SetUserInitialization(physics)
     physics.ConstructParticle()
     particle = g4.G4ParticleTable.GetParticleTable().FindParticle(args.particle)
@@ -187,6 +195,12 @@ def parse_args():
         default=100.0,
         help="SiC on every side of the SV, the beam side included (it slows the beam: "
         "use 0, a bare SV, for short-range particles)",
+    )
+    p.add_argument(
+        "--hadronic",
+        choices=HADRONIC,
+        default="QGSP_BIC",
+        help="inelastic hadron physics (default: %(default)s)",
     )
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--output", required=True, help="CSV file to write")
