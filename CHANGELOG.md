@@ -34,6 +34,10 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
   was silently the slab).
 - `run_microdosimetry` metadata and page: standard errors `se_y_F`, `se_y_D`, and the rare
   events above 10 y_F (`n_high_y`, `high_y_share_of_y_D`), which can dominate y_D.
+- `scripts/geant4_dosimeter_response.py`: Geant4 dose to a thin SiC slab over dose to water
+  at the same depth, for protons and electrons. EM-only protons agree with the
+  stopping-power ratio within 0.6 % at 62 and 150 MeV; 9 MeV electrons at 20 mm give
+  0.819 ± 0.002 (code to code, `docs/USAGE.md` section 6).
 - `scripts/geant4_microdosimeter.py --hadronic QGSP_BERT`: a second inelastic hadron model
   (default `QGSP_BIC`, unchanged).
 - `lab/geant4_yd`: y_D of 62 MeV protons in the default SV with three hadronic models,

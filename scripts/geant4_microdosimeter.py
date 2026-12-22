@@ -64,9 +64,7 @@ class Detector(g4.G4VUserDetectorConstruction):
     def Construct(self):
         nist = g4.G4NistManager.Instance()
         vacuum = nist.FindOrBuildMaterial("G4_Galactic")
-        sic = g4.G4Material("SiC", SiC4H_Parameters().rho * g4.g / g4.cm3, 2)
-        sic.AddElement(nist.FindOrBuildElement("Si"), 1)
-        sic.AddElement(nist.FindOrBuildElement("C"), 1)
+        sic = silicon_carbide()
 
         half_xy, half_z = self.width / 2, self.thickness / 2
         outer_xy, outer_z = half_xy + self.surround, half_z + self.surround
@@ -87,6 +85,15 @@ class Detector(g4.G4VUserDetectorConstruction):
         self.sv.SetSensitiveDetector(self.scorer)
 
 
+def silicon_carbide():
+    """4H-SiC, which Geant4's NIST materials do not include, at ETNA's density."""
+    nist = g4.G4NistManager.Instance()
+    sic = g4.G4Material("SiC", SiC4H_Parameters().rho * g4.g / g4.cm3, 2)
+    sic.AddElement(nist.FindOrBuildElement("Si"), 1)
+    sic.AddElement(nist.FindOrBuildElement("C"), 1)
+    return sic
+
+
 def place(name, material, half_xy, half_z, mother, z):
     """Box centred at (0, 0, z) of the placed volume ``mother`` (None: the world)."""
     solid = g4.G4Box(name, half_xy, half_xy, half_z)
@@ -104,12 +111,11 @@ HADRONIC = {
 
 class Physics(g4.G4VModularPhysicsList):
     """The constructors of QGSP_BIC, with option4 instead of the standard EM physics and
-    the inelastic hadron physics ``hadronic`` (a key of HADRONIC)."""
+    the inelastic hadron physics ``hadronic`` (a key of HADRONIC, or None: EM only)."""
 
     def __init__(self, hadronic):
         super().__init__()
-        for constructor in (
-            g4.G4EmStandardPhysics_option4,
+        nuclear = hadronic and (
             g4.G4EmExtraPhysics,
             g4.G4DecayPhysics,
             g4.G4HadronElasticPhysics,
@@ -117,6 +123,10 @@ class Physics(g4.G4VModularPhysicsList):
             g4.G4StoppingPhysics,
             g4.G4IonPhysics,
             g4.G4NeutronTrackingCut,
+        )
+        for constructor in (
+            g4.G4EmStandardPhysics_option4,
+            *(nuclear or ()),
             g4.G4StepLimiterPhysics,  # applies the G4UserLimits of the SV
         ):
             self.RegisterPhysics(constructor())
@@ -149,32 +159,42 @@ class Actions(g4.G4VUserActionInitialization):
         self.SetUserAction(self.beam)
 
 
+def initialize(detector, hadronic, particle, energy, beam_half, beam_z, seed, cuts):
+    """Initialized run manager, with the user objects the caller must keep alive.
+
+    ``cuts``: UI commands, because SetDefaultCutValue() in Python is reset by Initialize().
+    """
+    g4.G4Random.setTheSeed(seed)
+    run = g4.G4RunManagerFactory.CreateRunManager(g4.G4RunManagerType.SerialOnly)
+    run.SetUserInitialization(detector)
+    physics = Physics(hadronic)
+    run.SetUserInitialization(physics)
+    physics.ConstructParticle()
+    definition = g4.G4ParticleTable.GetParticleTable().FindParticle(particle)
+    if definition is None:
+        raise SystemExit(f"Geant4 has no particle named {particle!r}")
+    actions = Actions((definition, energy, beam_half, beam_z))
+    run.SetUserInitialization(actions)
+    for command in ("/process/em/verbose 0", "/process/had/verbose 0", *cuts):
+        g4.G4UImanager.GetUIpointer().ApplyCommand(command)
+    run.Initialize()
+    return run, physics, actions
+
+
 def simulate(args, writer):
     width, thickness = args.sv_width_um * g4.um, args.sv_thickness_um * g4.um
     surround = args.surround_um * g4.um
-
-    g4.G4Random.setTheSeed(args.seed)
-    run = g4.G4RunManagerFactory.CreateRunManager(g4.G4RunManagerType.SerialOnly)
     detector = Detector(width, thickness, surround, writer)
-    run.SetUserInitialization(detector)
-    physics = Physics(args.hadronic)
-    run.SetUserInitialization(physics)
-    physics.ConstructParticle()
-    particle = g4.G4ParticleTable.GetParticleTable().FindParticle(args.particle)
-    if particle is None:
-        raise SystemExit(f"Geant4 has no particle named {args.particle!r}")
-    beam = (particle, args.energy_MeV * g4.MeV, width / 2 + surround, -surround)
-    actions = Actions(beam)
-    run.SetUserInitialization(actions)
-
-    for command in (
-        "/process/em/verbose 0",
-        "/process/had/verbose 0",
-        # the UI command, because SetDefaultCutValue() in Python is reset by Initialize()
-        f"/run/setCut {CUT_FRACTION * min(width, thickness) / g4.um} um",
-    ):
-        g4.G4UImanager.GetUIpointer().ApplyCommand(command)
-    run.Initialize()
+    run, *_users = initialize(
+        detector,
+        args.hadronic,
+        args.particle,
+        args.energy_MeV * g4.MeV,
+        beam_half=width / 2 + surround,
+        beam_z=-surround,
+        seed=args.seed,
+        cuts=[f"/run/setCut {CUT_FRACTION * min(width, thickness) / g4.um} um"],
+    )
     run.BeamOn(args.events)
 
 

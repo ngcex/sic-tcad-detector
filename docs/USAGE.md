@@ -126,7 +126,7 @@ uv sync --extra dev --extra viz     # library + dev tools + optional animation/G
   `viz`, the Export page hides the animation section and the GDS button, and the
   matching tests skip themselves.
 - `geant4` (optional) adds `geant4-pybind` for `scripts/geant4_microdosimeter.py`
-  (section 6, "Geant4 event files"). Nothing in `etna/` or `app/` needs it.
+  and `scripts/geant4_dosimeter_response.py` (section 6, "Geant4 event files" and after). Nothing in `etna/` or `app/` needs it.
 - **Always sync with `--extra dev`.** A plain `uv sync` installs no extras and removes
   pytest from `.venv`. `uv run pytest` can then fall through to a system pytest with the
   wrong interpreter (audit C-15).
@@ -1613,6 +1613,44 @@ clipped), 5e7 primaries each (5.6e6 events in the SV, about 1300 of them above 2
 - **Only an experiment can settle** which hadronic model is right for these rare events, and how much
   of the charge of a short, dense heavy-recoil track is collected. The table assumes full
   collection; recombination in such tracks would lower the full value most.
+
+#### Geant4 dose to SiC against dose to water (`scripts/geant4_dosimeter_response.py`)
+
+Same extra, datasets and physics. Water cube of 30 cm, pencil beam along +z, and at
+`--depth-mm` a 10 µm slab as wide as the cube, run once in SiC and once in water. By
+reciprocity this is a detector wide compared with its thickness on the axis of a broad
+beam. Doses are per unit primary fluence (MeV cm²/g); `ratio` = dose to SiC / dose to
+water, same depth, same thickness.
+
+```bash
+uv run python scripts/geant4_dosimeter_response.py --output p.csv --hadronic none --events 250000
+uv run python scripts/geant4_dosimeter_response.py --output e.csv --hadronic none --events 500000 \
+    --particle e- --energy-MeV 9 --depth-mm 20
+```
+
+Protons at 10 mm, against ETNA's electronic stopping-power ratio at the CSDA energy there
+(errors are statistical, 1 σ):
+
+| energy (MeV) | EM only         | ETNA S/ρ ratio | difference | with QGSP_BIC   | nuclear part of the dose, SiC / water |
+| ------------ | --------------- | -------------- | ---------- | --------------- | ------------------------------------- |
+| 40           | 0.8169 ± 0.0015 | 0.8104         | +0.8 %     |                 |                                       |
+| 62           | 0.8243 ± 0.0012 | 0.8214         | +0.4 %     | 0.8241 ± 0.0025 | 2.1 ± 0.2 % / 2.1 ± 0.3 %             |
+| 100          | 0.8238 ± 0.0034 | 0.8271         | -0.4 %     |                 |                                       |
+| 150          | 0.8251 ± 0.0020 | 0.8302         | -0.6 %     | 0.8274 ± 0.0062 | 6.3 ± 0.5 % / 6.0 ± 0.6 %             |
+| 200          | 0.8293 ± 0.0047 | 0.8320         | -0.3 %     |                 |                                       |
+
+- **Gate, fixed before the runs:** EM only within 2 % of ETNA at 62 and 150 MeV with a
+  statistical error below 0.5 %. Passed. Nuclear part = the dose with QGSP_BIC minus the
+  EM-only dose, relative to the latter; it is reported, not gated, and largely cancels in the ratio.
+- **9 MeV electrons** (EM only, monoenergetic): **0.819 ± 0.002 at 20 mm** (1e6 primaries
+  per material, two seeds), 0.823 ± 0.004 at 10 mm, 0.834 ± 0.005 at 30 mm. ESTAR
+  collision stopping powers with Bragg additivity give 0.862 at 5 MeV, about the energy at
+  20 mm, and Geant4's own unrestricted ones 0.844: the additive value takes the density
+  effect of elemental Si and C, and neither counts the delta rays that cross the slab faces.
+- **Code to code only:** Geant4 also uses Bragg additivity for SiC, and no measurement is
+  involved. **Not modelled:** substrate, metal, package and air gaps (they change the
+  electron scatter into the slab), detector edges, the real beam spectrum and divergence,
+  recombination, charge collection.
 
 ### Batches and sweeps
 
