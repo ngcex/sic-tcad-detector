@@ -1,0 +1,15 @@
+# Photons paper (the 4 mm2 dosimeter), 6 MV sensitivity: slope of charge vs dose, section
+# II.C.1, repeated in the abstract. Draft manuscript printed March 19, 2026.
+# DOSE: absorbed dose to WATER at 5 cm depth: "known from the accelerator calibration", with the
+# output referenced in dose to water (Farmer PTW 30010; section II.B). It is not dose to SiC.
+# DEVICE: one diode, 2x2 mm2, 10 um n- epi on p+, -30 V. "Per diode" is INFERRED: the paper
+# describes a single chip and never says it. READOUT: Keithley 6517B, no gain stated.
+# CONDITIONS: water phantom, SSD 100 cm, 10x10 cm2, 0.25-10 Gy.
+# uncertainty: half bar of Fig. 5b, read by eye (0.46); its coverage is not stated.
+# Fig. 5: (a) Charge [nC] vs Dose [Gy]; (b) Sensitivity [nC/Gy] vs Dose [Gy], 92.3-92.5.
+# INCONSISTENT IN THE PAPER, quoted as printed:
+#   "0.25 Gy to 10 Gy (corresponding to 10-500 MU)" is 2.5 cGy/MU at one end and 2.0 at the
+#     other. Fig. 5 has no MU axis and cannot settle it.
+#   Fig. 5a at 10 Gy reads about 955 nC, 95.5 nC/Gy, while Fig. 5b gives 92.5 there.
+quantity,value,uncertainty,unit,source
+sensitivity_6MV,92.5,0.46,nC/Gy,"section II.C.1 and Fig. 5b"

@@ -449,6 +449,44 @@ def va_milluzzo_no_collapse():
                         ("collapsed", "V_min", "Q_collected_C", "I_peak_A", "cce_pulse")}}  # fmt: skip
 
 
+# ----------------------------- 6 MV photon sensitivity of the dosimeter (Photons paper)
+# mu_en/rho (cm2/g) at 2 MeV: NIST X-ray mass attenuation tables (Hubbell & Seltzer, NISTIR
+# 5632; XCOM itself has no mu_en), read 2026-12-22. ASSUMED: 2 MeV (about a third of the peak)
+# stands for the 6 MV spectrum, and charged-particle equilibrium. SiC/water is 0.896-0.900
+# from 0.5 to 2 MeV and 0.914 at 3 MeV.
+MU_EN_2MEV = {"C": 0.02345, "Si": 0.02345, "water": 0.02608}
+PHOTONS_6MV_DOSE_RATE = 0.05  # Gy/s to water, assumed; the CCE does not depend on it
+
+
+def photons_sensitivity_data():
+    """(value, uncertainty) in nC/Gy of data/validation/photons_6mv_sensitivity.csv."""
+    import csv
+
+    from etna._paths import data_path
+
+    path = data_path("validation", "photons_6mv_sensitivity.csv")
+    lines = [s for s in path.read_text(encoding="utf-8").splitlines() if s[0] != "#"]
+    (row,) = csv.DictReader(lines)
+    return float(row["value"]), float(row["uncertainty"])
+
+
+def ef_photons_sensitivity():
+    """Charge (nC) per Gy to WATER of the default stack at -30 V: pairs made in the printed
+    4 mm2 x 10 um x steady CCE. Pairs made in the n+ transition are not counted."""
+    from etna import DeviceConfig, run_flash_recombination
+    from etna.core.generation_profiles import dose_rate_to_generation
+
+    cfg = DeviceConfig(area_cm2=0.04)
+    w_si = 28.085 / (28.085 + 12.011)
+    ratio = (w_si * MU_EN_2MEV["Si"] + (1 - w_si) * MU_EN_2MEV["C"]) / MU_EN_2MEV["water"]
+    rate = np.array([ratio * PHOTONS_6MV_DOSE_RATE])
+    cce = float(run_flash_recombination(cfg, rate, V_bias=-30.0).y[0])
+    volume = cfg.area_cm2 * cfg.epi_thickness_um * 1e-4
+    per_gy_sic = Q * float(dose_rate_to_generation(1.0)) * volume * cce * 1e9
+    return {"S": per_gy_sic * ratio,
+            "details": {"sic_per_water": ratio, "cce": cce, "nC_per_Gy_to_SiC": per_gy_sic}}  # fmt: skip
+
+
 # ------------------------------------------- CALIBRATED: agreement with fit data
 def ca_photons_plateau_rms():
     """Default stack eps*A/C vs the digitised Photons Fig. 4b plateau (-5..-59 V,
