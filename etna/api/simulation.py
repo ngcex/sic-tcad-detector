@@ -2203,6 +2203,109 @@ def _temperature_engine(config: DeviceConfig, temperatures, voltage, method):
     return res.cce[0], res.converged[0]
 
 
+def _pulse_cce_grid(config, V_bias, rate, E_MeV, solver):
+    """(V_grid, cce_grid, I_gen): the static CCE(V) and the generated current (A) at
+    the pulse dose rate ``rate`` (Gy/s). The expensive part of the external circuit."""
+    kw = device_kwargs(config)
+    epi = kw.pop("epi_thickness_cm")
+    # denser at low bias, where CCE(V) bends
+    V_grid = abs(V_bias) * np.linspace(0.0, 1.0, 13) ** 2
+    cce_grid = [
+        cce_vs_dose_rate(
+            [rate], V_bias=-v, epi_thickness_cm=epi, E_MeV=E_MeV,
+            device_kwargs=kw, solver=solver,
+        )["cce_values"][0]
+        for v in V_grid
+    ]  # fmt: skip
+    if not np.all(np.isfinite(cce_grid)):
+        raise RuntimeError(f"CCE(V) not solved at the pulse dose rate {rate:g} Gy/s")
+    I_gen = 1.602176634e-19 * config.area_cm2 * epi * dose_rate_to_generation(rate)
+    return V_grid, cce_grid, I_gen
+
+
+def _pulse_readout(V_grid, cce_grid, I_gen, V_bias, dose, width, R, C):
+    """One rectangular pulse through the external circuit (flash_load_line)."""
+    t = np.linspace(0.0, width, 201)
+    return {
+        "dose_per_pulse_Gy": float(dose),
+        "pulse_width_s": float(width),
+        "series_resistance_ohm": float(R),
+        "bias_capacitance_F": C,
+        **flash_load_line(
+            V_grid, cce_grid, np.full(t.size, I_gen), t, abs(V_bias),
+            R_series=R, C_bias=C,
+        ),
+    }  # fmt: skip
+
+
+@serialized
+def run_flash_pulse_scan(
+    config: DeviceConfig,
+    *,
+    doses_per_pulse_Gy,
+    pulse_widths_s,
+    series_resistances_ohm=(0.0,),
+    bias_capacitances_F=(None,),
+    V_bias: float = -30.0,
+    E_MeV: float = 62,
+    solver: str = "auto",
+) -> "list[dict]":
+    """Every (pulse, series resistance, supply capacitor) combination of the FLASH
+    external circuit. NOT VALIDATED, as ``run_flash_recombination``.
+
+    ``doses_per_pulse_Gy`` and ``pulse_widths_s`` are paired (one pulse each, same
+    length); the pulses are crossed with ``series_resistances_ohm`` and
+    ``bias_capacitances_F`` (None = ideal source). CCE(V) is solved once per distinct
+    dose rate. One dict per combination: the keys of
+    ``run_flash_recombination(...).metadata["pulse"]`` plus ``dose_rate_Gy_s``,
+    ``solved`` (False, NaN charges: CCE(V) failed at that rate) and ``quasi_static``
+    (False: R times the geometrical diode capacitance exceeds 10 % of the pulse, so
+    the load line does not apply).
+    """
+    _require_1d(config, "run_flash_pulse_scan")
+    _check_bias("run_flash_pulse_scan", "raise", V_bias=V_bias)
+    pulses = list(zip(doses_per_pulse_Gy, pulse_widths_s, strict=True))
+    if not (
+        all(d > 0 and w > 0 for d, w in pulses)
+        and all(R >= 0 for R in series_resistances_ohm)
+        and all(C is None or C > 0 for C in bias_capacitances_F)
+        and V_bias < 0
+    ):
+        raise ValueError(
+            "pulse scan needs doses > 0, widths > 0, resistances >= 0, "
+            "capacitances > 0 or None, V_bias < 0"
+        )
+    C_geom = EPS * config.area_cm2 / device_kwargs(config)["epi_thickness_cm"]
+    grids, rows = {}, []
+    for dose, width in pulses:
+        rate = dose / width
+        if rate not in grids:
+            try:
+                grids[rate] = _pulse_cce_grid(config, V_bias, rate, E_MeV, solver)
+            except RuntimeError:  # one unsolved rate must not lose the others
+                grids[rate] = None
+        for R in series_resistances_ohm:
+            for C in bias_capacitances_F:
+                if grids[rate] is None:
+                    nan = float("nan")
+                    row = dict(
+                        dose_per_pulse_Gy=float(dose), pulse_width_s=float(width),
+                        series_resistance_ohm=float(R), bias_capacitance_F=C,
+                        Q_collected_C=nan, cce_pulse=nan, V_min=nan, I_peak_A=nan,
+                        collapsed=False,
+                    )  # fmt: skip
+                else:
+                    V_grid, cce_grid, I_gen = grids[rate]
+                    row = _pulse_readout(
+                        V_grid, cce_grid, I_gen, V_bias, dose, width, R, C
+                    )
+                row["dose_rate_Gy_s"] = rate
+                row["solved"] = grids[rate] is not None
+                row["quasi_static"] = bool(R * C_geom <= 0.1 * width)
+                rows.append(row)
+    return rows
+
+
 @serialized
 def run_flash_recombination(
     config: DeviceConfig,
@@ -2332,31 +2435,11 @@ def run_flash_recombination(
         md["fallback_reason"] = result["fallback_reason"]
     if pulsed:
         rate = dose_per_pulse_Gy / pulse_width_s
-        # denser at low bias, where CCE(V) bends
-        V_grid = abs(V_bias) * np.linspace(0.0, 1.0, 13) ** 2
-        cce_grid = [
-            cce_vs_dose_rate(
-                [rate], V_bias=-v, epi_thickness_cm=epi, E_MeV=E_MeV,
-                device_kwargs=kw, solver=solver,
-            )["cce_values"][0]
-            for v in V_grid
-        ]  # fmt: skip
-        if not np.all(np.isfinite(cce_grid)):
-            raise RuntimeError(f"CCE(V) not solved at the pulse dose rate {rate:g} Gy/s")
-        I_gen = (
-            1.602176634e-19 * config.area_cm2 * epi * dose_rate_to_generation(rate)
-        )
-        t = np.linspace(0.0, pulse_width_s, 201)
-        md["pulse"] = {
-            "dose_per_pulse_Gy": float(dose_per_pulse_Gy),
-            "pulse_width_s": float(pulse_width_s),
-            "series_resistance_ohm": float(series_resistance_ohm),
-            "bias_capacitance_F": bias_capacitance_F,
-            **flash_load_line(
-                V_grid, cce_grid, np.full(t.size, I_gen), t, abs(V_bias),
-                R_series=series_resistance_ohm, C_bias=bias_capacitance_F,
-            ),
-        }  # fmt: skip
+        V_grid, cce_grid, I_gen = _pulse_cce_grid(config, V_bias, rate, E_MeV, solver)
+        md["pulse"] = _pulse_readout(
+            V_grid, cce_grid, I_gen, V_bias, dose_per_pulse_Gy, pulse_width_s,
+            series_resistance_ohm, bias_capacitance_F,
+        )  # fmt: skip
     return SimResult(
         config=config,
         sim_type="flash",
