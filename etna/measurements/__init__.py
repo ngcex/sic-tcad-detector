@@ -1,8 +1,9 @@
-"""Measurement inputs: load owner-supplied C-V, SIMS/SRP and I(T) files, validate them,
+"""Measurement inputs: load owner-supplied C-V, SIMS/SRP, I(T) and CCE(V) files, validate them,
 compare them with the model and turn them into model inputs.
 
 Nothing here changes the physics: the model side is the public ``etna.run_cv`` /
-``run_cv_batch`` / ``run_dark_current`` facades on a ``DeviceConfig``. The repository
+``run_cv_batch`` / ``run_dark_current`` /
+``run_cce`` facades on a ``DeviceConfig``. The repository
 ships header-only templates (``data/measurements/templates/``, columns and units in
 ``data/measurements/README.md``) and no measurement data.
 
@@ -14,6 +15,8 @@ ships header-only templates (``data/measurements/templates/``, columns and units
   and junction depth), ``ProfileTable.to_device_config``.
 - I(T) (``etna.measurements.iv_t``): ``load_it_csv`` -> ``ITData``, ``fit_arrhenius``,
   ``analyze_it`` (data E_a per bias vs the model's E_a by the same fit).
+- CCE(V) (``etna.measurements.cce``): ``load_cce_csv`` -> ``CCEData``,
+  ``compare_cce`` (rms of CCE vs V, alpha source of ``run_cce``, nothing fitted).
 - Unit / plausibility checks (``etna.measurements.plausibility``): obvious unit
   mix-ups are refused with a hint, unusual values warned
   (``MeasurementPlausibilityWarning``, ``plausibility_report``).
@@ -22,6 +25,12 @@ ships header-only templates (``data/measurements/templates/``, columns and units
 """
 
 from etna.measurements._csv import MeasurementFileError
+from etna.measurements.cce import (
+    CCEComparison,
+    CCEData,
+    compare_cce,
+    load_cce_csv,
+)
 from etna.measurements.cv import (
     CVComparison,
     CVData,
@@ -95,4 +104,8 @@ __all__ = [
     "read_donor_table_json",
     "report_markdown",
     "results_json",
+    "CCEData",
+    "CCEComparison",
+    "load_cce_csv",
+    "compare_cce",
 ]

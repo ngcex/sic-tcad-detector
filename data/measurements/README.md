@@ -27,7 +27,7 @@ value,value,...
   positive adds `# bias_convention: reverse_positive` (V is then negated on load).
   C-V files may contain a forward segment (kept, not compared with the model) up to
   3 V and fewer forward than reverse points; beyond that, and for any forward bias in
-  an I(T) file, the file is refused as a probable sign error.
+  an I(T) or CCE file, the file is refused as a probable sign error.
 - Free-text metadata keys (kept in the provenance of every output): `sample`, `device`,
   `operator`, `date`, `instrument`, `source`, `notes` (SIMS: `lab` instead of
   `operator`/`device`).
@@ -87,13 +87,30 @@ limit are flagged and refused by `to_device_config` unless `allow_censored=True`
 Metadata: `bias_V` (when there is no `V_V` column), `bias_convention`, `area_cm2`
 (informative: E_a does not depend on area). No repeated (bias, T) pair.
 
+## CCE vs bias — `templates/cce_template.csv`
+
+| column               | unit     | required | meaning                                                   |
+| -------------------- | -------- | -------- | --------------------------------------------------------- |
+| `V_V`                | V        | yes      | bias (reverse negative, or see `bias_convention`); no repeats, no forward bias |
+| `CCE_fraction`       | fraction | yes      | charge collection efficiency, 1 = full (percent is refused) |
+| `sigma_CCE_fraction` | fraction | no       | 1-sigma                                                   |
+
+Metadata: `temperature_k` (noted if it differs; the model runs at the device T),
+`bias_convention`. Values above 1.5 are refused (percent), above 1.02 warned.
+
+The model (`run_cce`) is an Am-241 alpha (5.486 MeV) at normal incidence whose 18.43 um
+Bragg profile starts at the p+/n- junction, with no air, contact or p+ loss, generation
+confined to the epi, and **CCE relative to the charge generated in the epi**. A measured
+CCE normalised to the full alpha energy, or taken with a tilted or in-air source, is not
+directly comparable.
+
 ## Outputs
 
 - donor-table JSON (`etna.donor_table/1`): `donor_table` [[depth_um, N_D], ...], per-knot
   relative uncertainty, method details, notes, limits, data hash and model provenance;
   `etna.measurements.load_donor_table_json(path)` returns the tuple for
   `DeviceConfig(donor_table=...)`.
-- E_a JSON (`etna.measurements.activation_energy`), C-V comparison JSON, a Markdown
+- E_a JSON (`etna.measurements.activation_energy`), C-V and CCE comparison JSON, a Markdown
   report (`report_markdown`) and PNG/SVG/PDF figures (`etna.measurements.plots`).
 
 Unit / plausibility checks: every loader also refuses obvious unit mix-ups (F in a

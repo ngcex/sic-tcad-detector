@@ -1,0 +1,13 @@
+# ETNA CCE-vs-bias measurement template (header only: no data). Columns and units: data/measurements/README.md
+# Fill the metadata values after the colon (leave empty when unknown); add one data row per bias.
+# CCE is a fraction (1 = full collection), not percent.
+# sample:
+# device:
+# operator:
+# date:
+# instrument:
+# source:
+# temperature_k:
+# bias_convention: reverse_negative
+# notes:
+V_V,CCE_fraction,sigma_CCE_fraction

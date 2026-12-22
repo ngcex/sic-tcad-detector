@@ -61,7 +61,7 @@ def test_tabs_and_upload_prompts():
     at = _app(DeviceConfig())
     at.run()
     assert at.exception == []
-    assert [t.label for t in at.tabs] == ["C-V", "SIMS / SRP", "I(T)"]
+    assert [t.label for t in at.tabs] == ["C-V", "SIMS / SRP", "I(T)", "CCE"]
     infos = [i.value for i in at.info]
     assert "Upload a C-V file to begin." in infos
     assert "Upload an I(T) file to begin." in infos
@@ -143,3 +143,31 @@ def test_it_fit_and_model_comparison():
     assert at.exception == []
     res = at.session_state["meas_it_res"]
     assert abs(res.comparisons[0].delta_eV) < 1e-6
+
+
+def test_cce_tab_states_the_source_and_compares_the_sidebar_device():
+    cfg = DeviceConfig(epi_thickness_um=12.0, N_D_junction=4e14, N_D_bulk=3e14)
+    at = _app(cfg)
+    at.run()
+    assert any(
+        "Am-241" in (i.value or "") and "relative" in i.value for i in at.info
+    )
+    raw = b"# temperature_k: 320\nV_V,CCE_fraction\n-10,0.98\n-20,0.99\n"
+    _uploader(at, "meas_cce_file").set_value(("c.csv", raw, "text/csv"))
+    at.run()
+    _button(at, "meas_cce_compare").click()
+    at.run()
+    assert at.exception == []
+    assert at.session_state["meas_cce_cmp"].config == cfg
+    assert any(m.label == "rms CCE" for m in at.metric)
+
+
+def test_cce_percent_file_shows_the_reason():
+    at = _app(DeviceConfig())
+    at.run()
+    _uploader(at, "meas_cce_file").set_value(
+        ("p.csv", b"V_V,CCE_fraction\n-10,98\n-20,99\n", "text/csv")
+    )
+    at.run()
+    assert at.exception == []
+    assert any("percent" in e.value for e in at.error)
