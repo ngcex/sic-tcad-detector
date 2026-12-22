@@ -370,6 +370,7 @@ def test_pulse_mode_needs_a_charged_trap_model(monkeypatch):
     at.selectbox(key="rad_collection").set_value("pulse").run()
     at.selectbox(key="rad_damage_model").set_value("Legacy carrier removal").run()
     assert at.selectbox(key="rad_collection").disabled
+    assert any("running DC" in c.value for c in at.caption)
     _click_run(at)
     assert "collection" not in seen[0]
 
@@ -391,3 +392,10 @@ def test_real_pulse_run(monkeypatch):
     at.run(timeout=120)
     assert at.exception == [] and at.error == []
     assert at.session_state["damage_result"].metadata["collection"] == "pulse"
+
+
+def test_info_box_names_the_selected_damage_model(monkeypatch):
+    """The calibrated preset's label starts with 'literature_kinetic:'."""
+    at, _ = _spy(monkeypatch)
+    info = " ".join(i.value for i in at.info)
+    assert "Calibrated kinetic traps" in info and "literature_kinetic" not in info

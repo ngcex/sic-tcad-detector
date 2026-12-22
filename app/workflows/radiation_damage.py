@@ -230,6 +230,8 @@ def render() -> None:
         "(ishikawa2025). Needs a charged-trap damage model with occupancy lifetimes.",
     )
     if not pulse_ok:
+        if collection == "pulse":
+            st.caption("Pulse mode needs a charged-trap damage model: running DC.")
         collection = "dc"
     pulse_kw = {}
     if collection == "pulse":
@@ -259,7 +261,7 @@ def render() -> None:
     if use_traps:
         top = 1e16 / kappa
         st.info(
-            f"Charged-trap model ({model.label.split(':')[0] or 'custom'}): the epi is "
+            f"Charged-trap model ({model_name.removesuffix(' (default)')}): the epi is "
             f"compensated at about **{phi_c:.2e} {pu}** (neutral-bulk removal "
             f"{model.neutral_removal_rate:.3g} /neq; legacy carrier-removal "
             f"reference {phi_legacy:.2e} {pu}); beyond it the epi is "
