@@ -109,7 +109,8 @@ def test_historical_model_checkbox_applies_the_legacy_preset():
     values.update(LEGACY_PRESET)
     cfg = assemble_config(values)
     ref = legacy_config(
-        epi_thickness_um=5.0, half_width_um=50.0, N_A=2e19, T=310.0, area_cm2=2e-4
+        epi_thickness_um=5.0, half_width_um=50.0, N_A=2e19, T=310.0, area_cm2=2e-4,
+        tau_n_s=2e-9, tau_p_s=1e-6,
     )
     assert cfg == ref
     assert cfg.nplus_thickness_um is None and (cfg.N_t, cfg.E_t) == (2.8e12, 0.65)
