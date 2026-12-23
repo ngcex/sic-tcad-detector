@@ -49,4 +49,8 @@ def device_from_json(src: "str | bytes") -> "tuple[DeviceConfig, list[str]]":
         raise ValueError(
             f"unknown field(s) {', '.join(unknown)} (file written by a newer version?)"
         )
-    return DeviceConfig(**values), [n for n in names if n not in values]
+    try:
+        config = DeviceConfig(**values)
+    except TypeError as e:  # e.g. null where a number is needed
+        raise ValueError(f"invalid device ({e})") from None
+    return config, [n for n in names if n not in values]

@@ -52,6 +52,7 @@ def test_missing_field_takes_the_default_and_is_named():
         ('{"schema": "etna.device/1"}', "config"),
         (json.dumps(_record(tau_p=1e-6)), "tau_p"),
         (json.dumps(_record(area_cm2=-1.0)), "area_cm2"),
+        (json.dumps(_record(T=None)), "invalid device"),
     ],
 )
 def test_bad_files_are_refused(src, match):

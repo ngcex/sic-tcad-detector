@@ -17,6 +17,7 @@ import streamlit as st
 
 import etna.measurements as M
 from etna._paths import data_path
+from app.components.device_sidebar import use_device
 from app.components.page_utils import about, require_config
 
 TEMPLATES = data_path("measurements", "templates")
@@ -226,6 +227,12 @@ def _cv_tab(cfg) -> None:
         st.code(
             M.device_rebuild_code(inv.config, "donor_table_cv.json"), language="python"
         )
+        st.button(
+            "Use in simulator",
+            key="meas_cv_use",
+            on_click=use_device,
+            args=(inv.config, "the C-V inversion"),
+        )
 
 
 # ------------------------------------------------------------------ CCE
@@ -384,8 +391,14 @@ def _sims_tab(cfg) -> None:
         }
     )
     try:
-        tab.to_device_config(cfg)
+        sims_config = tab.to_device_config(cfg)
         st.caption("The table builds a valid DeviceConfig on the sidebar geometry.")
+        st.button(
+            "Use in simulator",
+            key="meas_sims_use",
+            on_click=use_device,
+            args=(sims_config, "the SIMS/SRP table"),
+        )
         if tab.domain_reason:
             st.warning(
                 "That DeviceConfig lies outside the batched engine's validated box "

@@ -16,9 +16,18 @@ and stores the result under the single non-widget key
 
 from __future__ import annotations
 
+import dataclasses
+import json
+
 import streamlit as st
 
-from etna import NPLUS_CALIBRATED_PRESET, DeviceConfig
+from etna import (
+    NPLUS_CALIBRATED_PRESET,
+    DeviceConfig,
+    device_from_json,
+    device_to_json,
+)
+from etna.measurements import load_donor_table_json
 from etna.core.schottky import (
     BARRIER_NI_VIVONA_EV,
     BARRIER_RANGE_EV,
@@ -115,6 +124,123 @@ def humanize_config_error(msg: str) -> str:
     return pattern.sub(lambda m: f"'{FIELD_LABELS[m.group(1)]}'", msg)
 
 
+def use_device(config: DeviceConfig, source: str) -> None:
+    """Make ``config`` the device of every page, locked until 'Remove' (callback)."""
+    st.session_state["device_loaded"] = {"source": source, "config": config}
+
+
+def _load_device_file() -> None:
+    up = st.session_state["cfg_device_file"]
+    if up is None:
+        return
+    try:
+        config, missing = device_from_json(up.getvalue())
+    except ValueError as e:
+        st.session_state["device_loaded"] = {"source": up.name, "error": str(e)}
+        return
+    use_device(config, up.name)
+    st.session_state["device_loaded"]["missing"] = missing
+
+
+def _remove_device() -> None:
+    st.session_state.pop("device_loaded", None)
+
+
+def _profile_values(up) -> dict:
+    """The doping fields an uploaded donor-table JSON replaces."""
+    # parsed here: the loader reads any other string as a server-side path
+    rec = json.loads(up.getvalue())
+    if not isinstance(rec, dict):
+        raise ValueError("not an etna.donor_table/1 record")
+    table = load_donor_table_json(rec)
+    return {
+        "donor_table": table,
+        "doping_profile": "graded",
+        "N_D": None,
+        "buffer_thickness_um": None,
+        "buffer_end_doping": None,
+        "N_D_junction": table[0][1],
+        "N_D_bulk": min(n for _, n in table),
+    }
+
+
+def _reject(msg: str) -> None:
+    """Never keep a stale valid config: drop it, record why, and every page refuses to
+    run (page_utils.require_config) until the value is fixed."""
+    st.session_state.pop("device_config", None)
+    st.session_state["device_config_error"] = msg
+    st.sidebar.error(f"Invalid device configuration: {msg}")
+
+
+def _render_loaded(loaded: dict) -> None:
+    source = loaded["source"]
+    if "error" in loaded:
+        _reject(f"{source}: {loaded['error']}")
+    else:
+        config = loaded["config"]
+        st.session_state["device_config"] = config
+        st.session_state.pop("device_config_error", None)
+        st.sidebar.info(
+            f"Device from {source}. The sidebar fields are locked: remove it to edit."
+        )
+        default = DeviceConfig()
+        st.sidebar.code(
+            "\n".join(
+                f"{f.name} = {len(v)} knots" if f.name == "donor_table" else f"{f.name} = {v}"
+                for f in dataclasses.fields(config)
+                if (v := getattr(config, f.name)) != getattr(default, f.name)
+            )
+            or "same as the default device",
+            language=None,
+        )
+        st.sidebar.caption("Fields not listed have their default values.")
+        if loaded.get("missing"):
+            st.sidebar.warning(
+                "Not in the file, default used: " + ", ".join(loaded["missing"])
+            )
+        _render_status(config, user_data=True)
+    st.sidebar.button("Remove", key="cfg_device_remove", on_click=_remove_device)
+
+
+def _render_status(cfg: DeviceConfig, user_data: bool) -> None:
+    """Captions on the current valid device, and the button that saves it."""
+    # Cross-check domain hint (where the fast engine was checked against devsim).
+    from etna.api.simulation import validated_domain_reason
+
+    if user_data:
+        st.sidebar.caption(
+            "Own device or profile: the dark-current fit (N_t) was made on the preset "
+            "devices, so dark current is not calibrated for this one."
+        )
+    if cfg.anode == "schottky":
+        J_sat = float(saturation_current_density(cfg.schottky_barrier_eV, cfg.T))
+        st.sidebar.caption(
+            f"Schottky anode (opt-in): thermionic saturation current {J_sat:.2e} A/cm² "
+            "(A* 146 A cm⁻² K⁻², ideal uniform contact: a lower bound for this barrier). "
+            "Solver cross-check only, not validated against a measurement."
+        )
+    if cfg.half_width_um is None:
+        reason = validated_domain_reason(cfg)
+        if reason is None:
+            st.sidebar.caption(
+                "Inside the 1D engine/devsim cross-check domain (the two solvers "
+                "agree there; not a validation against measurement)."
+            )
+        else:
+            st.sidebar.caption(
+                f"Outside the 1D engine/devsim cross-check domain ({reason}): "
+                "C-V/CCE use devsim only, with no cross-check."
+            )
+    try:
+        text = device_to_json(cfg)
+    except ValueError as e:
+        st.sidebar.caption(f"Cannot save this device: {e}")
+        return
+    st.sidebar.download_button(
+        "Save device file", text, "etna_device.json", "application/json", key="cfg_save"
+    )
+
+
 def render_device_sidebar() -> None:
     """Render the reactive device-config sidebar and store the assembled
     DeviceConfig under st.session_state["device_config"].
@@ -126,6 +252,17 @@ def render_device_sidebar() -> None:
     passed to assemble_config always has all 11 keys populated.
     """
     st.sidebar.header("Device configuration")
+    if "device_loaded" in st.session_state:
+        _render_loaded(st.session_state["device_loaded"])
+        return
+    st.sidebar.file_uploader(
+        "Load device file",
+        type=["json"],
+        key="cfg_device_file",
+        on_change=_load_device_file,
+        help="A file written by 'Save device file' (etna.device/1). It replaces every "
+        "sidebar field until removed.",
+    )
 
     # --- Group 1: reactive mode selectors (rendered plainly, no submit gate) ---
     dim = st.sidebar.radio(
@@ -403,6 +540,14 @@ def render_device_sidebar() -> None:
         "section 18.",
     )
 
+    profile_file = st.sidebar.file_uploader(
+        "Doping profile file (donor_table JSON)",
+        type=["json"],
+        key="cfg_profile_file",
+        help="The etna.donor_table/1 file of the Measurements page (depth below the "
+        "junction, covering the epi). Replaces only the doping fields.",
+    )
+
     values = {
         "mobility": mobility,
         "epi_thickness_um": epi_thickness_um,
@@ -463,13 +608,22 @@ def render_device_sidebar() -> None:
             "value and minimum). Not a SIMS profile."
         )
 
+    if profile_file is not None:
+        try:
+            values.update(_profile_values(profile_file))
+        except (ValueError, TypeError) as e:
+            _reject(f"{profile_file.name}: {e}")
+            return
+        note = f"Doping profile from {profile_file.name}: it overrides the doping fields"
+        if legacy_on or nplus_cal_on or tabulated_on:
+            st.sidebar.warning(note + " of the checked preset too.")
+        else:
+            st.sidebar.info(note + ".")
+
     try:
         st.session_state["device_config"] = assemble_config(values)
         st.session_state.pop("device_config_error", None)
     except ValueError as e:
-        # Never keep a stale valid config: drop it, record why, and every page
-        # refuses to run (page_utils.require_config) until the value is fixed.
-        st.session_state.pop("device_config", None)
         msg = humanize_config_error(str(e).removeprefix("Invalid DeviceConfig: "))
         if anode == "schottky" and (legacy_on or nplus_cal_on):
             # the field the validator names is hidden for a Schottky anode
@@ -477,30 +631,6 @@ def render_device_sidebar() -> None:
                 "the historical preset (no n+ layer) and the previous calibrated preset "
                 "are p+ devices: untick them, or set 'Anode contact' to p+."
             )
-        st.session_state["device_config_error"] = msg
-        st.sidebar.error(f"Invalid device configuration: {msg}")
+        _reject(msg)
         return
-
-    # Cross-check domain hint (where the fast engine was checked against devsim).
-    from etna.api.simulation import validated_domain_reason
-
-    cfg = st.session_state["device_config"]
-    if cfg.anode == "schottky":
-        J_sat = float(saturation_current_density(cfg.schottky_barrier_eV, cfg.T))
-        st.sidebar.caption(
-            f"Schottky anode (opt-in): thermionic saturation current {J_sat:.2e} A/cm² "
-            "(A* 146 A cm⁻² K⁻², ideal uniform contact: a lower bound for this barrier). "
-            "Solver cross-check only, not validated against a measurement."
-        )
-    if cfg.half_width_um is None:
-        reason = validated_domain_reason(cfg)
-        if reason is None:
-            st.sidebar.caption(
-                "Inside the 1D engine/devsim cross-check domain (the two solvers "
-                "agree there; not a validation against measurement)."
-            )
-        else:
-            st.sidebar.caption(
-                f"Outside the 1D engine/devsim cross-check domain ({reason}): "
-                "C-V/CCE use devsim only, with no cross-check."
-            )
+    _render_status(st.session_state["device_config"], profile_file is not None)
