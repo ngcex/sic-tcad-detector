@@ -118,7 +118,7 @@ def render() -> None:
         "validated hardness predictions."
     )
 
-    cfg = require_config()
+    cfg = require_config(lifetimes=False)
 
     if cfg.half_width_um is not None:
         st.warning(

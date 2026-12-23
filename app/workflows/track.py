@@ -250,7 +250,7 @@ def render() -> None:
         "- **Cost:** 2-5 s per event on the fast mesh, 4-15 s on the default mesh; the "
         "first event of a session compiles (~10 s)."
     )
-    cfg = require_config()
+    cfg = require_config(lifetimes=False)
     if cfg.half_width_um is not None:
         st.warning("The track engine is axisymmetric about a 1D stack: set Dimensionality to 1D in the sidebar.")
         st.stop()

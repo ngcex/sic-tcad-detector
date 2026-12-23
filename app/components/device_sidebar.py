@@ -552,7 +552,8 @@ def render_device_sidebar() -> None:
         "applies). Off = library values (τn 1 ns, τp 0.6 µs, Ioffe). C-V does not "
         "depend on them; charge collection at low bias, thick epi and FLASH do. Dark "
         "current is set by the N_t fit and barely moves. Radiation damage, transient, "
-        "track, UQ, design, breakdown and 3D pages refuse them.",
+        "track, UQ, design, breakdown and 3D do not use them. The effect on CCE shows at low "
+        "bias: start the CCE sweep from 0 V.",
     ):
         tau_n_s = (
             st.sidebar.number_input(

@@ -421,7 +421,7 @@ def render() -> None:
         "- **Limits:** 1D devices only; explicit trap models and bandgap narrowing are "
         "refused. C-V is unaffected by these models."
     )
-    cfg = require_config()
+    cfg = require_config(lifetimes=False)
     if cfg.half_width_um is not None:
         st.warning(
             "This page is 1D-only (the model library is not coupled into the 2D "

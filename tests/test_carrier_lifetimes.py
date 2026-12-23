@@ -35,30 +35,74 @@ def test_hole_lifetime_drives_low_bias_cce():
     assert short < 0.4 < lib < long
 
 
-@pytest.mark.parametrize(
-    "taus",
-    [{"tau_p_s": 1e-9}, {"tau_p_s": 1e-4}, {"tau_n_s": 1e-10}, {"tau_n_s": 1e-4}],
-)
-def test_engine_agrees_with_devsim_cce(taus):
+# the ends of the _ENGINE_BOX lifetime ranges, each alone and both together
+ENDS = [
+    {"tau_p_s": 1e-9},
+    {"tau_p_s": 1e-4},
+    {"tau_n_s": 1e-10},
+    {"tau_n_s": 1e-4},
+    {"tau_n_s": 1e-10, "tau_p_s": 1e-9},
+    {"tau_n_s": 1e-4, "tau_p_s": 1e-4},
+]
+
+
+@pytest.mark.parametrize("taus", ENDS)
+def test_engine_agrees_with_devsim(taus):
     from etna.api.simulation import _run_cce_devsim
 
     cfg = DeviceConfig(**taus)
-    engine = etna.run_cce(cfg, 0.0, -30.0, 4)
+    engine = etna.run_cce(cfg, 0.0, -40.0, 5)
     assert engine.metadata["solver"] == "batched"
-    ref = _run_cce_devsim(cfg, engine.x.copy())
-    np.testing.assert_allclose(engine.y, ref.y, rtol=1e-4)
+    np.testing.assert_allclose(engine.y, _run_cce_devsim(cfg, engine.x.copy()).y, rtol=1e-8)
+    for run in (
+        lambda **kw: etna.run_dark_current(cfg, 0.0, -30.0, 4, **kw),
+        lambda **kw: etna.run_flash_recombination(cfg, np.array([1e3, 1e6]), -10.0, **kw),
+    ):
+        fast, ref = run(), run(solver="devsim")
+        assert fast.metadata["solver"] == "batched"
+        np.testing.assert_allclose(fast.y, ref.y, rtol=1e-8, atol=0.0)
 
 
-@pytest.mark.parametrize("tau_p", [1e-8, 1e-5])
-def test_engine_agrees_with_devsim_dark_current(tau_p):
-    cfg = DeviceConfig(tau_p_s=tau_p)
-    engine = etna.run_dark_current(cfg, 0.0, -30.0, 4, solver="engine")
-    ref = etna.run_dark_current(cfg, 0.0, -30.0, 4, solver="devsim")
-    base = etna.run_dark_current(DeviceConfig(), 0.0, -30.0, 4)
-    np.testing.assert_allclose(engine.y[1:], ref.y[1:], rtol=1e-6)
-    # reaches the solver, but the current is set by the N_t fit: a small shift only
-    assert not np.allclose(engine.y[1:], base.y[1:], rtol=1e-6, atol=0.0)
-    np.testing.assert_allclose(engine.y[1:], base.y[1:], rtol=1e-2)
+def test_dark_current_barely_depends_on_the_lifetimes():
+    base = etna.run_dark_current(DeviceConfig(), 0.0, -30.0, 4).y[1:]
+    for taus in ENDS:
+        y = etna.run_dark_current(DeviceConfig(**taus), 0.0, -30.0, 4).y[1:]
+        np.testing.assert_allclose(y, base, rtol=1e-2, err_msg=str(taus))
+
+
+@pytest.mark.parametrize(
+    "run",
+    [
+        lambda **kw: etna.run_cce(etna.schottky_config(1.6, **kw), 0.0, -30.0, 4),
+        lambda **kw: etna.run_cce(
+            DeviceConfig(incomplete_ionization=True, **kw), 0.0, -30.0, 4
+        ),
+        lambda **kw: etna.run_cce_tilted_alpha(
+            etna.microdosimeter_config(**kw), 0.0, -20.0, 3
+        ),
+    ],
+    ids=["schottky", "incomplete_ionization", "tilted_alpha"],
+)
+def test_other_cce_paths_use_the_lifetime(run):
+    assert run(tau_p_s=1e-9).y[0] < run(tau_p_s=1e-5).y[0] - 1e-3
+
+
+@pytest.mark.parametrize("half_width_um", [None, 50.0])
+def test_build_device_sets_the_devsim_lifetimes(half_width_um):
+    import devsim
+
+    from etna.api.device import build_device
+    from etna.core.devsim_reset import delete_device_and_mesh
+
+    cfg = DeviceConfig(half_width_um=half_width_um, tau_n_s=2e-9, tau_p_s=1e-8)
+    info = build_device(cfg, "lifetime_build")
+    name, region = info["device_name"], info["region_name"]
+    try:
+        for key, want in (("taun", 2e-9), ("taup", 1e-8)):
+            got = devsim.get_parameter(device=name, region=region, name=key)
+            assert got == pytest.approx(want)
+    finally:
+        delete_device_and_mesh(name)
 
 
 def test_batch_keeps_each_device_lifetime():

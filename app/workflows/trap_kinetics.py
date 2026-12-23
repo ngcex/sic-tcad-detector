@@ -446,7 +446,7 @@ def render() -> None:
         "- **Initial occupancy** after irradiation and storage is an ASSUMPTION (EH6/7 "
         "never relaxes): report results across the policies."
     )
-    cfg = require_config()
+    cfg = require_config(lifetimes=False)
     if cfg.half_width_um is not None:
         st.warning("Trap kinetics is 1D: set Dimensionality to 1D in the sidebar.")
         st.stop()
