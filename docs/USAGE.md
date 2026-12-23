@@ -1587,7 +1587,7 @@ rare nuclear events:
 scattering empties a narrow beam. About 0.7-1.4 ms per primary. **Not validated against
 measured spectra:** against Petringa et al. 2025, Fig. 9 (y = energy / 27.0 µm,
 3-38 keV/µm), y_D is on average 0.77, 0.69 and 0.86 of the measured values at 30, 70 and
-150 MeV, and all the gates fail. Depth explains the rise at 30 MeV and part of it at
+150 MeV, and all the gates fail. A depth offset could explain (post hoc) the rise at 30 MeV and part of it at
 70 MeV; 150 MeV is unexplained. The y scale, ranges and 70 MeV depths of the paper are not
 consistent with each other (`lab/geant4_yd/notes/FIG9_RESULTS.md`).
 
@@ -3594,7 +3594,7 @@ For each it reports the fraction of the front that stays feasible and non-domina
 - BO's hypervolume after 60 designs is 4.8-4.9, against 3.0-3.4 for Sobol, on 3 seeds.
 - Branin: the gap to the optimum is 1e-4 after 36 evaluations, against 0.26 for Sobol.
 
-**The front is set by the epi thickness.** Sensitivity goes from 7.5 to 34 nC/Gy between 5.5 and 25 µm. CCE(1e14 p/cm²) goes from 0.99 to 0.88 over the same range. The binding constraint is the full-depletion gate at −10 V. The absolute nC/Gy scale is not confirmed: the one published measurement of this device is 6x higher, unexplained (EF-PHOTONS-SENSITIVITY).
+**The front is set by the epi thickness.** Sensitivity goes from 7.5 to 34 nC/Gy between 5.5 and 25 µm. CCE(1e14 p/cm²) goes from 0.99 to 0.88 over the same range. The binding constraint is the full-depletion gate at −10 V. The absolute nC/Gy scale is not confirmed: the measurement of this device in the Photons draft manuscript is 6x higher, unexplained (EF-PHOTONS-SENSITIVITY).
 
 **Robust optimum.** The worst-case front stops at 14 µm, against 25 µm nominal: the thick nominal designs fail the gate at +1 µm / +20 % doping.
 
