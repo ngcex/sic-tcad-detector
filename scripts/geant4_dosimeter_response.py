@@ -17,7 +17,8 @@ Optional, all absent by default: an epoxy window in front of the slab (``--windo
 SiC substrate (``--substrate-um``) and an aluminium layer (``--holder-mm``) behind it, each
 as wide as the cube and in place of water, in the SiC run only: dose_water stays the dose to
 undisturbed water. They add columns ``<layer>_per_slab``: energy in the layer / energy in
-the slab, i.e. what the layer could add to the signal if all its charge were collected.
+the slab. For the substrate that bounds what it could add to the signal (every pair
+collected); epoxy and aluminium make no SiC pairs, so theirs is only an energy.
 ``--spectrum`` draws the energy of each primary from a CSV file of ``energy_MeV,weight``
 rows (discrete lines, weight = number of particles); ``energy_MeV`` is then the mean.
 
