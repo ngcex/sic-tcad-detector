@@ -147,3 +147,36 @@ def test_sims_table_can_be_used_in_the_simulator():
     assert at.exception == []
     want = at.session_state["meas_sims_tab"].to_device_config(cfg)
     assert at.session_state["device_loaded"]["config"] == want
+
+
+def _side_and_page():
+    from app.components.device_sidebar import render_device_sidebar
+    from app.workflows.measurements import render
+
+    render_device_sidebar()
+    render()
+
+
+def test_using_a_result_does_not_flag_it_as_stale():
+    cfg = DeviceConfig()
+    depth = np.arange(0.0, 11.0, 0.02)
+    N = M.model_donor_profile(cfg, depth - 0.3)
+    N = np.where(depth < 0.3, N.max(), N)
+    raw = sims_csv(depth, N, meta=["# junction_depth_um: 0.3"]).encode()
+    at = AppTest.from_function(_side_and_page, default_timeout=TIMEOUT)
+    at.run()
+    _uploader(at, "meas_sims_file").set_value(("s.csv", raw, "text/csv"))
+    at.run()
+    _button(at, "meas_sims_run").click()
+    at.run()
+    _button(at, "meas_sims_use").click()
+    at.run()
+    assert at.exception == []
+    assert any("SIMS" in i.value for i in at.sidebar.info)
+    assert not any("run it again" in w.value for w in at.warning)
+
+
+def test_loading_the_default_device_does_not_call_it_uncalibrated():
+    at = _sidebar()
+    _upload(at, "cfg_device_file", "d.json", device_to_json(DeviceConfig()).encode())
+    assert "not calibrated" not in " ".join(c.value for c in at.sidebar.caption)

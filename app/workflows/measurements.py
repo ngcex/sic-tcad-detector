@@ -84,6 +84,14 @@ def _token(sha, cfg, *extra):
     return (sha, config_hash(cfg), *extra)
 
 
+def _adopt(config, source: str, key: str) -> None:
+    """'Use in simulator' (callback): the result ``key`` that produced ``config`` stays
+    current for it."""
+    use_device(config, source)
+    token = st.session_state[f"{key}_token"]
+    st.session_state[f"{key}_token"] = _token(token[0], config, *token[2:])
+
+
 # ------------------------------------------------------------------ C-V
 
 
@@ -230,8 +238,8 @@ def _cv_tab(cfg) -> None:
         st.button(
             "Use in simulator",
             key="meas_cv_use",
-            on_click=use_device,
-            args=(inv.config, "the C-V inversion"),
+            on_click=_adopt,
+            args=(inv.config, "the C-V inversion", "meas_cv_inv"),
         )
 
 
@@ -396,8 +404,8 @@ def _sims_tab(cfg) -> None:
         st.button(
             "Use in simulator",
             key="meas_sims_use",
-            on_click=use_device,
-            args=(sims_config, "the SIMS/SRP table"),
+            on_click=_adopt,
+            args=(sims_config, "the SIMS/SRP table", "meas_sims_tab"),
         )
         if tab.domain_reason:
             st.warning(

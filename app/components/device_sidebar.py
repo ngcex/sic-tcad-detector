@@ -196,7 +196,7 @@ def _render_loaded(loaded: dict) -> None:
         st.sidebar.warning(
             "Not in the file, default used: " + ", ".join(loaded["missing"])
         )
-    _render_status(config, user_data=True)
+    _render_status(config, user_data=config != default)
     st.sidebar.button("Remove", key="cfg_device_remove", on_click=_remove_device)
 
 
