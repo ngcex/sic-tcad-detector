@@ -24,8 +24,10 @@ import math
 import geant4_pybind as g4
 
 from geant4_microdosimeter import (
+    COARSE_CUT,
     CUT_FRACTION,
     HADRONIC,
+    MARGIN,
     STEP_FRACTION,
     beam_actions,
     compound,
@@ -37,10 +39,6 @@ from etna.core.sic_material import SiC4H_Parameters
 from etna.core.stopping_power import PROGRAMS, mass_stopping, residual_energy_MeV
 
 PHANTOM = 30 * g4.cm
-# The cut of the slab (CUT_FRACTION of its thickness) is needed only near it. Elsewhere a
-# delta ray shorter than COARSE_CUT is not made; none of these could cross MARGIN.
-COARSE_CUT = 0.1 * g4.mm
-MARGIN = 2 * COARSE_CUT
 COLUMNS = (
     "energy_MeV depth_mm events dose_sic se_sic dose_water se_water ratio se_ratio "
     "stopping_ratio"

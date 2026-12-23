@@ -10,9 +10,14 @@ uniform over the entrance face of the SV plus ``--surround-um`` of SiC on every 
 vacuum. The surround supplies the delta rays that enter the SV; events that leave nothing
 in the SV have no row.
 
+``--water-mm`` puts that much water in front of the SV, against its entrance face (there is
+then no SiC upstream), so it is the depth in water. The water is wide enough to keep the
+scattered protons, the beam is not widened: use an SV of some mm, because scattering empties
+a narrow beam. ``--energy-sigma-MeV`` is the Gaussian spread of the beam energy.
+
 Physics: the constructors of Geant4's QGSP_BIC list, with G4EmStandardPhysics_option4 for
 the electromagnetic part; ``--hadronic QGSP_BERT`` swaps the inelastic hadron model only
-(Bertini for the Binary cascade). Not modelled: the real stack (p+, metal, oxide, package), beam spectrum and
+(Bertini for the Binary cascade). Not modelled: the real stack (p+, metal, oxide, package), beam
 divergence, channeling in the crystal, charge collection (ETNA applies the CCE later).
 """
 
@@ -30,6 +35,10 @@ from etna.core.sic_material import SiC4H_Parameters
 CUT_FRACTION = 0.05
 # Longest step in the SV as a fraction of its thickness (depth resolution of the rows).
 STEP_FRACTION = 0.1
+# With water upstream the cut above is needed only near the SV. Elsewhere a delta ray
+# shorter than COARSE_CUT is not made; none of these could cross MARGIN.
+COARSE_CUT = 0.1 * g4.mm
+MARGIN = 2 * COARSE_CUT
 
 
 class Scorer(g4.G4VSensitiveDetector):
@@ -54,7 +63,10 @@ class Scorer(g4.G4VSensitiveDetector):
 
 
 class Detector(g4.G4VUserDetectorConstruction):
-    """SV [-w/2, w/2]^2 x [0, t], in a SiC surround if it is > 0, in vacuum."""
+    """SV [-w/2, w/2]^2 x [0, t], in a SiC surround if it is > 0, in vacuum. With ``water``
+    > 0 a slab of water of that thickness replaces everything upstream of z = 0."""
+
+    water = 0.0
 
     def __init__(self, width, thickness, surround, writer):
         super().__init__()
@@ -66,6 +78,8 @@ class Detector(g4.G4VUserDetectorConstruction):
         vacuum = nist.FindOrBuildMaterial("G4_Galactic")
         sic = compound("SiC", SiC4H_Parameters().rho, Si=1, C=1)
 
+        if self.water > 0:
+            return self.behind_water(vacuum, sic)
         half_xy, half_z = self.width / 2, self.thickness / 2
         outer_xy, outer_z = half_xy + self.surround, half_z + self.surround
         world = place("World", vacuum, 2 * outer_xy, 2 * outer_z + half_z, None, 0)
@@ -74,10 +88,34 @@ class Detector(g4.G4VUserDetectorConstruction):
             sv = place("SV", sic, half_xy, half_z, block, 0)
         else:
             sv = place("SV", sic, half_xy, half_z, world, half_z)
-        self.sv = sv.GetLogicalVolume()
+        self.set_sv(sv)
+        return world
+
+    def behind_water(self, vacuum, sic):
+        """Water [-water, 0], then the SiC with the SV flush with its front face. The SiC
+        and the last MARGIN of water are the region "Near", which has the fine cut."""
+        half_xy, back = self.width / 2, self.thickness + self.surround
+        outer_xy = half_xy + self.surround
+        near_water = min(MARGIN, self.water)
+        wide = outer_xy + self.water / 4  # multiple scattering: sd ~ 2 % of the depth
+        half_length = self.water + back
+        water = g4.G4NistManager.Instance().FindOrBuildMaterial("G4_WATER")
+        world = place("World", vacuum, 1.1 * wide, 1.1 * half_length, None, 0)
+        slab = place("Water", water, wide, self.water / 2, world, -self.water / 2)
+        near_z = (self.water - near_water) / 2
+        near = place("NearWater", water, wide, near_water / 2, slab, near_z)
+        block = place("Surround", sic, outer_xy, back / 2, world, back / 2)
+        sv_z = (self.thickness - back) / 2
+        self.set_sv(place("SV", sic, half_xy, self.thickness / 2, block, sv_z))
+        self.region = g4.G4Region("Near")
+        for volume in (near, block):
+            self.region.AddRootLogicalVolume(volume.GetLogicalVolume())
+        return world
+
+    def set_sv(self, volume):
+        self.sv = volume.GetLogicalVolume()
         self.limits = g4.G4UserLimits(STEP_FRACTION * self.thickness)
         self.sv.SetUserLimits(self.limits)
-        return world
 
     def ConstructSDandField(self):
         self.scorer = Scorer(self.writer)
@@ -133,11 +171,14 @@ class Physics(g4.G4VModularPhysicsList):
 
 
 class Beam(g4.G4VUserPrimaryGeneratorAction):
-    """Parallel beam along +z, uniform over a square of half-side ``half`` at ``z``."""
+    """Parallel beam along +z, uniform over a square of half-side ``half`` at ``z``, with a
+    Gaussian energy spread ``sigma``."""
+
+    sigma = 0.0
 
     def __init__(self, particle, energy, half, z):
         super().__init__()
-        self.half, self.z = half, z
+        self.half, self.z, self.energy = half, z, energy
         self.gun = g4.G4ParticleGun(1)
         self.gun.SetParticleDefinition(particle)
         self.gun.SetParticleEnergy(energy)
@@ -146,6 +187,9 @@ class Beam(g4.G4VUserPrimaryGeneratorAction):
     def GeneratePrimaries(self, event):
         x, y = ((2 * g4.G4UniformRand() - 1) * self.half for _ in range(2))
         self.gun.SetParticlePosition(g4.G4ThreeVector(x, y, self.z))
+        if self.sigma > 0:
+            energy = g4.G4RandGauss.shoot(self.energy, self.sigma)
+            self.gun.SetParticleEnergy(max(energy, 0.0))
         self.gun.GeneratePrimaryVertex(event)
 
 
@@ -189,14 +233,24 @@ def initialize(detector, hadronic, make_actions, seed, commands=()):
 def simulate(args, writer):
     width, thickness = args.sv_width_um * g4.um, args.sv_thickness_um * g4.um
     surround = args.surround_um * g4.um
+    # getattr: other scripts build ``args`` by hand, without the two options.
+    water = getattr(args, "water_mm", 0.0) * g4.mm
     detector = Detector(width, thickness, surround, writer)
+    detector.water = water
 
     def make_actions():
         energy = args.energy_MeV * g4.MeV
-        return beam_actions(args.particle, energy, width / 2 + surround, -surround)
+        start = -water if water > 0 else -surround
+        return beam_actions(args.particle, energy, width / 2 + surround, start)
 
-    cut = f"/run/setCut {CUT_FRACTION * min(width, thickness) / g4.um} um"
-    run, *_users = initialize(detector, args.hadronic, make_actions, args.seed, [cut])
+    fine = f"{CUT_FRACTION * min(width, thickness) / g4.um} um"
+    cut = f"/run/setCut {COARSE_CUT / g4.um} um" if water > 0 else f"/run/setCut {fine}"
+    run, _physics, actions = initialize(
+        detector, args.hadronic, make_actions, args.seed, [cut]
+    )
+    if water > 0:  # after initialize(): without the geometry it does nothing, silently
+        g4.G4UImanager.GetUIpointer().ApplyCommand(f"/run/setCutForRegion Near {fine}")
+    actions.beam.sigma = getattr(args, "energy_sigma_MeV", 0.0) * g4.MeV
     run.BeamOn(args.events)
 
 
@@ -208,6 +262,7 @@ def parse_args():
     p.add_argument(
         "--energy-MeV", type=float, default=62.0, help="total kinetic energy"
     )
+    p.add_argument("--energy-sigma-MeV", type=float, default=0.0, help="beam spread")
     p.add_argument("--events", type=int, default=100_000, help="number of primaries")
     p.add_argument("--sv-width-um", type=float, default=100.0, help="square footprint")
     p.add_argument("--sv-thickness-um", type=float, default=10.0)
@@ -217,6 +272,12 @@ def parse_args():
         default=100.0,
         help="SiC on every side of the SV, the beam side included (it slows the beam: "
         "use 0, a bare SV, for short-range particles)",
+    )
+    p.add_argument(
+        "--water-mm",
+        type=float,
+        default=0.0,
+        help="water in front of the SV, against its face (default: none)",
     )
     p.add_argument(
         "--hadronic",
@@ -230,8 +291,9 @@ def parse_args():
     for name in ("energy_MeV", "events", "sv_width_um", "sv_thickness_um", "seed"):
         if not getattr(args, name) > 0:
             p.error(f"--{name.replace('_', '-')} must be > 0")
-    if not args.surround_um >= 0:
-        p.error("--surround-um must be >= 0")
+    for name in ("surround_um", "water_mm", "energy_sigma_MeV"):
+        if not getattr(args, name) >= 0:
+            p.error(f"--{name.replace('_', '-')} must be >= 0")
     return args
 
 
