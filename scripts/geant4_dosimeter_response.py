@@ -237,10 +237,12 @@ def simulate(args):
     for energy in args.energy_MeV:
         actions.beam.gun.SetParticleEnergy(energy * g4.MeV)
         sic, se_sic = dose(run, phantom, "sic", args.events)
-        extra = [s.total / phantom.scorer.total for s in phantom.layer_scorers.values()]
+        slab_energy = phantom.scorer.total
+        layer_energies = [s.total for s in phantom.layer_scorers.values()]
         water, se_water = dose(run, phantom, "water", args.events)
-        if not water > 0:
-            raise SystemExit(f"no dose to water at this depth for {energy:g} MeV")
+        if not min(sic, water) > 0:
+            raise SystemExit(f"no dose at this depth for {energy:g} MeV")
+        extra = [energy_in / slab_energy for energy_in in layer_energies]
         ratio = sic / water
         se_ratio = math.hypot(se_sic / water, ratio * se_water / water)
         reference = None
