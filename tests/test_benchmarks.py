@@ -16,7 +16,12 @@ import dataclasses
 
 import pytest
 
-from benchmarks.evaluators import milluzzo_data, va_milluzzo_no_collapse
+from benchmarks.evaluators import (
+    ef_photons_sensitivity,
+    milluzzo_data,
+    photons_sensitivity_data,
+    va_milluzzo_no_collapse,
+)
 from benchmarks.runner import (
     STATUSES,
     _resolve,
@@ -143,3 +148,28 @@ def test_milluzzo_no_bias_collapse():
     """The third gate: the bias survives a 21 Gy pulse with the paper's readout."""
     details = va_milluzzo_no_collapse()["details"]
     assert not details["collapsed"] and details["V_min"] > 0
+
+
+# ---- 6 MV sensitivity of the dosimeter (data/validation/photons_6mv_sensitivity.csv)
+# Gate fixed on 2026-12-22 before the evaluator was run, but NOT blind: a hand estimate
+# about 6x below the measurement was already known.
+PHOTONS_SENSITIVITY_GATE = 0.10  # relative
+
+
+def test_photons_sensitivity_label_and_reference():
+    e = next(x for x in ENTRIES if x.id.endswith("PHOTONS-SENSITIVITY"))
+    assert abs(e.golden_E) > PHOTONS_SENSITIVITY_GATE
+    assert e.id.startswith("EF-") and e.status == "EXPECTED-FAIL"
+    assert e.fail_threshold == PHOTONS_SENSITIVITY_GATE
+    data = photons_sensitivity_data()
+    assert (e.reference["value"], e.reference["uncertainty"]) == data
+
+
+def test_photons_sensitivity_is_the_closed_form():
+    """q rho V / E_pair x SiC/water: 4 mm2 x 10 um, 3.21 g/cm3, 7.8 eV, CCE = 1 (the model
+    collects > 99.9 % at -30 V)."""
+    r = ef_photons_sensitivity()
+    nC_per_Gy_sic = 3.21e-3 * 0.04 * 10e-4 / 7.8 * 1e9
+    ratio = r["details"]["sic_per_water"]
+    assert ratio == pytest.approx(0.899, abs=1e-3)  # NIST mu_en/rho at 2 MeV
+    assert r["S"] == pytest.approx(nC_per_Gy_sic * ratio, rel=1e-3)

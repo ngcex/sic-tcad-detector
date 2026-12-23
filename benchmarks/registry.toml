@@ -763,3 +763,19 @@ evaluator = "benchmarks.evaluators:ef_milluzzo_zero_bias"
 reference = { value = 0.917, uncertainty = 0.041, source = "Milluzzo et al., Med. Phys. (2024), doi:10.1002/mp.17172, Table 3: 83.33 +- 2.63 (80 V) and 90.9 +- 2.87 Gy/uC (0 V). Uncertainty: the two combined as independent (an upper estimate, they share the dose calibration)" }
 provenance = "gate (0.04) fixed before the run. The model collects 98.9 % at 0 V: 0.990 at 0.5 Gy, 0.989 at 21 Gy per pulse, so like the measurement it stays linear. Nearly independent of the dose conversion (0.989 for ratios 0.825-1). With the 1e13 epi doping of Fig. 1a: 0.998. Not tuned"
 domain = "S4.5-10 only. In Fig. 4a (1.5 Gy) the 100 mm2 detector is at about 0.53 at 0 V and this one at about 0.88 (read by eye): the 0 V response is not a property of the 10 um stack alone. The model has default lifetimes, no contact or circuit resistance and no droop of the 1 uF at 0 V"
+
+[[benchmark]]
+id = "EF-PHOTONS-SENSITIVITY"
+quantity = "charge per Gy to water of the 4 mm2 x 10 um dosimeter at -30 V, 6 MV photons, 5 cm of water"
+unit = "nC/Gy"
+method = "run_flash_recombination CCE on DeviceConfig(area_cm2=0.04) x pairs made in 4 mm2 x 10 um (7.8 eV); dose to SiC = 0.899 x dose to water (NIST mu_en/rho at 2 MeV, assumed effective energy)"
+status = "EXPECTED-FAIL"
+metric = "rel"
+tolerance = 1e-3
+golden_E = -0.84000
+fail_threshold = 0.10
+speed = "fast"
+evaluator = "benchmarks.evaluators:ef_photons_sensitivity"
+reference = { value = 92.5, uncertainty = 0.46, source = "Photons paper, draft printed March 19, 2026, section II.C.1 and Fig. 5b (data/validation/photons_6mv_sensitivity.csv). Uncertainty: half bar of Fig. 5b, coverage not stated" }
+provenance = "2026-12-22. UNEXPLAINED: the model gives 14.8 nC/Gy, 6.2x less than measured. Gate (10 %) fixed before the run but not blind: a hand estimate had shown the gap. The dose conversion cannot close it: 13.6 to 16.1 nC/Gy for SiC/water 0.825 (Geant4, 9 MeV electrons, thin slab) to 0.975 (mu_en at 6 MeV); nor the CCE, which is 0.9998 and would have to be 6.2. Arithmetic, not a cause: 62 um of fully collected SiC would give 92.5. Another measurement is close to the model: EF-MZ-SENSITIVITY (0.364 uC/Gy, 100 mm2 x 10 um, 9 MeV electrons, 200 V) scaled by area is 14.6 nC/Gy. Candidates, none tested: charge collected from outside the epi, active area or thickness, charge scale or normalisation of the readout, dose scale, current induced in cable or package. Not tuned"
+domain = "absolute charge only: linearity and relative responses of the paper are not affected. mu_en/rho assumes charged-particle equilibrium, while 10 um is thin for the secondary electrons (stopping-power ratios would apply). Not modelled: substrate, aluminium holder, epoxy. INCONSISTENT IN THE PAPER: 0.25-10 Gy = 10-500 MU is 2.5 or 2.0 cGy/MU; Fig. 5a reads about 95.5 nC/Gy at 10 Gy, Fig. 5b 92.5"
