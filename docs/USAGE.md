@@ -2012,6 +2012,16 @@ configuration persists across pages.
   - _tabulated measured-C-V profile (19 knots, opt-in)_: `measured_cv_tabulated_config`
 - Invalid values give a red error that names the field, and the pages refuse to run.
 - A caption says whether a 1D device is inside the engine/devsim cross-check box.
+- _Save device file_ downloads every field as JSON (schema `etna.device/1`). _Load device
+  file_ reads it back; the sidebar fields are then replaced by a summary, locked until
+  _Remove_ (which returns them to the widget defaults and drops an uploaded profile). Fields absent from the file take
+  the current default and are listed; an unknown field or a bad value stops the run. In
+  Python: `etna.device_to_json(cfg)` and `etna.device_from_json(text)`, which returns
+  `(config, missing_fields)`. Custom model objects cannot be saved.
+- _Doping profile file_ takes an `etna.donor_table/1` JSON (depth below the junction,
+  covering the epi) and replaces only the doping fields, also over a checked preset.
+- With your own device or profile the dark current is not calibrated: `N_t` was fitted
+  on the preset devices.
 
 **Pages** (`app/main.py`, `app/workflows/*.py`). Each page has a _Run simulation_
 button, caches its result against the device and warns when the sidebar has changed
@@ -2898,6 +2908,8 @@ the sidebar device. A C-V file without an area uses the sidebar area, and the pa
 Outputs: figures (PNG), the comparison and E_a JSON, the donor-table JSON
 (`etna.donor_table/1`, readable by `load_donor_table_json`) and a Markdown report. Results
 are cached in the session and flagged when the file or the sidebar device changed.
+_Use in simulator_, on the C-V inversion and SIMS results, makes the fitted device (profile
+and the geometry it was fitted on) the locked device of every page.
 
 ---
 

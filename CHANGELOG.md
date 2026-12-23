@@ -15,6 +15,10 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ### Added
 
+- Device file (`etna.device/1`): `etna.device_to_json` / `device_from_json`, and _Save_ /
+  _Load device file_ in the app sidebar.
+- Own doping profile in the app: upload an `etna.donor_table/1` file in the sidebar, or
+  _Use in simulator_ on the C-V inversion and SIMS results.
 - Registry row EF-PHOTONS-SENSITIVITY: absolute 6 MV sensitivity of the dosimeter. The model
   gives 14.8 nC per Gy to water, the Photons paper 92.5 (6.2x more). EXPECTED-FAIL,
   unexplained; data in `data/validation/photons_6mv_sensitivity.csv`.

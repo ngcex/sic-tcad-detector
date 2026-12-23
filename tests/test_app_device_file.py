@@ -68,14 +68,16 @@ def test_loaded_device_replaces_the_widgets_until_removed():
     assert len(at.sidebar.number_input) > 0
 
 
-def test_bad_device_file_stops_instead_of_falling_back():
+def test_bad_device_file_stops_and_keeps_the_sidebar_edits():
     at = _sidebar()
+    at.sidebar.number_input(key="cfg_T").set_value(320.0)
     _upload(at, "cfg_device_file", "bad.json", b"\x00not json")
     assert "device_config" not in at.session_state
     assert "bad.json" in _errors(at)
-    at.sidebar.button(key="cfg_device_remove").click()
+    _uploader(at, "cfg_device_file").set_value(None)
     at.run()
-    assert at.session_state["device_config"] == DeviceConfig()
+    assert at.exception == []
+    assert at.session_state["device_config"] == DeviceConfig(T=320.0)
 
 
 def test_uploaded_profile_replaces_only_the_doping():

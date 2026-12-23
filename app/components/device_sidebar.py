@@ -131,12 +131,14 @@ def use_device(config: DeviceConfig, source: str) -> None:
 
 def _load_device_file() -> None:
     up = st.session_state["cfg_device_file"]
+    st.session_state.pop("device_file_error", None)
     if up is None:
         return
     try:
         config, missing = device_from_json(up.getvalue())
     except ValueError as e:
-        st.session_state["device_loaded"] = {"source": up.name, "error": str(e)}
+        # not a locked device: the widgets stay rendered, so their values survive
+        st.session_state["device_file_error"] = f"{up.name}: {e}"
         return
     use_device(config, up.name)
     st.session_state["device_loaded"]["missing"] = missing
@@ -173,32 +175,28 @@ def _reject(msg: str) -> None:
 
 
 def _render_loaded(loaded: dict) -> None:
-    source = loaded["source"]
-    if "error" in loaded:
-        _reject(f"{source}: {loaded['error']}")
-    else:
-        config = loaded["config"]
-        st.session_state["device_config"] = config
-        st.session_state.pop("device_config_error", None)
-        st.sidebar.info(
-            f"Device from {source}. The sidebar fields are locked: remove it to edit."
+    source, config = loaded["source"], loaded["config"]
+    st.session_state["device_config"] = config
+    st.session_state.pop("device_config_error", None)
+    st.sidebar.info(
+        f"Device from {source}. The sidebar fields are locked: remove it to edit."
+    )
+    default = DeviceConfig()
+    st.sidebar.code(
+        "\n".join(
+            f"{f.name} = {len(v)} knots" if f.name == "donor_table" else f"{f.name} = {v}"
+            for f in dataclasses.fields(config)
+            if (v := getattr(config, f.name)) != getattr(default, f.name)
         )
-        default = DeviceConfig()
-        st.sidebar.code(
-            "\n".join(
-                f"{f.name} = {len(v)} knots" if f.name == "donor_table" else f"{f.name} = {v}"
-                for f in dataclasses.fields(config)
-                if (v := getattr(config, f.name)) != getattr(default, f.name)
-            )
-            or "same as the default device",
-            language=None,
+        or "same as the default device",
+        language=None,
+    )
+    st.sidebar.caption("Fields not listed have their default values.")
+    if loaded.get("missing"):
+        st.sidebar.warning(
+            "Not in the file, default used: " + ", ".join(loaded["missing"])
         )
-        st.sidebar.caption("Fields not listed have their default values.")
-        if loaded.get("missing"):
-            st.sidebar.warning(
-                "Not in the file, default used: " + ", ".join(loaded["missing"])
-            )
-        _render_status(config, user_data=True)
+    _render_status(config, user_data=True)
     st.sidebar.button("Remove", key="cfg_device_remove", on_click=_remove_device)
 
 
@@ -608,6 +606,11 @@ def render_device_sidebar() -> None:
             "value and minimum). Not a SIMS profile."
         )
 
+    if "device_file_error" in st.session_state:
+        _reject(
+            f"{st.session_state['device_file_error']} (remove the file to continue)"
+        )
+        return
     if profile_file is not None:
         try:
             values.update(_profile_values(profile_file))
