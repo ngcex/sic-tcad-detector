@@ -99,3 +99,73 @@ def test_table_metadata_and_validation(builder):
         builder(donor_table=TABLE, N_D_bulk=1e15)
     with pytest.raises(ValueError, match="cover the epi"):
         builder(donor_table=TABLE, epi_thickness_cm=60e-4)
+
+
+def test_table_as_numpy_array():
+    for builder in BUILDERS.values():
+        s = builder(donor_table=np.array(TABLE))
+        assert s.info["donor_table"] == TABLE
+
+
+@pytest.mark.parametrize(
+    "kind,V",
+    # guard ring at 50 V: the measured table does not converge there at 5-20 V (known
+    # limit of light, steep epi on this structure, typed values too)
+    [("mesa", 10.0), ("guard_ring", 50.0), ("electrode3d", 50.0)],
+)
+def test_page_solve_with_a_table_on_every_structure(kind, V):
+    from app.workflows.structures2d import solve_structure
+
+    p = dict(kind=kind, geometry={}, epi_um=10.0, T=300.0, V=V, n=5,
+             depth_mesh="graded", doping={"donor_table": TABLE})  # fmt: skip
+    r = solve_structure(p)
+    assert r["dark_check"][1] < 1e-10
+    for s in r["scans"].values():
+        cce = s["cce_values"]
+        assert np.all(np.isfinite(cce)) and cce.min() > -1e-9 and cce.max() < 1 + 1e-9
+
+
+@pytest.mark.parametrize(
+    "builder,contact,V",
+    [(fs.guard_ring_structure, "anode", 50.0), (fs.electrode3d_structure, "cathode", 50.0)],
+    ids=["guard_ring", "electrode3d"],
+)
+def test_table_cce_is_mesh_converged_two_contacts(builder, contact, V):
+    def scan(bisect):
+        s = builder(donor_table=TABLE)
+        mesh = fs.build_mesh(s)
+        if bisect:
+            ys = np.sort(np.r_[mesh.ys, 0.5 * (mesh.ys[1:] + mesh.ys[:-1])])
+            mesh = fs.build_mesh(s, mesh.xs, ys)
+        solver = fw.prepared_solver(mesh, {"cathode": V})
+        info = mesh.info
+        x = np.linspace(0, info["half_width_cm"], 3)
+        kw = {}
+        if "gap_cm" in info:
+            kw["node_sets"] = fw.cut_node_sets(mesh, info["sv_half_width_cm"] + 0.5 * info["gap_cm"])  # fmt: skip
+        return fw.cce_lateral_scan_fv2d(solver, contact=contact, x_positions_cm=x, **kw)["cce_values"]  # fmt: skip
+
+    assert np.max(np.abs(scan(False) - scan(True))) < 3e-3
+
+
+def test_own_graded_mesa_matches_a_devsim_solution():
+    """A full devsim solve with own doping, fv2d on the same mesh."""
+    from etna.core.alternative_structures import create_mesa_device
+    from etna.core.charge_collection_2d import cce_lateral_scan
+    from etna.core.devsim_reset import delete_device_and_mesh
+    from etna.core.drift_diffusion import ramp_bias, setup_sic_drift_diffusion
+    from etna.core.poisson import setup_poisson, solve_equilibrium
+
+    info = create_mesa_device(
+        device_name="own_doping_mesa", pillar_half_width_um=10.0, **GRADED
+    )
+    try:
+        setup_poisson(info)
+        solve_equilibrium(info)
+        setup_sic_drift_diffusion(info)
+        ramp_bias(info, V_target=4.0, contact="cathode", V_step=1.0, V_step_max=2.0)
+        ref = cce_lateral_scan(info, n_points=3)
+        fv = cce_lateral_scan(info, n_points=3, engine="fv2d")
+    finally:
+        delete_device_and_mesh(info["device_name"])
+    assert np.max(np.abs(fv["cce_values"] - ref["cce_values"])) < 1e-8

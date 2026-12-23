@@ -34,8 +34,8 @@ DOPING = {
     "graded": "Own graded values",
     "table": "Doping table loaded in the sidebar",
 }
-# epi donor range checked to converge on all three structures (the p+ and guard
-# acceptors stay above it)
+# epi donor range checked to converge on all three structures (uniform doping, default
+# geometry, 300 K, 0-200 V); the p+ and guard acceptors stay above it
 N_D_RANGE = (1e13, 1e17)
 
 
@@ -100,7 +100,9 @@ def _doping_inputs(epi_um):
             st.error(f"The table ends at {table[-1][0]:g} µm and does not cover the epi "
                      f"({epi_um:g} µm).")  # fmt: skip
             return None
-        if not all(N_D_RANGE[0] <= n <= N_D_RANGE[1] for _, n in table):
+        # knots up to the first one at or beyond the epi end: deeper ones are not used
+        used = table[: next(i for i, (d, _) in enumerate(table) if d >= epi_um) + 1]
+        if not all(N_D_RANGE[0] <= n <= N_D_RANGE[1] for _, n in used):
             st.error(f"The table leaves the checked range of these structures "
                      f"({N_D_RANGE[0]:.0e} to {N_D_RANGE[1]:.0e} cm⁻³).")  # fmt: skip
             return None
@@ -121,6 +123,16 @@ def _doping_text(p):
         return (f"graded epi {d['N_D_junction']:.3g} -> {d['N_D_bulk']:.3g} cm^-3, "
                 f"L = {d['L_transition'] * 1e4:g} um")  # fmt: skip
     return "default graded epi"
+
+
+def _solver_hint(p):
+    if p["kind"] == "guard_ring" and p["geometry"].get("with_guard") and p["doping"]:
+        return (
+            "Known limit: a lightly doped, steep epi profile may not converge on the "
+            "guard ring below about 100 V. Try 100 V or more, switch 'Guard ring "
+            "present' off, or use a flatter or heavier profile."
+        )
+    return f"Try a lower bias (the ramp starts at 0 V; at most {MAX_BIAS_V:.0f} V) or the graded mesh."
 
 
 def solve_structure(p):
@@ -318,8 +330,9 @@ def render() -> None:
         "- **Device:** the ALT_STACK geometry (p+ anode, n- epi, ohmic cathode directly on "
         "the epi, no n+ layer), NOT the sidebar device; epi thickness, temperature and epi "
         "doping are set here (the doping can also be the sidebar's table). The devsim "
-        "cross-check of own doping compares the doping and mobility on devsim's mesh, not "
-        "new devsim solutions. Incomplete ionization is not supported.\n"
+        "cross-check of own doping: one full devsim solution (mesa, graded values) and the "
+        "doping and mobility on devsim's mesh for the rest. Own light, steep doping may not "
+        "converge on the guard ring below about 100 V (the page says so; no result is shown). Incomplete ionization is not supported.\n"
         "- **CCE:** a normally incident Am-241 alpha stripe (Bragg profile, 2 µm wide) at "
         "each position; CCE = contact current / generation in the mesh. The mesa scan is "
         "flat by construction (zero-flux side wall, laterally uniform pillar).\n"
@@ -343,10 +356,7 @@ def render() -> None:
             st.session_state["s2_params"] = p
         except Exception as e:
             st.session_state.pop("s2_result", None)
-            show_error(
-                e,
-                f"Try a lower bias (the ramp starts at 0 V; at most {MAX_BIAS_V:.0f} V) or the graded mesh.",
-            )
+            show_error(e, _solver_hint(p))
     r = st.session_state.get("s2_result")
     if r is None:
         return

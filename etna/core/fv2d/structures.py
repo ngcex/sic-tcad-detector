@@ -225,7 +225,7 @@ def guard_ring_structure(
         xk.append((gi + 0.5 * w, 5e-5))
     xk.append((go, 1e-5))
     extra = [(gd, 1e-6)] if gd > 1e-8 and abs(gd - yj) > 1e-8 else []
-    extra += _table_knots(yj, total, donor_table)
+    extra += _table_knots(yj, total, profile["donor_table"])
     contacts = {"anode": ("top", 0.0, sv), "cathode": ("bottom", 0.0, go)}
     if with_guard:
         contacts["guard_ring_anode"] = ("top", gi, go)
@@ -299,7 +299,7 @@ def mesa_structure(
         doping,
         contacts,
         xk,
-        _depth_knots(yj, total, _table_knots(yj, total, donor_table), depth_mesh),
+        _depth_knots(yj, total, _table_knots(yj, total, profile["donor_table"]), depth_mesh),
         "cartesian",
         T,
         info,
@@ -368,7 +368,7 @@ def electrode3d_structure(
         contacts,
         xk,
         # no contact at the bottom (cathode = n+ column): the legacy depth lines
-        _depth_knots(yj, total, _table_knots(yj, total, donor_table), "legacy"),
+        _depth_knots(yj, total, _table_knots(yj, total, profile["donor_table"]), "legacy"),
         "cylindrical",
         T,
         info,

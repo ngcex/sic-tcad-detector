@@ -2306,15 +2306,18 @@ notebook 19 does.
 
 **Native meshes and adaptive refinement.**
 
-- **Own epi doping.** The three builders take `N_D_junction` / `N_D_bulk` /
-  `L_transition`, or instead `donor_table` ((depth_um, N_D) knots from 0 covering the epi,
-  as for the 1D devices); a table adds depth lines where it is steep. Geometry is
-  unchanged (no n+ layer). Checked to converge from 1e13 to 1e17 cm⁻³; doping and
-  mobility equal the devsim builders' on the same mesh.
 - `etna.core.fv2d.structures` holds `guard_ring_structure`, `mesa_structure` and
   `electrode3d_structure`. They take the same keywords as the devsim builders (the
   ALT_STACK pin, graded epi). Their doping is a numpy twin of the devsim models, equal to
   round-off on devsim's mesh.
+- **Own epi doping.** The three builders take `N_D_junction` / `N_D_bulk` /
+  `L_transition`, or instead `donor_table` ((depth_um, N_D) knots from 0 covering the epi,
+  as for the 1D devices); a table adds depth lines where it is steep. Geometry is
+  unchanged (no n+ layer). Checked to converge from 1e13 to 1e17 cm⁻³ (uniform doping, default geometry, 300 K,
+  0-200 V); doping and
+  mobility equal the devsim builders' on the same mesh. **Limit:** on the guard ring (with
+  the ring present) a lightly doped, steep epi profile, typed or tabulated, may not
+  converge below about 100 V (e.g. the measured C-V table at 5-20 V); the solver raises.
 - The native box geometry is exact: 2π ∫r dr ring volumes. devsim's per-triangle
   `CylindricalNodeVolume` is about 1e-4 larger in the bulk and 5/3 larger on the axis.
 - `refine.adaptive_cce_scan(structure, voltages, scan_kwargs, tol)` inserts tensor lines

@@ -205,3 +205,32 @@ def test_table_problems_are_messages_and_block_the_run(monkeypatch):
         assert at.exception == [], at.exception
         assert any(text in e.value for e in at.error), (text, [e.value for e in at.error])
         assert at.button(key="s2_run").disabled
+
+
+def test_out_of_range_knots_deeper_than_the_epi_are_accepted(monkeypatch):
+    from etna.api.device import measured_cv_tabulated_config
+
+    table = ((0.0, 1e14), (10.0, 1e14), (12.0, 5e17))
+    at = _fake_page(monkeypatch)
+    at.session_state["device_config"] = measured_cv_tabulated_config(donor_table=table)
+    at.selectbox(key="s2_dop").set_value("table")
+    at.run()
+    assert _run_fake(at)["doping"] == {"donor_table": table}
+
+
+def test_guard_ring_non_convergence_with_own_doping_explains_the_limit(monkeypatch):
+    import app.workflows.structures2d as page
+    from etna.core.fv2d.solver import FV2DNotConverged
+
+    def fail(p):
+        raise FV2DNotConverged("Gummel did not converge")
+
+    monkeypatch.setattr(page, "solve_structure", fail)
+    at = _start()
+    at.selectbox(key="s2_kind").set_value("guard_ring")
+    at.selectbox(key="s2_dop").set_value("graded")
+    at.run()
+    at.button(key="s2_run").click()
+    at.run()
+    assert at.exception == [], at.exception
+    assert any("100 V or more" in e.value for e in at.error), [e.value for e in at.error]
