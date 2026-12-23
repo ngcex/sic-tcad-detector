@@ -500,6 +500,8 @@ def engine2d_dark_unsupported_reason(half_width_um, V_cathode, **device_kwargs):
     device_kwargs = dict(device_kwargs)
     device_kwargs.pop("incomplete_ionization", None)  # solved by the engine (A-02)
     device_kwargs.pop("mobility", None)  # Device2D reads the builder's params
+    device_kwargs.pop("tau_n_s", None)  # idem (they do not enter the potential)
+    device_kwargs.pop("tau_p_s", None)
     np_reason, has_nplus = _nplus_reason(device_kwargs, allow_generation=False)
     if np_reason is not None:
         return np_reason

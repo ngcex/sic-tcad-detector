@@ -44,6 +44,9 @@ ALL_FIELDS_VALUES = {
     # anode contact: the p+ default (the Schottky anode has its own test below)
     "anode": "p+",
     "schottky_barrier_eV": None,
+    # own SRH lifetimes (opt-in sidebar checkbox; non-default values here)
+    "tau_n_s": 2e-9,
+    "tau_p_s": 1e-6,
 }
 
 

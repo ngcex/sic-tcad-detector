@@ -426,6 +426,15 @@ def effective_dos(T, params=None):
     return NC, NV
 
 
+def material_parameters(mobility=DEFAULT_MOBILITY, tau_n_s=None, tau_p_s=None):
+    """``SiC4H_Parameters`` of a device: the mobility set and the user SRH lifetimes
+    (s, 300 K values; None = the library value)."""
+    user = {"tau_n": tau_n_s, "tau_p": tau_p_s}
+    return SiC4H_Parameters(
+        mobility=mobility, **{k: v for k, v in user.items() if v is not None}
+    )
+
+
 def srh_lifetime(T, carrier="electron", params=None):
     """Temperature-dependent SRH recombination lifetime.
 

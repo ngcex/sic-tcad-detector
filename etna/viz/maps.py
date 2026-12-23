@@ -39,7 +39,7 @@ def carrier_state_2d(config, bias_V: float = -30.0) -> SimResult:
         raise CarrierMapUnavailable("carrier maps need a 2D device (set half_width_um)")
     if bias_V > 0:
         raise CarrierMapUnavailable("reverse bias only (bias_V <= 0)")
-    kw = device_kwargs(config)
+    kw = device_kwargs(config, lifetimes=True)
     reason = engine2d_dark_unsupported_reason(config.half_width_um, -bias_V, **kw)
     if reason is not None:
         raise CarrierMapUnavailable(

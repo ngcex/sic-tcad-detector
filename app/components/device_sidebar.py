@@ -87,6 +87,9 @@ def assemble_config(values: dict) -> DeviceConfig:
         # opt-in Schottky anode (default: the p+ anode)
         anode=values.get("anode", DeviceConfig.anode),
         schottky_barrier_eV=values.get("schottky_barrier_eV"),
+        # opt-in own SRH lifetimes (None = library values)
+        tau_n_s=values.get("tau_n_s"),
+        tau_p_s=values.get("tau_p_s"),
     )
 
 
@@ -109,6 +112,8 @@ FIELD_LABELS = {
     "buffer_thickness_um": "n-/n+ transition thickness (µm)",
     "buffer_end_doping": "N_D at the epi end (cm⁻³)",
     "donor_table": "tabulated epi profile (knots)",
+    "tau_n_s": "Electron lifetime τn (ns)",
+    "tau_p_s": "Hole lifetime τp (µs)",
     "incomplete_ionization": "Incomplete ionization",
     "radiation_traps": "Damage model (radiation_traps)",
     "schottky_barrier_eV": "Schottky barrier height (eV)",
@@ -207,7 +212,7 @@ def _render_status(cfg: DeviceConfig, user_data: bool) -> None:
 
     if user_data:
         st.sidebar.caption(
-            "Own device or profile: the dark-current fit (N_t) was made on the preset "
+            "Own device, profile or lifetimes: the dark-current fit (N_t) was made on the preset "
             "devices, so dark current is not calibrated for this one."
         )
     if cfg.anode == "schottky":
@@ -538,6 +543,30 @@ def render_device_sidebar() -> None:
         "section 18.",
     )
 
+    tau_n_s = tau_p_s = None
+    if st.sidebar.checkbox(
+        "Own carrier lifetimes (opt-in)",
+        value=False,
+        key="cfg_lifetimes_on",
+        help="SRH lifetimes of your material at 300 K (the library temperature law "
+        "applies). Off = library values (τn 1 ns, τp 0.6 µs, Ioffe). C-V does not "
+        "depend on them; charge collection at low bias, thick epi and FLASH do. Dark "
+        "current is set by the N_t fit and barely moves. Radiation damage, transient, "
+        "track, UQ, design, breakdown and 3D pages refuse them.",
+    ):
+        tau_n_s = (
+            st.sidebar.number_input(
+                "Electron lifetime τn (ns)", value=1.0, format="%.4g", key="cfg_tau_n_ns"
+            )
+            / 1e9
+        )
+        tau_p_s = (
+            st.sidebar.number_input(
+                "Hole lifetime τp (µs)", value=0.6, format="%.4g", key="cfg_tau_p_us"
+            )
+            / 1e6
+        )
+
     profile_file = st.sidebar.file_uploader(
         "Doping profile file (donor_table JSON)",
         type=["json"],
@@ -566,6 +595,8 @@ def render_device_sidebar() -> None:
         "incomplete_ionization": bool(incomplete_ionization),
         "anode": anode,
         "schottky_barrier_eV": schottky_barrier_eV,
+        "tau_n_s": tau_n_s,
+        "tau_p_s": tau_p_s,
     }
 
     if legacy_on:
@@ -636,4 +667,7 @@ def render_device_sidebar() -> None:
             )
         _reject(msg)
         return
-    _render_status(st.session_state["device_config"], profile_file is not None)
+    _render_status(
+        st.session_state["device_config"],
+        profile_file is not None or tau_n_s is not None,
+    )

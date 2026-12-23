@@ -79,6 +79,8 @@ _NUMERIC_FIELDS = (
     "buffer_thickness_um",
     "buffer_end_doping",
     "schottky_barrier_eV",
+    "tau_n_s",
+    "tau_p_s",
 )
 
 
@@ -177,6 +179,14 @@ class DeviceConfig:
     # other facade raises NotImplementedError.
     anode: Anode = "p+"
     schottky_barrier_eV: Optional[float] = None
+    # OPT-IN SRH lifetimes of the user's material (s, 300 K values, the library T law on
+    # top); None (default) = the library values (SiC4H_Parameters.tau_n / tau_p). One value
+    # per carrier over every region. C-V does not depend on them. Implemented by run_cv,
+    # run_field, run_cce, run_cce_tilted_alpha, run_dark_current, run_flash_recombination,
+    # run_temperature_sweep and build_device: every other facade raises
+    # NotImplementedError.
+    tau_n_s: Optional[float] = None
+    tau_p_s: Optional[float] = None
 
     def __post_init__(self) -> None:
         """Normalise the derived fields, then reject meaningless values (``validate``).
@@ -267,6 +277,9 @@ class DeviceConfig:
         _positive("N_D_junction", self.N_D_junction)
         _positive("N_D_bulk", self.N_D_bulk)
         _positive("N_t", self.N_t)
+        for name in ("tau_n_s", "tau_p_s"):
+            if getattr(self, name) is not None:
+                _positive(name, getattr(self, name))
         if not (0.0 < self.E_t < 3.26):
             problems.append(
                 f"E_t must be inside the 4H-SiC gap, 0-3.26 eV (got {self.E_t!r})"
@@ -389,13 +402,18 @@ class DeviceConfig:
             raise ValueError("Invalid DeviceConfig: " + "; ".join(problems))
 
 
-def device_kwargs(config: DeviceConfig, schottky: bool = False) -> dict:
+def device_kwargs(
+    config: DeviceConfig, schottky: bool = False, lifetimes: bool = False
+) -> dict:
     """Map a DeviceConfig onto ``create_dd_device`` keyword arguments (cm, K).
 
     ``schottky``: True only where the caller implements the Schottky anode (the builder
     keywords then carry ``schottky_barrier_eV``, with ``substrate_thickness_cm`` 0). With the
     default False a config with ``anode="schottky"`` raises NotImplementedError, so no
     path can run the p+ model on it by omission.
+
+    ``lifetimes``: True only where the caller honours ``tau_n_s`` / ``tau_p_s``; with the
+    default False a config that sets one raises NotImplementedError, for the same reason.
 
     Single source of truth for the config -> core unit conversion, shared by
     ``build_device`` and every simulation facade so no config field is dropped.
@@ -445,11 +463,29 @@ def device_kwargs(config: DeviceConfig, schottky: bool = False) -> dict:
     mobility = getattr(config, "mobility", DEFAULT_MOBILITY)
     if mobility != DEFAULT_MOBILITY:
         kw.update(mobility=mobility)
+    taus = {
+        k: getattr(config, k)
+        for k in ("tau_n_s", "tau_p_s")
+        if getattr(config, k) is not None
+    }
+    if taus:
+        if not lifetimes:
+            require_library_lifetimes(config)
+        kw.update(taus)
     if config.anode == "schottky":
         if not schottky:
             require_pplus_anode(config)
         kw.update(schottky_barrier_eV=config.schottky_barrier_eV)
     return kw
+
+
+def require_library_lifetimes(config) -> None:
+    """Refuse user carrier lifetimes on a path that does not implement them."""
+    if config.tau_n_s is not None or config.tau_p_s is not None:
+        raise NotImplementedError(
+            "user carrier lifetimes (tau_n_s / tau_p_s) are not implemented here: "
+            "set them to None for this calculation"
+        )
 
 
 def require_pplus_anode(config) -> None:
@@ -669,7 +705,7 @@ def build_device(config: DeviceConfig, device_name: Optional[str] = None) -> dic
         # (The 1D builder carries the Schottky anode; the 2D one below does not.)
         name = device_name or f"device1d_{uuid.uuid4().hex[:8]}"
         device_info = create_dd_device(
-            device_name=name, **device_kwargs(config, schottky=True)
+            device_name=name, **device_kwargs(config, schottky=True, lifetimes=True)
         )
         return device_info
 
@@ -680,7 +716,7 @@ def build_device(config: DeviceConfig, device_name: Optional[str] = None) -> dic
     device_info = create_sic_2d_device(
         device_name=name,
         half_width_um=config.half_width_um,  # passed in MICROMETERS, not converted
-        **device_kwargs(config),
+        **device_kwargs(config, lifetimes=True),
     )
     setup_poisson(device_info)
     solve_equilibrium(device_info)

@@ -334,12 +334,14 @@ def srh_continuity(pb, T, N_A):
         getattr(pb, "acceptor_scales", None),
         mobility=getattr(pb, "mobility", None),
     )
+    # per-device parameters carrying user lifetimes (etna.api.simulation._engine_batch)
+    prms = getattr(pb, "lifetime_params", None) or [PARAMS] * pb.B
     return ContinuityBatch(
         pb,
         mu_n,
         mu_p,
-        _per_device(lambda t: srh_lifetime(t, "electron", PARAMS), T),
-        _per_device(lambda t: srh_lifetime(t, "hole", PARAMS), T),
+        np.array([srh_lifetime(t, "electron", p) for t, p in zip(T, prms)]),
+        np.array([srh_lifetime(t, "hole", p) for t, p in zip(T, prms)]),
     )
 
 

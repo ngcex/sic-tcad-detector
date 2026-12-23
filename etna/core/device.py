@@ -21,6 +21,7 @@ from etna.core.sic_material import (
     DEFAULT_MOBILITY,
     LEGACY_MOBILITY,
     SiC4H_Parameters,
+    material_parameters,
     intrinsic_concentration,
     mobility_caughey_thomas_T,
     mobility_set,
@@ -517,6 +518,8 @@ def create_sic_device(
     donor_table=None,
     incomplete_ionization=None,
     mobility=DEFAULT_MOBILITY,
+    tau_n_s=None,
+    tau_p_s=None,
     schottky_barrier_eV=None,
 ):
     """Create a 1D p+/n- 4H-SiC diode device in devsim.
@@ -620,7 +623,7 @@ def create_sic_device(
         N_D = DEFAULT_N_D
 
     mobility_set(mobility)  # ValueError naming the registered sets
-    params = SiC4H_Parameters(mobility=mobility)
+    params = material_parameters(mobility, tau_n_s, tau_p_s)
     schottky = schottky_barrier_eV is not None
     if schottky != (substrate_thickness_cm == 0):
         raise ValueError(

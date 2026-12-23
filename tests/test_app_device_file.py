@@ -180,3 +180,15 @@ def test_loading_the_default_device_does_not_call_it_uncalibrated():
     at = _sidebar()
     _upload(at, "cfg_device_file", "d.json", device_to_json(DeviceConfig()).encode())
     assert "not calibrated" not in " ".join(c.value for c in at.sidebar.caption)
+
+
+def test_own_lifetimes_are_opt_in():
+    at = _sidebar()
+    assert at.session_state["device_config"].tau_p_s is None
+    at.sidebar.checkbox(key="cfg_lifetimes_on").check()
+    at.run()
+    assert at.session_state["device_config"] == DeviceConfig(tau_n_s=1e-9, tau_p_s=6e-7)
+    at.sidebar.number_input(key="cfg_tau_p_us").set_value(0.01)
+    at.run()
+    assert at.session_state["device_config"].tau_p_s == 1e-8
+    assert "not calibrated" in " ".join(c.value for c in at.sidebar.caption)

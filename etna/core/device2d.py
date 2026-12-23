@@ -37,7 +37,7 @@ from etna.core.contact_mesh import contact_lines, resolve_depth_mesh
 
 from etna.core.sic_material import (
     DEFAULT_MOBILITY,
-    SiC4H_Parameters,
+    material_parameters,
     intrinsic_concentration,
     mobility_caughey_thomas_T,
     mobility_set,
@@ -225,6 +225,8 @@ def create_sic_2d_device(
     donor_table=None,
     incomplete_ionization=None,
     mobility=DEFAULT_MOBILITY,
+    tau_n_s=None,
+    tau_p_s=None,
     depth_mesh="legacy",
 ):
     """Create a 2D p+/n- 4H-SiC diode device in devsim.
@@ -302,7 +304,7 @@ def create_sic_2d_device(
         N_D = DEFAULT_N_D
 
     mobility_set(mobility)  # ValueError naming the registered sets
-    params = SiC4H_Parameters(mobility=mobility)
+    params = material_parameters(mobility, tau_n_s, tau_p_s)
     half_width_cm = half_width_um * 1e-4  # um -> cm
     junction_pos = substrate_thickness_cm
     epi_end = substrate_thickness_cm + epi_thickness_cm

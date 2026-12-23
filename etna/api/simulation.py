@@ -22,6 +22,7 @@ import devsim
 
 from etna.api.device import DeviceConfig, build_device, device_kwargs, serialized
 from etna.api.results import MeshData, SimResult
+from etna.core.sic_material import material_parameters
 from etna.core.batched import (
     alpha_generation,
     cce_sweep,
@@ -154,6 +155,10 @@ def _check_positive_array(facade: str, name: str, values, unit: str, zero_ok: bo
 # tests/test_api_engine_switch.py pin representative points).
 # Anything outside goes to devsim. Widening a bound only needs a parity run.
 _ENGINE_BOX = {
+    # user SRH lifetimes (300 K values): run_cce and run_dark_current vs devsim at the
+    # ends of the range (tests/test_carrier_lifetimes.py)
+    "tau_n_s": (1e-10, 1e-4),
+    "tau_p_s": (1e-9, 1e-4),
     # T 250-400 -> 150-450 K (2026-10-18): run_cv C/W and run_cce CCE vs devsim at
     # 150/200/225/425/450/500 K on the default, n+-calibrated, legacy and microdosimeter
     # stacks, 21-point C-V to -100 V (legacy -40 V), 7-point CCE: |dC/C| <= 3.2e-8,
@@ -210,7 +215,7 @@ def validated_domain_reason(config: DeviceConfig) -> "str | None":
         reason = engine2d_dark_unsupported_reason(
             config.half_width_um,
             ENGINE2D_DARK_BOX["V_cathode"][0],
-            **device_kwargs(config),
+            **device_kwargs(config, lifetimes=True),
         )
         return None if reason is None else f"2D engine: {reason}"
     if config.doping_profile not in ("graded", "uniform"):
@@ -229,6 +234,9 @@ def validated_domain_reason(config: DeviceConfig) -> "str | None":
             buffer_thickness_um=config.buffer_thickness_um,
             buffer_end_doping=config.buffer_end_doping,
         )
+    for name in ("tau_n_s", "tau_p_s"):
+        if getattr(config, name) is not None:
+            checks[name] = getattr(config, name)
     if config.donor_table is not None:  # the table defines the profile: its range
         lo, hi = _ENGINE_BOX["donor_table_N_D"]
         n = [p[1] for p in config.donor_table]
@@ -397,7 +405,7 @@ def _refine_reach_through(
     k1 = int(np.ceil(v_grid_rt / step - 1e-9))
     lattice = np.arange(k0, k1 + 1) * step
     try:
-        kws = [device_kwargs(config, schottky=True)]
+        kws = [device_kwargs(config, schottky=True, lifetimes=True)]
         pb, _ = _engine_batch(kws)
         res = reverse_sweep(
             pb,
@@ -492,6 +500,12 @@ def _engine_batch(kws, x=None):
         # Schottky anode barrier (None = p+ anode): one per group (_engine_groups)
         schottky_barrier_eV=kws[0].get("schottky_barrier_eV"),
     )
+    if any("tau_n_s" in k or "tau_p_s" in k for k in kws):
+        # user lifetimes, per device (srh_continuity reads them)
+        pb.lifetime_params = [
+            material_parameters(tau_n_s=k.get("tau_n_s"), tau_p_s=k.get("tau_p_s"))
+            for k in kws
+        ]
     return pb, x
 
 
@@ -524,7 +538,7 @@ def _engine_groups(configs, bias_array, facade, skipped):
                     stacklevel=5,
                 )
             continue
-        kw = device_kwargs(config, schottky=True)
+        kw = device_kwargs(config, schottky=True, lifetimes=True)
         key = (
             kw["epi_thickness_cm"],
             kw["substrate_thickness_cm"],
@@ -590,7 +604,7 @@ def _cv_batch(configs, v_start, v_stop, n_points, capture):
     fell_back = set()
     skipped = {}
     for idxs in _engine_groups(configs, bias_array, "run_cv", skipped).values():
-        kws = [device_kwargs(configs[i], schottky=True) for i in idxs]
+        kws = [device_kwargs(configs[i], schottky=True, lifetimes=True) for i in idxs]
         pb, _ = _engine_batch(kws)
         res = reverse_sweep(
             pb, bias_array, kws[0]["substrate_thickness_cm"], kws[0]["epi_thickness_cm"]
@@ -694,7 +708,7 @@ def _cce_batch(configs, v_start, v_stop, n_points, capture, source=None):
     fell_back = set()
     skipped = {}
     for idxs in _engine_groups(configs, bias_array, "run_cce", skipped).values():
-        kws = [device_kwargs(configs[i], schottky=True) for i in idxs]
+        kws = [device_kwargs(configs[i], schottky=True, lifetimes=True) for i in idxs]
         pb, x = _engine_batch(kws)
         sub = kws[0]["substrate_thickness_cm"]
         # Full-depletion voltage from a dark Poisson sweep on the same grid
@@ -986,7 +1000,7 @@ def _engine2d_cathode_field(config: DeviceConfig, bias_V: float) -> "float | Non
         from etna.core.engine2d.grid import grid_from_devsim
 
         grid, info = grid_from_devsim(
-            half_width_um=config.half_width_um, **device_kwargs(config)
+            half_width_um=config.half_width_um, **device_kwargs(config, lifetimes=True)
         )
         return float(
             Device2D(grid, info).dark(-float(bias_V), stop_field=_field_nan_min())
@@ -1071,7 +1085,7 @@ def _field_engine_unsupported_reason(
     if not np.isfinite(bias_V) or bias_V > 0:
         return "forward or non-finite bias"
     return engine2d_dark_unsupported_reason(
-        config.half_width_um, -bias_V, **device_kwargs(config)
+        config.half_width_um, -bias_V, **device_kwargs(config, lifetimes=True)
     )
 
 
@@ -1083,7 +1097,7 @@ def _run_field_2d_engine(config: DeviceConfig, bias_V: float) -> SimResult:
     """
     from etna.core.engine2d import dark_state_2d
 
-    st = dark_state_2d(config.half_width_um, -bias_V, **device_kwargs(config))
+    st = dark_state_2d(config.half_width_um, -bias_V, **device_kwargs(config, lifetimes=True))
     x_coords, y_coords = st["x"], st["y"]
     potential, net_doping = st["Potential"], st["NetDoping"]
     info = st["device_info"]
@@ -1139,7 +1153,7 @@ def _field_1d_engine_reason(config: DeviceConfig, bias_V: float) -> "str | None"
     """
     if config.half_width_um is not None:
         return "2D device"
-    if device_kwargs(config, schottky=True).get("incomplete_ionization") is not None:
+    if device_kwargs(config, schottky=True, lifetimes=True).get("incomplete_ionization") is not None:
         return "incomplete_ionization (dark carriers not cross-checked on the engine)"
     reason = _engine_unsupported_reason(config, np.array([float(bias_V)]))
     if reason is not None:
@@ -1159,7 +1173,7 @@ def _run_field_1d_engine(config: DeviceConfig, bias_V: float) -> SimResult:
     tails). Same mesh, node order, region name and contacts as the devsim device.
     Raises RuntimeError if either solve does not converge (the caller falls back).
     """
-    kw = device_kwargs(config, schottky=True)
+    kw = device_kwargs(config, schottky=True, lifetimes=True)
     pb, x = _engine_batch([kw])
     sub, epi = kw["substrate_thickness_cm"], kw["epi_thickness_cm"]
     sw = reverse_sweep(
@@ -1612,7 +1626,7 @@ def _run_cce_devsim(config: DeviceConfig, bias_array, **source) -> SimResult:
     # config doping via device_kwargs (D-01) so run_cce(DeviceConfig()) is
     # self-consistent with the user's configuration. Do NOT reset/build/delete
     # any device here — that would double-delete cce_vs_bias's own device.
-    kw = device_kwargs(config, schottky=True)
+    kw = device_kwargs(config, schottky=True, lifetimes=True)
     result = cce_vs_bias(
         V_range=bias_array,
         epi_thickness_cm=kw.pop("epi_thickness_cm"),
@@ -1696,7 +1710,7 @@ def run_cce_tilted_alpha(
         )
     from etna.core.generation_profiles import E_PAIR_SIC_EV, tilted_alpha_generation
 
-    kws = [device_kwargs(config)]
+    kws = [device_kwargs(config, lifetimes=True)]
     pb, x = _engine_batch(kws)
     sub = kws[0]["substrate_thickness_cm"]
     epi_end = sub + kws[0]["epi_thickness_cm"]
@@ -2189,7 +2203,7 @@ def run_temperature_sweep(
     rest = [i for i in range(temperatures.size) if solver[i] != "batched"]
     if rest:
         # Do NOT forward config.T (T is the swept axis); DO forward every other field.
-        kw = device_kwargs(config)
+        kw = device_kwargs(config, lifetimes=True)
         kw.pop("T")
         df = sweep_cce_vs_temperature(
             temperatures=temperatures[rest],
@@ -2252,14 +2266,12 @@ def _temperature_engine(config: DeviceConfig, temperatures, voltage, method):
     ``cce_vs_bias`` generation and mobility inputs (as ``run_cce``).
     """
     from etna.core.charge_collection import hecht_cce
-    from etna.core.sic_material import SiC4H_Parameters
-
-    kws = [device_kwargs(_with_T(config, T)) for T in temperatures]
+    kws = [device_kwargs(_with_T(config, T), lifetimes=True) for T in temperatures]
     pb, x = _engine_batch(kws)
     sub, epi = kws[0]["substrate_thickness_cm"], kws[0]["epi_thickness_cm"]
     if method == "hecht":
         res = reverse_sweep(pb, [voltage], sub, epi, capacitance=False)
-        prm = SiC4H_Parameters(mobility=config.mobility)
+        prm = material_parameters(config.mobility, config.tau_n_s, config.tau_p_s)
         vals = np.array(
             [
                 float(hecht_cce(voltage, d=W, T=T, params=prm))
@@ -2276,7 +2288,7 @@ def _temperature_engine(config: DeviceConfig, temperatures, voltage, method):
 def _pulse_cce_grid(config, V_bias, rate, E_MeV, solver):
     """(V_grid, cce_grid, I_gen): the static CCE(V) and the generated current (A) at
     the pulse dose rate ``rate`` (Gy/s). The expensive part of the external circuit."""
-    kw = device_kwargs(config)
+    kw = device_kwargs(config, lifetimes=True)
     epi = kw.pop("epi_thickness_cm")
     # denser at low bias, where CCE(V) bends
     V_grid = abs(V_bias) * np.linspace(0.0, 1.0, 13) ** 2
@@ -2311,7 +2323,7 @@ def _pulse_readout(V_grid, cce_grid, I_gen, V_bias, dose, width, R, C):
 def _quasi_static(config, R, width):
     """True if R times the geometrical diode capacitance is <= 10 % of the pulse, the
     condition of the flash_load_line quasi-static model."""
-    C_geom = EPS * config.area_cm2 / device_kwargs(config)["epi_thickness_cm"]
+    C_geom = EPS * config.area_cm2 / device_kwargs(config, lifetimes=True)["epi_thickness_cm"]
     return bool(R * C_geom <= 0.1 * width)
 
 
@@ -2487,7 +2499,7 @@ def run_flash_recombination(
 
     # Bucket-a: cce_vs_dose_rate self-cleans. Forward config geometry/doping
     # (D-01). Do NOT reset/build/delete any device here.
-    kw = device_kwargs(config)
+    kw = device_kwargs(config, lifetimes=True)
     scope = flash_engine_reason(kw, V_bias)
     epi = kw.pop("epi_thickness_cm")
     result = cce_vs_dose_rate(
@@ -2615,7 +2627,7 @@ def run_dark_current(
     N_t_used = config.N_t if N_t is None else N_t
     fallback = None
     if solver != "devsim":
-        kw = device_kwargs(config, schottky=True)
+        kw = device_kwargs(config, schottky=True, lifetimes=True)
         reason = validated_domain_reason(config) or dark_engine_reason(kw, bias_array)
         if reason is not None and solver == "engine":
             raise ValueError(f"run_dark_current: batched engine unavailable ({reason})")
@@ -2651,7 +2663,7 @@ def run_dark_current(
         E_t=config.E_t,
         S_n=S_n,
         S_p=S_p,
-        **device_kwargs(config, schottky=True),
+        **device_kwargs(config, schottky=True, lifetimes=True),
     )
 
     try:
@@ -2765,7 +2777,7 @@ def _legacy_dark_validity(config: DeviceConfig, voltages) -> dict:
     state = "unknown"
     rt = None
     try:
-        kws = [device_kwargs(config)]
+        kws = [device_kwargs(config, lifetimes=True)]
         pb, _ = _engine_batch(kws)
         dark = reverse_sweep(
             pb,

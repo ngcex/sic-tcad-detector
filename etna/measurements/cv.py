@@ -756,7 +756,7 @@ def _stacked_W(configs, n, vmin, V, exact):
     from etna.core.batched.poisson import PoissonBatch
     from etna.core.device import donor_table_spec
 
-    kws = [device_kwargs(c) for c in configs]
+    kws = [device_kwargs(c, lifetimes=True) for c in configs]  # C-V only
     k0 = kws[0]
     sub, epi = k0["substrate_thickness_cm"], k0["epi_thickness_cm"]
     t_np = k0.get("nplus_thickness_cm")

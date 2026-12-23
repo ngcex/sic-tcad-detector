@@ -18,6 +18,7 @@ DEVICES = {
     "micro": etna.microdosimeter_config,
     "2d": lambda: DeviceConfig(half_width_um=50.0, T=320.0),
     "uniform": lambda: DeviceConfig(doping_profile="uniform", N_D=1e14),
+    "lifetimes": lambda: DeviceConfig(tau_n_s=2e-9, tau_p_s=1e-6),
 }
 
 
