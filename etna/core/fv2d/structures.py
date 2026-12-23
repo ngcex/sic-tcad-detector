@@ -14,6 +14,8 @@ devsim's ``step(x)`` is 1 for x >= 0 (checked on the builders' meshes: implant-e
 nodes carry the implant), and the abrupt implant edges are reproduced with it; a
 ``lateral_straggle_cm`` > 0 gives the builders' logistic roll-off.
 Only ``doping_profile="graded"`` (the builders' default) is implemented here.
+``donor_table`` replaces the exponential epi profile with a tabulated one (same knots and
+interpolation as the 1D devices: etna.core.device.donor_table_spec).
 """
 
 from __future__ import annotations
@@ -30,7 +32,13 @@ from etna.core.alternative_structures import (
 )
 from etna.core.contact_mesh import DEPTH_MESH_DEFAULT, contact_lines
 from etna.core.contact_mesh import junction_ps as mesh_junction_ps
-from etna.core.device import DEFAULT_N_A, acceptor_total_scale, edge_mobility
+from etna.core.device import (
+    DEFAULT_N_A,
+    acceptor_total_scale,
+    donor_table_spec,
+    edge_mobility,
+    tabulated_donor_profile,
+)
 from etna.core.incomplete_ionization import ionized_acceptor_concentration
 from etna.core.sic_material import (
     SiC4H_Parameters,
@@ -81,12 +89,37 @@ def _graded(y, yj, Nj, Nb, L):
     return Nb + (Nj - Nb) * np.exp(-np.maximum(y - yj, 0.0) / L)
 
 
-def _stack(N_D_junction, N_D_bulk, L_transition):
-    return (
-        ALT_STACK["N_D_junction"] if N_D_junction is None else N_D_junction,
-        ALT_STACK["N_D_bulk"] if N_D_bulk is None else N_D_bulk,
-        ALT_STACK["L_transition"] if L_transition is None else L_transition,
+def _epi_profile(yj, epi, N_D_junction, N_D_bulk, L_transition, donor_table):
+    """(donors(Y), info entries) of the epi: the table, or the exponential graded profile
+    (ALT_STACK values where not given). The mesa applies its own step at the junction."""
+    graded = (N_D_junction, N_D_bulk, L_transition)
+    if donor_table is not None:
+        if any(v is not None for v in graded):
+            raise ValueError(
+                "donor_table replaces the graded profile: do not also give "
+                "N_D_junction / N_D_bulk / L_transition"
+            )
+        spec = donor_table_spec(epi, donor_table)
+        keys = dict.fromkeys(("N_D_junction", "N_D_bulk", "L_transition"))
+        keys["donor_table"] = tuple((float(d), float(n)) for d, n in donor_table)
+        return lambda Y: tabulated_donor_profile(Y, yj, spec, n_side=False), keys
+    Nj, Nb, L = (
+        ALT_STACK[k] if v is None else v
+        for k, v in zip(("N_D_junction", "N_D_bulk", "L_transition"), graded)
     )
+    keys = dict(N_D_junction=Nj, N_D_bulk=Nb, L_transition=L, donor_table=None)
+    return lambda Y: _graded(Y, yj, Nj, Nb, L), keys
+
+
+def _table_knots(yj, total, donor_table):
+    """Depth lines at the steep parts of a donor table (none without a table): a quarter
+    of the segment, at most the epi spacing, where N_D changes by more than 0.1 dex."""
+    out = []
+    for (d0, n0), (d1, n1) in zip(donor_table or (), (donor_table or ())[1:]):
+        if abs(np.log10(n1 / n0)) > 0.1:
+            h = max(min(ALT_EPI_PS, (d1 - d0) * 1e-4 / 4), 2e-6)
+            out += [(yj + d * 1e-4, h) for d in (d0, d1) if yj < yj + d * 1e-4 < total]
+    return out
 
 
 def _check_graded(doping_profile):
@@ -150,13 +183,13 @@ def guard_ring_structure(
     N_D_junction=None,
     N_D_bulk=None,
     L_transition=None,
+    donor_table=None,
     with_guard=True,
     lateral_straggle_cm=0.0,
     depth_mesh=DEPTH_MESH_DEFAULT,
 ):
     """Twin of create_guard_ring_device (same keywords and doping)."""
     _check_graded(doping_profile)
-    Nj, Nb, L = _stack(N_D_junction, N_D_bulk, L_transition)
     sv, w, gap, gd = (
         v * 1e-4
         for v in (
@@ -168,6 +201,9 @@ def guard_ring_structure(
     )
     yj = substrate_thickness_cm
     total = yj + epi_thickness_cm
+    epi_donors, profile = _epi_profile(
+        yj, epi_thickness_cm, N_D_junction, N_D_bulk, L_transition, donor_table
+    )
     gi, go = sv + gap, sv + gap + w
     NAi = ionized_acceptor_concentration(N_A, T)
     NGi = ionized_acceptor_concentration(N_A_guard, T) if with_guard else 0.0
@@ -175,7 +211,7 @@ def guard_ring_structure(
     sG = acceptor_total_scale(N_A_guard, NGi) if with_guard else 0.0
 
     def doping(X, Y):
-        don = _graded(Y, yj, Nj, Nb, L) + 0.0 * X
+        don = epi_donors(Y) + 0.0 * X
         a_an = NAi * step(yj - Y) * _edge(X - sv, lateral_straggle_cm)
         a_gr = NGi * step(gd - Y) * _edge(gi - X, lateral_straggle_cm)
         return don, a_an + a_gr, sA * a_an + sG * a_gr
@@ -189,6 +225,7 @@ def guard_ring_structure(
         xk.append((gi + 0.5 * w, 5e-5))
     xk.append((go, 1e-5))
     extra = [(gd, 1e-6)] if gd > 1e-8 and abs(gd - yj) > 1e-8 else []
+    extra += _table_knots(yj, total, donor_table)
     contacts = {"anode": ("top", 0.0, sv), "cathode": ("bottom", 0.0, go)}
     if with_guard:
         contacts["guard_ring_anode"] = ("top", gi, go)
@@ -198,7 +235,7 @@ def guard_ring_structure(
         guard_depth_cm=gd, total_half_width_cm=go, N_A=N_A, N_A_ionized=NAi,
         N_A_guard=N_A_guard if with_guard else 0.0,
         guard_ring_contact="guard_ring_anode" if with_guard else None,
-        contacts=tuple(contacts), N_D_junction=Nj, N_D_bulk=Nb, L_transition=L,
+        contacts=tuple(contacts), **profile,
     )  # fmt: skip
     return Structure(
         "guard_ring",
@@ -224,21 +261,24 @@ def mesa_structure(
     N_D_junction=None,
     N_D_bulk=None,
     L_transition=None,
+    donor_table=None,
     depth_mesh=DEPTH_MESH_DEFAULT,
     **_trench,
 ):
     """Twin of create_mesa_device: the solved region is the pillar (the trench carries no
     equations: its sidewall is a zero-flux boundary), i.e. the planar half-device."""
     _check_graded(doping_profile)
-    Nj, Nb, L = _stack(N_D_junction, N_D_bulk, L_transition)
     hw = pillar_half_width_um * 1e-4
     yj = substrate_thickness_cm
     total = yj + epi_thickness_cm
+    epi_donors, profile = _epi_profile(
+        yj, epi_thickness_cm, N_D_junction, N_D_bulk, L_transition, donor_table
+    )
     NAi = ionized_acceptor_concentration(N_A, T)
     sA = acceptor_total_scale(N_A, NAi)
 
     def doping(X, Y):
-        don = _graded(Y, yj, Nj, Nb, L) * step(Y - yj) + 0.0 * X
+        don = epi_donors(Y) * step(Y - yj) + 0.0 * X
         acc = NAi * step(yj - Y) + 0.0 * X
         return don, acc, sA * acc
 
@@ -250,7 +290,7 @@ def mesa_structure(
     info = _base_info(
         T, epi_thickness_cm, substrate_thickness_cm, hw, "mesa", "cartesian",
         N_A=N_A, N_A_ionized=NAi, contacts=tuple(contacts),
-        N_D_junction=Nj, N_D_bulk=Nb, L_transition=L,
+        **profile,
     )  # fmt: skip
     return Structure(
         "mesa",
@@ -259,7 +299,7 @@ def mesa_structure(
         doping,
         contacts,
         xk,
-        _depth_knots(yj, total, depth_mesh=depth_mesh),
+        _depth_knots(yj, total, _table_knots(yj, total, donor_table), depth_mesh),
         "cartesian",
         T,
         info,
@@ -278,11 +318,11 @@ def electrode3d_structure(
     N_D_junction=None,
     N_D_bulk=None,
     L_transition=None,
+    donor_table=None,
     lateral_straggle_cm=0.0,
 ):
     """Twin of create_3d_electrode_device (axisymmetric (r, z))."""
     _check_graded(doping_profile)
-    Nj, Nb, L = _stack(N_D_junction, N_D_bulk, L_transition)
     ro, rc, tg = outer_radius_um * 1e-4, column_radius_um * 1e-4, top_gap_um * 1e-4
     si = rc + tg
     wall = 1e-4
@@ -291,11 +331,14 @@ def electrode3d_structure(
         raise ValueError("3D electrode: column + top gap must fit inside the p+ wall")
     yj = substrate_thickness_cm
     total = yj + epi_thickness_cm
+    epi_donors, profile = _epi_profile(
+        yj, epi_thickness_cm, N_D_junction, N_D_bulk, L_transition, donor_table
+    )
     NAi = ionized_acceptor_concentration(N_A, T)
     sA = acceptor_total_scale(N_A, NAi)
 
     def doping(X, Y):
-        don = np.maximum(1e19 * step(rc - X), _graded(Y, yj, Nj, Nb, L))
+        don = np.maximum(1e19 * step(rc - X), epi_donors(Y))
         a_sheet = NAi * step(yj - Y) * _edge(si - X, lateral_straggle_cm)
         a_wall = NAi * _edge(wi - X, lateral_straggle_cm) + 0.0 * Y
         acc = np.maximum(a_sheet, a_wall)
@@ -315,7 +358,7 @@ def electrode3d_structure(
         T, epi_thickness_cm, substrate_thickness_cm, ro, "3d_electrode", "cylindrical",
         outer_radius_cm=ro, column_radius_cm=rc, top_gap_cm=tg, sheet_inner_cm=si,
         wall_thickness_cm=wall, N_A=N_A, N_A_ionized=NAi, contacts=tuple(contacts),
-        N_D_junction=Nj, N_D_bulk=Nb, L_transition=L,
+        **profile,
     )  # fmt: skip
     return Structure(
         "3d_electrode",
@@ -325,7 +368,7 @@ def electrode3d_structure(
         contacts,
         xk,
         # no contact at the bottom (cathode = n+ column): the legacy depth lines
-        _depth_knots(yj, total, depth_mesh="legacy"),
+        _depth_knots(yj, total, _table_knots(yj, total, donor_table), "legacy"),
         "cylindrical",
         T,
         info,
