@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-22T21:02:38+0100",
+ "generated": "2026-12-23T02:26:12+0100",
  "environment": {
   "python": "3.13.18",
   "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
@@ -11,7 +11,7 @@
   "devsim": "2.10.0",
   "uv_lock_sha256": "b855101a889ff9e1"
  },
- "wall_s": 19.76,
+ "wall_s": 16.74,
  "n_failed": 0,
  "rows": [
   {
@@ -34,7 +34,7 @@
     "V_bi": 2.959854209477456,
     "V": -40.0
    },
-   "runtime_s": 0.368
+   "runtime_s": 0.254
   },
   {
    "id": "AN-MS-ND",
@@ -95,7 +95,7 @@
    "details": {
     "I_n": 0.4999999999999992
    },
-   "runtime_s": 0.008
+   "runtime_s": 0.007
   },
   {
    "id": "AN-MCINTYRE-N",
@@ -133,7 +133,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.023
+   "runtime_s": 0.02
   },
   {
    "id": "AN-HECHT",
@@ -175,7 +175,7 @@
     "uniform_generation": 0.41107815210026316,
     "uniform_generation_hecht": 0.41136245506968333
    },
-   "runtime_s": 0.012
+   "runtime_s": 0.011
   },
   {
    "id": "AN-SCHOTTKY-TE",
@@ -198,7 +198,7 @@
     "v_R_over_v_D": 0.03575627903414969,
     "J_generation": 2.778557146052387e-10
    },
-   "runtime_s": 0.006
+   "runtime_s": 0.005
   },
   {
    "id": "AN-SCHOTTKY-TE-DEVSIM",
@@ -221,7 +221,7 @@
     "v_R_over_v_D": 0.03575627903414969,
     "J_generation": 2.77855714605239e-10
    },
-   "runtime_s": 0.07
+   "runtime_s": 0.068
   },
   {
    "id": "AN-SCHOTTKY-TFE",
@@ -242,7 +242,7 @@
    "details": {
     "J_te": 8.831125639324139e-16
    },
-   "runtime_s": 0.003
+   "runtime_s": 0.026
   },
   {
    "id": "AN-SRH-GEN",
@@ -263,7 +263,7 @@
    "details": {
     "ratio_to_naive_qniW_2tau": 0.8980083419497596
    },
-   "runtime_s": 0.004
+   "runtime_s": 0.003
   },
   {
    "id": "AN-BOHR-VAR",
@@ -282,7 +282,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.017
+   "runtime_s": 0.013
   },
   {
    "id": "AN-MEAN-DEP",
@@ -320,7 +320,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.699
+   "runtime_s": 0.583
   },
   {
    "id": "AN-FV2D-ORDER",
@@ -346,7 +346,7 @@
     ],
     "geometric_mesh_error_V": 8.881784197001252e-16
    },
-   "runtime_s": 0.016
+   "runtime_s": 0.009
   },
   {
    "id": "CC-CV-DEVSIM",
@@ -368,7 +368,7 @@
     "max_rel_dC": 3.955111849140991e-08,
     "max_rel_dW": 8.881784197001252e-16
    },
-   "runtime_s": 1.03
+   "runtime_s": 0.773
   },
   {
    "id": "CC-CCE-DEVSIM",
@@ -394,7 +394,7 @@
      0.9998467478974488
     ]
    },
-   "runtime_s": 0.216
+   "runtime_s": 0.17
   },
   {
    "id": "CC-DARK-DEVSIM",
@@ -422,7 +422,7 @@
      2.4872344065363266e-11
     ]
    },
-   "runtime_s": 0.161
+   "runtime_s": 0.124
   },
   {
    "id": "CC-E2D-PSI",
@@ -443,7 +443,7 @@
    "details": {
     "max_rel_dE": 7.650546356301557e-15
    },
-   "runtime_s": 0.982
+   "runtime_s": 0.801
   },
   {
    "id": "CC-FV2D-MESA",
@@ -462,7 +462,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.107
+   "runtime_s": 0.088
   },
   {
    "id": "CC-FV2D-E2D",
@@ -481,7 +481,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.239
+   "runtime_s": 0.211
   },
   {
    "id": "CC-AVAL-MCINTYRE",
@@ -504,7 +504,7 @@
     "M": 34.486325277508335,
     "V": 2203.522991057647
    },
-   "runtime_s": 0.052
+   "runtime_s": 0.044
   },
   {
    "id": "CC-CSDA-P62",
@@ -580,7 +580,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 3.828
+   "runtime_s": 3.438
   },
   {
    "id": "CC-FV2D-GUARD-RING",
@@ -599,7 +599,7 @@
    "ok": true,
    "verdict": "ok",
    "details": {},
-   "runtime_s": 0.887
+   "runtime_s": 0.933
   },
   {
    "id": "CA-PHOTONS-PLATEAU",
@@ -621,7 +621,7 @@
     "n_points": 208,
     "max_abs_um": 0.0361303388288583
    },
-   "runtime_s": 0.034
+   "runtime_s": 0.027
   },
   {
    "id": "CA-W-LABEL-0",
@@ -640,7 +640,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.249
+   "runtime_s": 0.178
   },
   {
    "id": "CA-W-LABEL-10",
@@ -699,7 +699,7 @@
    "details": {
     "N_t": 1355575000000.0
    },
-   "runtime_s": 0.005
+   "runtime_s": 0.004
   },
   {
    "id": "CA-RADMANOVAC-ONSEMI",
@@ -718,7 +718,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 1.109
+   "runtime_s": 0.863
   },
   {
    "id": "CA-HATAKEYAMA-1E17",
@@ -737,7 +737,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.036
+   "runtime_s": 0.025
   },
   {
    "id": "CA-BRUZZI-W40-MATCHED",
@@ -759,7 +759,7 @@
     "W_at_minus40_um": 4.330311583842153,
     "V_bi_pn": 2.9318857589384497
    },
-   "runtime_s": 0.016
+   "runtime_s": 0.012
   },
   {
    "id": "CA-BRUZZI-W40-RAW",
@@ -778,7 +778,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.016
+   "runtime_s": 0.012
   },
   {
    "id": "CA-TILTED-TAU-SCALE",
@@ -816,7 +816,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.031
+   "runtime_s": 0.023
   },
   {
    "id": "VA-NIWA-1E17",
@@ -835,7 +835,7 @@
    "ok": true,
    "verdict": "ok (regression)",
    "details": {},
-   "runtime_s": 0.032
+   "runtime_s": 0.022
   },
   {
    "id": "VA-SIC-STOPPING-HE",
@@ -881,7 +881,7 @@
      "stated": 0.04
     }
    },
-   "runtime_s": 0.001
+   "runtime_s": 0.0
   },
   {
    "id": "VA-SIC-STOPPING-H",
@@ -945,7 +945,7 @@
     "I_peak_A": 0.08021441471219785,
     "cce_pulse": 0.9999269438878953
    },
-   "runtime_s": 3.966
+   "runtime_s": 3.416
   },
   {
    "id": "EF-PHOTONS-KNEE",
@@ -966,7 +966,7 @@
    "details": {
     "n_points": 13
    },
-   "runtime_s": 0.003
+   "runtime_s": 0.002
   },
   {
    "id": "EF-TILTED-ALPHA-RMS",
@@ -987,7 +987,7 @@
    "details": {
     "model_at_0V": 0.9927941045544816
    },
-   "runtime_s": 0.038
+   "runtime_s": 0.03
   },
   {
    "id": "EF-TILTED-ALPHA-0V",
@@ -1028,6 +1028,25 @@
    "command": "uv run python lab/track_plasma/bench/tilted_bench.py"
   },
   {
+   "id": "EF-PETRINGA-FIG9-YD",
+   "status": "EXPECTED-FAIL",
+   "quantity": "chi2 of truncated y_D (3-38 keV/um) against depth in water, SiC microdosimeter, 34.3 / 68.8 / 150 MeV protons, 18 points",
+   "unit": "",
+   "metric": "abs",
+   "tolerance": 0.0,
+   "speed": "record",
+   "reference_source": "Petringa et al. 2025, Physica Medica 140, 105675, Fig. 9, digitised (data/validation/micro_fig9_yd_yf.csv, 10 % bars)",
+   "u_D": null,
+   "golden_E": 111.7,
+   "ok": null,
+   "verdict": "recorded (lab LOG, not re-run)",
+   "S": 111.7,
+   "D": 0.0,
+   "E": 111.7,
+   "runtime_s": 0.0,
+   "command": "uv run --extra geant4 python lab/geant4_yd/fig9/compare.py --save DIR"
+  },
+  {
    "id": "EF-GSPONER-PULSE-ALPHA-1E15",
    "status": "EXPECTED-FAIL",
    "quantity": "pulse-mode alpha CCE at 1e15 neq, -1000 V, Gsponer diode (50 um, uniform 1.5e14), calibrated kinetic traps",
@@ -1046,7 +1065,7 @@
    "details": {
     "uniform": 0.5565296853991822
    },
-   "runtime_s": 0.677
+   "runtime_s": 0.559
   },
   {
    "id": "EF-GAGGL-PULSE-ALPHA-5E14",
@@ -1076,7 +1095,7 @@
      0.2545818026593566
     ]
    },
-   "runtime_s": 2.563
+   "runtime_s": 2.059
   },
   {
    "id": "EF-GAGGL-PULSE-ALPHA-1E15",
@@ -1127,7 +1146,7 @@
    "details": {
     "kappa_neq_per_n": 1.5353288004329284
    },
-   "runtime_s": 0.121
+   "runtime_s": 0.1
   },
   {
    "id": "EF-DENAPOLI-LOSS-131",
@@ -1170,7 +1189,7 @@
     "sic_per_water": 0.825,
     "uC_per_Gy_to_SiC": 0.4115714192868789
    },
-   "runtime_s": 1.023
+   "runtime_s": 0.853
   },
   {
    "id": "EF-MZ-ZERO-BIAS",
@@ -1206,7 +1225,30 @@
     "uC_per_Gy_0V": 0.01511119704951339,
     "uC_per_Gy_80V": 0.015278936143802985
    },
-   "runtime_s": 1.073
+   "runtime_s": 0.939
+  },
+  {
+   "id": "EF-PHOTONS-SENSITIVITY",
+   "status": "EXPECTED-FAIL",
+   "quantity": "charge per Gy to water of the 4 mm2 x 10 um dosimeter at -30 V, 6 MV photons, 5 cm of water",
+   "unit": "nC/Gy",
+   "metric": "rel",
+   "tolerance": 0.001,
+   "speed": "fast",
+   "reference_source": "Photons paper, draft printed March 19, 2026, section II.C.1 and Fig. 5b (data/validation/photons_6mv_sensitivity.csv). Uncertainty: half bar of Fig. 5b, coverage not stated",
+   "u_D": 0.46,
+   "golden_E": -0.84,
+   "S": 14.800327776297141,
+   "D": 92.5,
+   "E": -0.8399964564724633,
+   "ok": true,
+   "verdict": "ok (regression)",
+   "details": {
+    "sic_per_water": 0.8991564417177914,
+    "cce": 0.999810677752547,
+    "nC_per_Gy_to_SiC": 16.4602366057923
+   },
+   "runtime_s": 0.003
   }
  ]
 }

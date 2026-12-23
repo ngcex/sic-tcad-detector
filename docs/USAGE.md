@@ -1579,7 +1579,17 @@ rare nuclear events:
   events above 400 keV). The default, the isotropic Cauchy chord (16.67 µm), gives 1.66
   and 3.04 (2.03) for the same events.
 - **Not modelled:** the real stack (p+, metal, oxide, package; the surround is plain SiC),
-  beam spectrum and divergence, channeling, charge collection.
+  beam spectrum (only a Gaussian energy spread, `--energy-sigma-MeV`) and divergence,
+  channeling, charge collection.
+
+**At depth in water.** `--water-mm 39 --sv-width-um 5000 --energy-MeV 68.8
+--energy-sigma-MeV 0.6` puts 39 mm of water against the SV. Use an SV of some mm:
+scattering empties a narrow beam. About 0.7-1.4 ms per primary. **Not validated against
+measured spectra:** against Petringa et al. 2025, Fig. 9 (y = energy / 27.0 µm,
+3-38 keV/µm), y_D is on average 0.77, 0.69 and 0.86 of the measured values at 30, 70 and
+150 MeV, and all the gates fail. Depth explains the rise at 30 MeV and part of it at
+70 MeV; 150 MeV is unexplained. The y scale, ranges and 70 MeV depths of the paper are not
+consistent with each other (`lab/geant4_yd/notes/FIG9_RESULTS.md`).
 
 How to quote y_D (study of 2026-12-22, `lab/geant4_yd`): 62 MeV protons, 100 µm surround,
 l̄ = t, y in SiC. State which of three values is meant:
@@ -1693,9 +1703,31 @@ Protons at 10 mm, against ETNA's electronic stopping-power ratio at the CSDA ene
   20 mm, and Geant4's own unrestricted ones 0.844: the additive value takes the density
   effect of elemental Si and C, and neither counts the delta rays that cross the slab faces.
 - **Code to code only:** Geant4 also uses Bragg additivity for SiC, and no measurement is
-  involved. **Not modelled:** substrate, metal, package and air gaps (they change the
-  electron scatter into the slab), detector edges, the real beam spectrum and divergence,
-  recombination, charge collection.
+  involved. **Not modelled here:** substrate and package (optional layers,
+  below), metal and air gaps (they change the electron scatter into the slab), detector edges,
+  the real beam spectrum and divergence, recombination, charge collection.
+
+**Package layers and photon spectra.** `--window-mm` (epoxy, `--epoxy-density` 1.2 g/cm3
+assumed), `--substrate-um` (SiC) and `--holder-mm` (Al behind the substrate) replace water
+around the slab in the SiC run only. `--spectrum FILE` reads `energy_MeV,weight` lines.
+All are off by default. The layers are as wide as the phantom: the holder's side wall and
+oblique incidence are not modelled.
+
+```bash
+uv run python scripts/geant4_dosimeter_response.py --output f.csv --particle gamma \
+    --hadronic none --spectrum 6mv.csv --depth-mm 50 --events 24000000 \
+    --window-mm 1 --substrate-um 350 --holder-mm 1
+```
+
+About 1 CPU hour for 0.5 % on the ratio. With the generic Mohan 6 MV spectrum and these
+assumed dimensions, the packaged slab reads 15 % more than the bare one at 50 mm (substrate
++11 %, window +0.5 %, Al +3 %) and 21 % more at 2 mm. **Plausibility check, not a
+validation:** relative to 15 mm, the packaged response at 2 mm is 1.061 ± 0.006 (paper:
+about 1.02) and 15 MV / 6 MV is 0.974 ± 0.005 (paper: within 1-2 %). At 2 mm the water dose
+changes by 27 %/mm, so 2 % is 0.07 mm of depth, and contaminant electrons are missing.
+`<layer>_per_slab` is the energy in the layer over that in the slab: 35.5 for 350 µm of
+substrate, an upper bound on its contribution to the charge, not a collection depth
+(`lab/geant4_package/notes/LOG.md`).
 
 ### Batches and sweeps
 
@@ -2531,9 +2563,9 @@ uv run pytest -n0 -x tests/test_api_cce.py        # serial, e.g. with --pdb
 uv run pytest -n auto -q --durations=20           # slowest tests
 ```
 
-- 173 modules and 2284 tests (2026-12-22). `pytest.ini` deselects the `exhaustive` marker
+- 173 modules and 2295 tests (2026-12-23). `pytest.ini` deselects the `exhaustive` marker
   (10 redundant deep variants, each implied by a kept test), so the default run collects
-  2274: all pass with `--extra dev --extra viz --extra geant4`; tests of an optional extra
+  2285: all pass with `--extra dev --extra viz --extra geant4`; tests of an optional extra
   that is not installed (manim, gdstk, Geant4) are skipped. The `slow` marker labels the devsim integration tests
   but does not deselect them.
 - `pytest.ini` adds `--dist loadgroup --no-loadscope-reorder` (inert without `-n`), so
@@ -3562,7 +3594,7 @@ For each it reports the fraction of the front that stays feasible and non-domina
 - BO's hypervolume after 60 designs is 4.8-4.9, against 3.0-3.4 for Sobol, on 3 seeds.
 - Branin: the gap to the optimum is 1e-4 after 36 evaluations, against 0.26 for Sobol.
 
-**The front is set by the epi thickness.** Sensitivity goes from 7.5 to 34 nC/Gy between 5.5 and 25 µm. CCE(1e14 p/cm²) goes from 0.99 to 0.88 over the same range. The binding constraint is the full-depletion gate at −10 V.
+**The front is set by the epi thickness.** Sensitivity goes from 7.5 to 34 nC/Gy between 5.5 and 25 µm. CCE(1e14 p/cm²) goes from 0.99 to 0.88 over the same range. The binding constraint is the full-depletion gate at −10 V. The absolute nC/Gy scale is not confirmed: the one published measurement of this device is 6x higher, unexplained (EF-PHOTONS-SENSITIVITY).
 
 **Robust optimum.** The worst-case front stops at 14 µm, against 25 µm nominal: the thick nominal designs fail the gate at +1 µm / +20 % doping.
 

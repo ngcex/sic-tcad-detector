@@ -15,6 +15,19 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 ### Added
 
+- Registry row EF-PHOTONS-SENSITIVITY: absolute 6 MV sensitivity of the dosimeter. The model
+  gives 14.8 nC per Gy to water, the Photons paper 92.5 (6.2x more). EXPECTED-FAIL,
+  unexplained; data in `data/validation/photons_6mv_sensitivity.csv`.
+- `scripts/geant4_microdosimeter.py`: `--water-mm` (water against the entrance face of the
+  SV) and `--energy-sigma-MeV`. Off by default; default output unchanged at fixed seed.
+- y_F and y_D against depth in water compared with Petringa et al. 2025, Fig. 9
+  (`data/validation/micro_fig9_yd_yf.csv`, gates fixed beforehand): every gate fails;
+  truncated y_D is on average 0.77, 0.69 and 0.86 of the paper at 30, 70 and 150 MeV.
+  Registry row EF-PETRINGA-FIG9-YD (EXPECTED-FAIL).
+- `scripts/geant4_dosimeter_response.py`: optional epoxy window, SiC substrate and Al layer
+  (`--window-mm`, `--epoxy-density`, `--substrate-um`, `--holder-mm`) and `--spectrum`. Off
+  by default. With assumed dimensions the package raises the 6 MV response by 15 % at 50 mm;
+  it does not reproduce the measured build-up excess. Plausibility check, not a validation.
 - Measured CCE-vs-bias input: `etna.measurements.load_cce_csv` / `compare_cce`, template
   `cce_template.csv` and a CCE tab on the Measurements page (no fit).
 - `alpha_energy_MeV` and `dead_layer_um` in `run_cce` and `compare_cce`, and on the CCE tab:

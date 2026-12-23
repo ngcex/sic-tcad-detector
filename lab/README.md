@@ -26,6 +26,16 @@ SiC neutron NIEL normalisation (2026-10-21): NJOY HEATR on ENDF/B-VIII.0, checks
 ASTM E722 / Griffin, an independent elastic integration, the ENDF/B-VII.1 carbon spread
 and the spectrum sensitivity of r_n. Data in `data/niel/`, numbers in `notes/LOG.md`.
 
+## `lab/geant4_yd/fig9`
+
+y_F and y_D against depth vs Petringa 2025, Fig. 9 (`digitise.py`, `compare.py`);
+protocol and results in `lab/geant4_yd/notes/FIG9_*.md`.
+
+## `lab/geant4_package`
+
+Geant4 study of the photon dosimeter's substrate and package (2026-12-23): job list, run
+outputs and analysis; numbers in `notes/LOG.md`.
+
 ## `lab/design_opt`
 
 Design optimisation on the batched engine (`etna/design/`, `etna.run_design`, issue #10,

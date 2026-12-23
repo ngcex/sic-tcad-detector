@@ -1,0 +1,115 @@
+6 50 b 1001 
+6 50 f 1007 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 2 b 1013 
+6 2 f 1022 --substrate-um 350 --window-mm 1 --holder-mm 1
+15 100 b 1031 
+15 100 f 1037 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 15 b 1043 
+6 15 f 1050 --substrate-um 350 --window-mm 1 --holder-mm 1
+10 50 b 1057 
+10 50 f 1062 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 50 s 1067 --substrate-um 350
+6 50 sw 1073 --substrate-um 350 --window-mm 1
+6 2 s 1079 --substrate-um 350
+6 2 sw 1088 --substrate-um 350 --window-mm 1
+6 2 e18 1097 --substrate-um 350 --window-mm 1 --holder-mm 1 --epoxy-density 1.8
+6 1.5 b 1106 
+6 2.5 b 1111 
+6 50 b 1002 
+6 50 f 1008 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 2 b 1014 
+6 2 f 1023 --substrate-um 350 --window-mm 1 --holder-mm 1
+15 100 b 1032 
+15 100 f 1038 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 15 b 1044 
+6 15 f 1051 --substrate-um 350 --window-mm 1 --holder-mm 1
+10 50 b 1058 
+10 50 f 1063 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 50 s 1068 --substrate-um 350
+6 50 sw 1074 --substrate-um 350 --window-mm 1
+6 2 s 1080 --substrate-um 350
+6 2 sw 1089 --substrate-um 350 --window-mm 1
+6 2 e18 1098 --substrate-um 350 --window-mm 1 --holder-mm 1 --epoxy-density 1.8
+6 1.5 b 1107 
+6 2.5 b 1112 
+6 50 b 1003 
+6 50 f 1009 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 2 b 1015 
+6 2 f 1024 --substrate-um 350 --window-mm 1 --holder-mm 1
+15 100 b 1033 
+15 100 f 1039 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 15 b 1045 
+6 15 f 1052 --substrate-um 350 --window-mm 1 --holder-mm 1
+10 50 b 1059 
+10 50 f 1064 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 50 s 1069 --substrate-um 350
+6 50 sw 1075 --substrate-um 350 --window-mm 1
+6 2 s 1081 --substrate-um 350
+6 2 sw 1090 --substrate-um 350 --window-mm 1
+6 2 e18 1099 --substrate-um 350 --window-mm 1 --holder-mm 1 --epoxy-density 1.8
+6 1.5 b 1108 
+6 2.5 b 1113 
+6 50 b 1004 
+6 50 f 1010 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 2 b 1016 
+6 2 f 1025 --substrate-um 350 --window-mm 1 --holder-mm 1
+15 100 b 1034 
+15 100 f 1040 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 15 b 1046 
+6 15 f 1053 --substrate-um 350 --window-mm 1 --holder-mm 1
+10 50 b 1060 
+10 50 f 1065 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 50 s 1070 --substrate-um 350
+6 50 sw 1076 --substrate-um 350 --window-mm 1
+6 2 s 1082 --substrate-um 350
+6 2 sw 1091 --substrate-um 350 --window-mm 1
+6 2 e18 1100 --substrate-um 350 --window-mm 1 --holder-mm 1 --epoxy-density 1.8
+6 1.5 b 1109 
+6 2.5 b 1114 
+6 50 b 1005 
+6 50 f 1011 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 2 b 1017 
+6 2 f 1026 --substrate-um 350 --window-mm 1 --holder-mm 1
+15 100 b 1035 
+15 100 f 1041 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 15 b 1047 
+6 15 f 1054 --substrate-um 350 --window-mm 1 --holder-mm 1
+10 50 b 1061 
+10 50 f 1066 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 50 s 1071 --substrate-um 350
+6 50 sw 1077 --substrate-um 350 --window-mm 1
+6 2 s 1083 --substrate-um 350
+6 2 sw 1092 --substrate-um 350 --window-mm 1
+6 2 e18 1101 --substrate-um 350 --window-mm 1 --holder-mm 1 --epoxy-density 1.8
+6 1.5 b 1110 
+6 2.5 b 1115 
+6 50 b 1006 
+6 50 f 1012 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 2 b 1018 
+6 2 f 1027 --substrate-um 350 --window-mm 1 --holder-mm 1
+15 100 b 1036 
+15 100 f 1042 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 15 b 1048 
+6 15 f 1055 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 50 s 1072 --substrate-um 350
+6 50 sw 1078 --substrate-um 350 --window-mm 1
+6 2 s 1084 --substrate-um 350
+6 2 sw 1093 --substrate-um 350 --window-mm 1
+6 2 e18 1102 --substrate-um 350 --window-mm 1 --holder-mm 1 --epoxy-density 1.8
+6 2 b 1019 
+6 2 f 1028 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 15 b 1049 
+6 15 f 1056 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 2 s 1085 --substrate-um 350
+6 2 sw 1094 --substrate-um 350 --window-mm 1
+6 2 e18 1103 --substrate-um 350 --window-mm 1 --holder-mm 1 --epoxy-density 1.8
+6 2 b 1020 
+6 2 f 1029 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 2 s 1086 --substrate-um 350
+6 2 sw 1095 --substrate-um 350 --window-mm 1
+6 2 e18 1104 --substrate-um 350 --window-mm 1 --holder-mm 1 --epoxy-density 1.8
+6 2 b 1021 
+6 2 f 1030 --substrate-um 350 --window-mm 1 --holder-mm 1
+6 2 s 1087 --substrate-um 350
+6 2 sw 1096 --substrate-um 350 --window-mm 1
+6 2 e18 1105 --substrate-um 350 --window-mm 1 --holder-mm 1 --epoxy-density 1.8
