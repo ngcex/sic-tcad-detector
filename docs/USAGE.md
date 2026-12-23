@@ -2020,7 +2020,15 @@ configuration persists across pages.
   `(config, missing_fields)`. Custom model objects cannot be saved.
 - _Doping profile file_ takes an `etna.donor_table/1` JSON (depth below the junction,
   covering the epi) and replaces only the doping fields, also over a checked preset.
-- With your own device or profile the dark current is not calibrated: `N_t` was fitted
+- _Own carrier lifetimes (opt-in)_ (`DeviceConfig.tau_n_s` / `tau_p_s`, seconds at 300 K,
+  library temperature law; None = library 1 ns / 0.6 µs). Honoured by C-V (which does not
+  depend on them), field, CCE, dark current, FLASH, temperature sweep and `build_device`;
+  radiation damage, transient, track, UQ, design, breakdown / avalanche / transit time and
+  3D raise `NotImplementedError`. Effect on the default device at 0 V: CCE 0.24 at
+  τp 10 ns, 0.86 at 0.6 µs, 0.99 at 10 µs; at -40 V above 0.99 in all three. The dark
+  current is set by the `N_t` fit and moves by less than 0.1 %. Batched engine inside
+  τn 1e-10..1e-4 s and τp 1e-9..1e-4 s, devsim outside.
+- With your own device, profile or lifetimes the dark current is not calibrated: `N_t` was fitted
   on the preset devices.
 
 **Pages** (`app/main.py`, `app/workflows/*.py`). Each page has a _Run simulation_
@@ -2573,9 +2581,9 @@ uv run pytest -n0 -x tests/test_api_cce.py        # serial, e.g. with --pdb
 uv run pytest -n auto -q --durations=20           # slowest tests
 ```
 
-- 175 modules and 2322 tests (2026-12-23). `pytest.ini` deselects the `exhaustive` marker
+- 176 modules and 2348 tests (2026-12-23). `pytest.ini` deselects the `exhaustive` marker
   (10 redundant deep variants, each implied by a kept test), so the default run collects
-  2312: all pass with `--extra dev --extra viz --extra geant4`; tests of an optional extra
+  2338: all pass with `--extra dev --extra viz --extra geant4`; tests of an optional extra
   that is not installed (manim, gdstk, Geant4) are skipped. The `slow` marker labels the devsim integration tests
   but does not deselect them.
 - `pytest.ini` adds `--dist loadgroup --no-loadscope-reorder` (inert without `-n`), so
