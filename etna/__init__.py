@@ -17,6 +17,7 @@ from etna.api.device import (
     nplus_calibrated_config,
     schottky_config,
 )
+from etna.api.device_file import device_from_json, device_to_json
 from etna.api.results import MeshData, SimResult
 from etna.api.simulation import (
     run_cce,
@@ -60,6 +61,8 @@ def run_design(*args, **kwargs):
 
 __all__ = [
     "DeviceConfig",
+    "device_from_json",
+    "device_to_json",
     "LEGACY_PRESET",
     "legacy_config",
     "MICRODOSIMETER_PRESET",
