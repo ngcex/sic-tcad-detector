@@ -5,8 +5,10 @@ normal alpha stripe, contact sharing, field / potential / doping maps.
 All Streamlit calls live inside render(). The fv2d functions are called as module
 attributes of etna.core.fv2d.structures / .workflows so tests can monkeypatch them. A
 solve is 0.3-3 s (the first of a session compiles); results are cached per session.
-The structures use the ALT_STACK (p+ anode, n- epi, ohmic cathode directly on the epi,
-no n+ layer): they are NOT the sidebar device, so the page has its own inputs.
+The structures use the ALT_STACK geometry (p+ anode, n- epi, ohmic cathode directly on the
+epi, no n+ layer): they are NOT the sidebar device, so the page has its own inputs. Only
+the epi doping can be changed: graded values typed here, or the donor table of the
+sidebar device.
 """
 
 from __future__ import annotations
@@ -27,6 +29,14 @@ MAX_BIAS_V = 200.0
 # the impact-ionization sets of etna.core.physics_models are fitted from 1-2 MV/cm up
 # (field_range_V_cm); fv2d has no avalanche term, so flag fields in that range
 HIGH_FIELD_V_CM = 1.0e6
+DOPING = {
+    "default": "Structure default (graded)",
+    "graded": "Own graded values",
+    "table": "Doping table loaded in the sidebar",
+}
+# epi donor range checked to converge on all three structures (the p+ and guard
+# acceptors stay above it)
+N_D_RANGE = (1e13, 1e17)
 
 
 def _mods():
@@ -71,11 +81,53 @@ def _geometry(kind):
     return {k: (float(v) if not isinstance(v, bool) else v) for k, v in g.items()}
 
 
+def _doping_inputs(epi_um):
+    """The builder keywords of the chosen epi doping; None (with a message) when the
+    sidebar table cannot be used."""
+    mode = st.selectbox("Epi doping", list(DOPING), format_func=DOPING.get, key="s2_dop")
+    if mode == "graded":
+        c = st.columns(3)
+        nj = c[0].number_input("N_D at the junction (cm⁻³)", *N_D_RANGE, 3e15, format="%.3e", key="s2_nj")  # fmt: skip
+        nb = c[1].number_input("N_D in the bulk (cm⁻³)", *N_D_RANGE, 8.3e13, format="%.3e", key="s2_nb")  # fmt: skip
+        L = c[2].number_input("Transition length (µm)", 0.05, 50.0, 1.0, key="s2_L")
+        return dict(N_D_junction=float(nj), N_D_bulk=float(nb), L_transition=L * 1e-4)
+    if mode == "table":
+        table = getattr(st.session_state.get("device_config"), "donor_table", None)
+        if table is None:
+            st.error("No table: load a doping profile in the sidebar first.")
+            return None
+        if table[-1][0] < epi_um:
+            st.error(f"The table ends at {table[-1][0]:g} µm and does not cover the epi "
+                     f"({epi_um:g} µm).")  # fmt: skip
+            return None
+        if not all(N_D_RANGE[0] <= n <= N_D_RANGE[1] for _, n in table):
+            st.error(f"The table leaves the checked range of these structures "
+                     f"({N_D_RANGE[0]:.0e} to {N_D_RANGE[1]:.0e} cm⁻³).")  # fmt: skip
+            return None
+        st.caption(
+            f"Only the doping table ({len(table)} knots) is taken from the sidebar, not "
+            "lifetimes or other device settings."
+            + (f" Its part deeper than {epi_um:g} µm is not used." if table[-1][0] > epi_um else "")
+        )
+        return dict(donor_table=table)
+    return {}
+
+
+def _doping_text(p):
+    d = p.get("doping") or {}
+    if "donor_table" in d:
+        return f"tabulated epi doping ({len(d['donor_table'])} knots, sidebar)"
+    if d:
+        return (f"graded epi {d['N_D_junction']:.3g} -> {d['N_D_bulk']:.3g} cm^-3, "
+                f"L = {d['L_transition'] * 1e4:g} um")  # fmt: skip
+    return "default graded epi"
+
+
 def solve_structure(p):
     """Build, bias and scan one structure (pure: no st.*)."""
     fs, fw = _mods()
     kw = dict(p["geometry"])
-    kw.update(epi_thickness_cm=p["epi_um"] * 1e-4, T=p["T"])
+    kw.update(epi_thickness_cm=p["epi_um"] * 1e-4, T=p["T"], **p["doping"])
     if p["kind"] != "electrode3d":
         kw["depth_mesh"] = p["depth_mesh"]
     builder = {"mesa": fs.mesa_structure, "guard_ring": fs.guard_ring_structure,
@@ -131,8 +183,9 @@ def _inputs():
             "ohmic cathode on the epi is a hole sink and the CCE converges at first order in "
             "that cell. legacy: the meshes before 2026-10-21 (100 nm cell; CCE +6e-3 at 10 V).",
         )  # fmt: skip
+    doping = _doping_inputs(float(epi))
     return dict(kind=kind, geometry=geom, epi_um=float(epi), T=float(T), V=abs(float(V)),
-                n=int(n), depth_mesh=dm)  # fmt: skip
+                n=int(n), depth_mesh=dm, doping=doping)  # fmt: skip
 
 
 def _scan_plot(r, p):
@@ -213,8 +266,8 @@ def _map_plot(r, what):
 def _pub(r, p, what):
     prov = P.prov_for(solver="etna.core.fv2d (numba FV, devsim discretisation)")
     xlab = r"Radius r ($\mu$m)" if p["kind"] == "electrode3d" else r"Lateral x ($\mu$m)"
-    notes = [f"{STRUCTURES[p['kind']]}; ALT_STACK (cathode on the epi, no n+); epi "
-             f"{p['epi_um']:g} um, reverse bias {p['V']:g} V, {p['T']:g} K; mesh {r['nx']} x {r['ny']}."]  # fmt: skip
+    notes = [f"{STRUCTURES[p['kind']]}; ALT_STACK (cathode on the epi, no n+), "
+             f"{_doping_text(p)}; epi {p['epi_um']:g} um, reverse bias {p['V']:g} V, {p['T']:g} K; mesh {r['nx']} x {r['ny']}."]  # fmt: skip
 
     def draw(fig):
         if what == "scan":
@@ -262,9 +315,11 @@ def render() -> None:
         "- **Cross-checked:** on devsim's mesh, parity with devsim is 1e-16 to 2.4e-12 in "
         "CCE and 1e-14 V in potential (mesa 50 V, guard ring 10 V incl. three-contact "
         "sharing, 3D electrode 50 V). Not validated against measurement.\n"
-        "- **Device:** the ALT_STACK (p+ anode, graded n- epi, ohmic cathode directly on "
-        "the epi, no n+ layer), NOT the sidebar device; epi thickness and temperature are "
-        "set here. Incomplete ionization is not supported.\n"
+        "- **Device:** the ALT_STACK geometry (p+ anode, n- epi, ohmic cathode directly on "
+        "the epi, no n+ layer), NOT the sidebar device; epi thickness, temperature and epi "
+        "doping are set here (the doping can also be the sidebar's table). The devsim "
+        "cross-check of own doping compares the doping and mobility on devsim's mesh, not "
+        "new devsim solutions. Incomplete ionization is not supported.\n"
         "- **CCE:** a normally incident Am-241 alpha stripe (Bragg profile, 2 µm wide) at "
         "each position; CCE = contact current / generation in the mesh. The mesa scan is "
         "flat by construction (zero-flux side wall, laterally uniform pillar).\n"
@@ -276,7 +331,7 @@ def render() -> None:
     )
     p = _inputs()
     tok = P.token(None, p)
-    if st.button("Solve structure", key="s2_run", type="primary"):
+    if st.button("Solve structure", key="s2_run", type="primary", disabled=p["doping"] is None):
         try:
             with st.spinner(
                 "Building the mesh, ramping the bias and scanning (~1-5 s; the first run compiles)..."
@@ -338,7 +393,7 @@ def render() -> None:
     hdr = [
         f"inputs: {pu}",
         "solver: etna.core.fv2d",
-        "stack: ALT_STACK (cathode on the epi, no n+)",
+        f"stack: ALT_STACK (cathode on the epi, no n+), {_doping_text(pu)}",
     ]
     c = st.columns(2)
     c[0].download_button("Download scan CSV",

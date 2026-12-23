@@ -2054,7 +2054,7 @@ header carries solver, domain, config and version.
 | Monte Carlo Deposition | `etna.core.mc_transport` / `mc_response` / `mc_exchange` (issue #7); independent of the sidebar except the field export | particle, energy, SV material and size, irradiation (normal/tilted/isotropic), delta rays, surround, fluctuation model, adaptive (target error) or fixed statistics, seed; CCE(LET) table, Fano, W, ENC, threshold | y_F, y_D ± standard error, y·d(y) with per-bin Poisson errors, pulse-height spectrum, Allpix DepositionReader CSV + snippet, INIT field maps (zip) of the sidebar device; a surround thicker than the CSDA range is refused |
 | Track Engine | `run_track_event`, `run_track_cce_let` (section 19), 1D sidebar device | LET, bias, radial model and core size, mesh (tiny/fast/default), region, Auger model, carrier scattering; LET list | current transient, CCE / recombined / wrong-contact fractions, ledger residual vs floor, CCE and PHD vs LET, CSV, figure; tilted alpha (minutes) given as a script with the section 19.3 calibration caveat |
 | Trap Kinetics & Calibration | `trap_kinetics.simulate_cv`, `trap_calibration.calibrate_cv` / `calibrate_removal` | fluences, energy or neq, trap preset, occupancy / initial state / storage / sweep rate, bias, frequency, tolerance; uploaded C-V files (Measurements template) with a fluence each, scale groups, fast preset (points per curve, evaluations); a published removal observation (onsemi slope prefilled) | kinetic C-V and apparent N_eff, fitted scales with 1σ (raw and χ²-scaled), χ²/dof (a poor fit is flagged), correlation, singular values, identifiability warnings, residuals, JSON |
-| 2D Structures (fv2d) | `etna.core.fv2d` on mesa / guard ring / axisymmetric 3D electrode (section 11.1); ALT_STACK, not the sidebar device | structure geometry, epi, T, reverse bias (≤ 200 V), scan positions, cathode depth mesh | CCE vs alpha position (both contacts for the guard ring), dark check and conservation residual, field-magnitude / potential / doping maps (peak fields above 1 MV/cm flagged: no avalanche model), scan and node CSVs, figures |
+| 2D Structures (fv2d) | `etna.core.fv2d` on mesa / guard ring / axisymmetric 3D electrode (section 11.1); ALT_STACK geometry, not the sidebar device | structure geometry, epi, epi doping (default, own graded values, or the sidebar's doping table; 1e13-1e17 cm⁻³), T, reverse bias (≤ 200 V), scan positions, cathode depth mesh | CCE vs alpha position (both contacts for the guard ring), dark check and conservation residual, field-magnitude / potential / doping maps (peak fields above 1 MV/cm flagged: no avalanche model), scan and node CSVs, figures |
 
 Page details not in the table:
 
@@ -2306,6 +2306,11 @@ notebook 19 does.
 
 **Native meshes and adaptive refinement.**
 
+- **Own epi doping.** The three builders take `N_D_junction` / `N_D_bulk` /
+  `L_transition`, or instead `donor_table` ((depth_um, N_D) knots from 0 covering the epi,
+  as for the 1D devices); a table adds depth lines where it is steep. Geometry is
+  unchanged (no n+ layer). Checked to converge from 1e13 to 1e17 cm⁻³; doping and
+  mobility equal the devsim builders' on the same mesh.
 - `etna.core.fv2d.structures` holds `guard_ring_structure`, `mesa_structure` and
   `electrode3d_structure`. They take the same keywords as the devsim builders (the
   ALT_STACK pin, graded epi). Their doping is a numpy twin of the devsim models, equal to

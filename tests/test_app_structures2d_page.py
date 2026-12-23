@@ -141,3 +141,67 @@ def test_peak_field_beyond_1_MV_per_cm_is_flagged(monkeypatch):
     at.button(key="s2_run").click()
     at.run()
     assert any("no avalanche model" in w.value for w in at.warning)
+
+
+def _run_fake(at):
+    at.button(key="s2_run").click()
+    at.run()
+    assert at.exception == [], at.exception
+    return SEEN[-1]
+
+
+def _fake_page(monkeypatch):
+    import app.workflows.structures2d as page
+
+    SEEN.clear()
+    monkeypatch.setattr(page, "solve_structure", _fake_solve)
+    return _start()
+
+
+def test_own_graded_doping_reaches_the_solver_and_marks_stale(monkeypatch):
+    at = _fake_page(monkeypatch)
+    assert _run_fake(at)["doping"] == {}
+    at.selectbox(key="s2_dop").set_value("graded")
+    at.run()
+    assert any("different" in w.value for w in at.warning), "stale result"
+    at.number_input(key="s2_nj").set_value(1e16)
+    at.number_input(key="s2_nb").set_value(1e15)
+    at.number_input(key="s2_L").set_value(2.0)
+    at.run()
+    assert _run_fake(at)["doping"] == dict(
+        N_D_junction=1e16, N_D_bulk=1e15, L_transition=2e-4
+    )
+
+
+def test_table_from_the_sidebar_reaches_the_solver(monkeypatch):
+    from etna.api.device import measured_cv_tabulated_config
+
+    cfg = measured_cv_tabulated_config()
+    at = _fake_page(monkeypatch)
+    at.session_state["device_config"] = cfg
+    at.selectbox(key="s2_dop").set_value("table")
+    at.run()
+    assert _run_fake(at)["doping"] == {"donor_table": cfg.donor_table}
+
+
+def test_table_problems_are_messages_and_block_the_run(monkeypatch):
+    from etna.api.device import DeviceConfig, measured_cv_tabulated_config
+
+    at = _fake_page(monkeypatch)
+    at.selectbox(key="s2_dop").set_value("table")
+    at.run()
+    for cfg, text in [
+        (None, "load a doping profile"),
+        (DeviceConfig(), "load a doping profile"),
+        (measured_cv_tabulated_config(), "cover the epi"),
+        (
+            measured_cv_tabulated_config(donor_table=((0.0, 1e12), (10.0, 1e14))),
+            "checked range",
+        ),
+    ]:
+        at.session_state["device_config"] = cfg
+        at.number_input(key="s2_epi").set_value(20.0 if text == "cover the epi" else 10.0)
+        at.run()
+        assert at.exception == [], at.exception
+        assert any(text in e.value for e in at.error), (text, [e.value for e in at.error])
+        assert at.button(key="s2_run").disabled
