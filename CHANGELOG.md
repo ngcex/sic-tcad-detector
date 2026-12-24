@@ -17,8 +17,13 @@ ETNA is distributed from GitHub only (no PyPI release). Issue numbers refer to
 
 - Own epi doping in the native 2D structures (mesa, guard ring, 3D electrode): graded
   values or a donor table (`donor_table=` of the `fv2d` builders); on the 2D Structures
-  page, typed values or the sidebar's table. Known limit: light, steep profiles may not
-  converge on the guard ring below about 100 V.
+  page, typed values or the sidebar's table.
+- Guard ring with light, steep epi at low bias: where the dark-state chord corrections
+  fail, `Solver2D.solve_generation` falls back to full Gummel iterations finished by a
+  coupled Newton on (psi, n, p) (about 5-80 s per scan). Where the pocket between pad and
+  ring is fixed by nothing above round-off the state is accepted on the scatter of the
+  contact current, reported as `State.noise` / `current_noise`. The same generations are
+  solved once per bias (second contact of the guard ring).
 - Own SRH carrier lifetimes: `DeviceConfig.tau_n_s` / `tau_p_s` and an opt-in sidebar
   control. Paths that do not implement them raise instead of using the library values.
 - Device file (`etna.device/1`): `etna.device_to_json` / `device_from_json`, and _Save_ /

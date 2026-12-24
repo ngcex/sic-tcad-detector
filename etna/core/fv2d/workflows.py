@@ -94,7 +94,9 @@ def cce_lateral_scan_fv2d(
     / I_gen per position: conservation, a real check only when node-set cuts are used),
     ``direct_mismatch`` (max over contacts |balanced - direct edge-flux current| / I_gen:
     consistency of the two extractions, limited by the ~1e-6 conditioning of the
-    direct majority flux), ``gummel_iterations``.
+    direct majority flux), ``gummel_iterations``, ``current_noise`` (``State.noise`` per
+    position: 0 where the potential converged, else the relative scatter of the contact
+    current of a state limited by round-off).
     """
     mesh = solver.mesh
     info = mesh.info
@@ -148,6 +150,7 @@ def cce_lateral_scan_fv2d(
         "cce_raw": raw,
         "cce_clipped": clipped,
         "gummel_iterations": [s.iterations for s in states],
+        "current_noise": np.array([s.noise for s in states]),
         "solver": "fv2d",
     }
 

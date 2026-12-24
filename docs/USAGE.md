@@ -2315,9 +2315,23 @@ notebook 19 does.
   as for the 1D devices); a table adds depth lines where it is steep. Geometry is
   unchanged (no n+ layer). Checked to converge from 1e13 to 1e17 cm⁻³ (uniform doping, default geometry, 300 K,
   0-200 V); doping and
-  mobility equal the devsim builders' on the same mesh. **Limit:** on the guard ring (with
-  the ring present) a lightly doped, steep epi profile, typed or tabulated, may not
-  converge below about 100 V (e.g. the measured C-V table at 5-20 V); the solver raises.
+  mobility equal the devsim builders' on the same mesh. On the guard ring a
+  lightly doped, steep profile at low bias (e.g. the measured C-V table at 5-30 V) leaves
+  the n region between pad and ring cut off from the cathode. `solve_generation` then
+  re-solves the failing generations from the dark state: full Gummel iterations
+  (continuity refactorised at every iteration, nonlinear Poisson) until a coupled Newton
+  on (psi, n, p) takes over and converges to the same tolerance; about 5-80 s per scan
+  instead of 1 s. Where the alpha stripe hardly reaches that region, its potential is
+  fixed by flows below the round-off of the exchange flows inside it: no iteration
+  converges it (it wanders by 1e-3 to a few V_t). Such a state is accepted when the
+  Newton steps are full, no longer decrease and the contact current scattered by less
+  than 1e-5 (relative) over the last four; the scatter is `State.noise` and
+  `current_noise` of the scan (0 where converged), typically 1e-9 to 1e-6. It is a lower bound: over longer runs the current drifts by up
+  to about 2e-5 on the most extreme profile, so take the CCE there as uncertain by about
+  1e-5. Checked:
+  devsim started from the fv2d solution (measured table, 5 and 10 V) gives the same anode
+  and ring currents (devsim alone does not ramp there); mesh bisection and an alpha
+  intensity 0.01-100x change the CCE by less than 3e-4.
 - The native box geometry is exact: 2π ∫r dr ring volumes. devsim's per-triangle
   `CylindricalNodeVolume` is about 1e-4 larger in the bulk and 5/3 larger on the axis.
 - `refine.adaptive_cce_scan(structure, voltages, scan_kwargs, tol)` inserts tensor lines

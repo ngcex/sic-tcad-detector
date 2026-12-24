@@ -126,12 +126,6 @@ def _doping_text(p):
 
 
 def _solver_hint(p):
-    if p["kind"] == "guard_ring" and p["geometry"].get("with_guard") and p["doping"]:
-        return (
-            "Known limit: a lightly doped, steep epi profile may not converge on the "
-            "guard ring below about 100 V. Try 100 V or more, switch 'Guard ring "
-            "present' off, or use a flatter or heavier profile."
-        )
     return f"Try a lower bias (the ramp starts at 0 V; at most {MAX_BIAS_V:.0f} V) or the graded mesh."
 
 
@@ -331,8 +325,14 @@ def render() -> None:
         "the epi, no n+ layer), NOT the sidebar device; epi thickness, temperature and epi "
         "doping are set here (the doping can also be the sidebar's table). The devsim "
         "cross-check of own doping: one full devsim solution (mesa, graded values) and the "
-        "doping and mobility on devsim's mesh for the rest. Own light, steep doping may not "
-        "converge on the guard ring below about 100 V (the page says so; no result is shown). Incomplete ionization is not supported.\n"
+        "doping and mobility on devsim's mesh for the rest. Incomplete ionization is not "
+        "supported.\n"
+        "- **Slow cases:** on the guard ring, light and steep doping at low bias cuts the "
+        "n region between pad and ring off from the cathode. The solver then switches to "
+        "a full iteration: about 5-80 s per scan instead of 1 s. Where the alpha stripe "
+        "hardly reaches that region its potential is fixed by nothing above round-off; the "
+        "CCE there is uncertain by about 1e-5 (the page says at how many positions). The CCE depends "
+        "weakly on the alpha-stripe intensity (below 3e-4 from 0.01x to 100x).\n"
         "- **CCE:** a normally incident Am-241 alpha stripe (Bragg profile, 2 µm wide) at "
         "each position; CCE = contact current / generation in the mesh. The mesa scan is "
         "flat by construction (zero-flux side wall, laterally uniform pillar).\n"
@@ -347,7 +347,8 @@ def render() -> None:
     if st.button("Solve structure", key="s2_run", type="primary", disabled=p["doping"] is None):
         try:
             with st.spinner(
-                "Building the mesh, ramping the bias and scanning (~1-5 s; the first run compiles)..."
+                "Building the mesh, ramping the bias and scanning (~1-5 s; up to about 80 s for light, "
+                "steep doping on the guard ring at low bias; the first run compiles)..."
             ):
                 st.session_state["s2_result"] = P.cached_run(
                     "s2", tok, lambda: solve_structure(p)
@@ -373,6 +374,13 @@ def render() -> None:
             help=f"{dc[0]} Gummel iterations at G = 0.",
         )
     first = next(iter(r["scans"].values()))
+    noise = np.asarray(first.get("current_noise", 0.0))
+    if np.any(noise > 0):
+        st.caption(
+            f"At {int(np.sum(noise > 0))} position(s) the potential of the n region between "
+            "pad and ring is limited by round-off (floating pocket): the CCE there is "
+            "uncertain by about 1e-5 (relative)."
+        )
     m[2].metric("Max conservation residual", f"{np.nanmax(np.abs(first['residuals'])):.1e}",
                 help="Sum of the balanced contact currents / I_gen (a real check with node-set cuts).")  # fmt: skip
     m[3].metric("In-mesh generation fraction", f"{first['in_mesh_generation_fraction']:.4f}",

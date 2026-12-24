@@ -27,7 +27,7 @@ import numpy as np
 from numba import njit
 
 from etna.core.engine2d.banded import band_solve_cols
-from etna.core.engine2d.kernels import EXP_CLAMP, bern
+from etna.core.engine2d.kernels import EXP_CLAMP, bern, dbern
 
 
 @njit(cache=True, inline="always")
@@ -147,6 +147,106 @@ def continuity_system(
         R[k] = r
         if build:
             A[k, w] = diag
+
+
+@njit(cache=True)
+def coupled_system(
+    u, n, p, G, D, vol, gf, gs, lam, knf, kns, kpf, kps, ni, taun, taup, m, ns,
+    dirich, ubc, nbc, pbc, rows, cols, vals, F,
+):  # fmt: skip
+    """Residual F and Jacobian (COO triplets, at most 29 N) of the three equations in
+    (u, n, p): node k holds Poisson, electrons, holes at 3k, 3k+1, 3k+2. Same equations as
+    ``poisson_system`` (with n, p themselves) and ``continuity_system``, plus the
+    cross-derivatives. Returns the number of entries."""
+    N = m * ns
+    ni2 = ni * ni
+    e = 0
+    for k in range(N):
+        iu = 3 * k
+        if dirich[k] != 0:
+            F[iu] = u[k] - ubc[k]
+            F[iu + 1] = n[k] - nbc[k]
+            F[iu + 2] = p[k] - pbc[k]
+            for j in range(3):
+                rows[e] = iu + j
+                cols[e] = iu + j
+                vals[e] = 1.0
+                e += 1
+            continue
+        uk = u[k]
+        nk = n[k]
+        pk = p[k]
+        V = vol[k]
+        den = taup * (nk + ni) + taun * (pk + ni)
+        num = nk * pk - ni2
+        U = num / den
+        dUn = (pk * den - num * taup) / (den * den)
+        dUp = (nk * den - num * taun) / (den * den)
+        fu = -V * (pk - nk + D[k])
+        fn = -V * U + V * G[k]
+        fp = V * U - V * G[k]
+        uu = 0.0  # diagonal entries: d(Poisson)/du, d(electrons)/dn, /du, holes
+        nn = -V * dUn
+        nu = 0.0
+        pp = V * dUp
+        pu = 0.0
+        for d in range(4):
+            b, fast, ea, eb = _nb(k, d, m, ns)
+            if b < 0:
+                continue
+            g = gf[ea, eb] if fast else gs[ea, eb]
+            if g != 0.0:
+                c = lam * g
+                fu += c * (uk - u[b])
+                uu += c
+                rows[e] = iu
+                cols[e] = 3 * b
+                vals[e] = -c
+                e += 1
+            x = u[b] - uk
+            Bkb = bern(x)
+            Bbk = bern(-x)
+            dBkb = dbern(x)
+            dBbk = dbern(-x)
+            cl = knf[ea, eb] if fast else kns[ea, eb]
+            if cl != 0.0:
+                fn += cl * (n[b] * Bkb - nk * Bbk)
+                nn -= cl * Bbk
+                t = cl * (n[b] * dBkb + nk * dBbk)
+                nu -= t
+                rows[e] = iu + 1
+                cols[e] = 3 * b + 1
+                vals[e] = cl * Bkb
+                rows[e + 1] = iu + 1
+                cols[e + 1] = 3 * b
+                vals[e + 1] = t
+                e += 2
+            cl = kpf[ea, eb] if fast else kps[ea, eb]
+            if cl != 0.0:
+                fp += cl * (pk * Bkb - p[b] * Bbk)
+                pp += cl * Bkb
+                t = cl * (pk * dBkb + p[b] * dBbk)
+                pu -= t
+                rows[e] = iu + 2
+                cols[e] = 3 * b + 2
+                vals[e] = -cl * Bbk
+                rows[e + 1] = iu + 2
+                cols[e + 1] = 3 * b
+                vals[e + 1] = t
+                e += 2
+        F[iu] = fu
+        F[iu + 1] = fn
+        F[iu + 2] = fp
+        for j, c, v in (
+            (0, 0, uu), (0, 1, V), (0, 2, -V),
+            (1, 0, nu), (1, 1, nn), (1, 2, -V * dUp),
+            (2, 0, pu), (2, 1, V * dUn), (2, 2, pp),
+        ):  # fmt: skip
+            rows[e] = iu + j
+            cols[e] = iu + c
+            vals[e] = v
+            e += 1
+    return e
 
 
 @njit(cache=True)

@@ -109,8 +109,8 @@ def test_table_as_numpy_array():
 
 @pytest.mark.parametrize(
     "kind,V",
-    # guard ring at 50 V: the measured table does not converge there at 5-20 V (known
-    # limit of light, steep epi on this structure, typed values too)
+    # guard ring at 50 V: the chord solver is enough there; the low-bias cases are
+    # test_guard_ring_light_epi_converges_at_low_bias
     [("mesa", 10.0), ("guard_ring", 50.0), ("electrode3d", 50.0)],
 )
 def test_page_solve_with_a_table_on_every_structure(kind, V):
@@ -169,3 +169,71 @@ def test_own_graded_mesa_matches_a_devsim_solution():
     finally:
         delete_device_and_mesh(info["device_name"])
     assert np.max(np.abs(fv["cce_values"] - ref["cce_values"])) < 1e-8
+
+
+# Guard ring with light, steep epi below ~100 V: the pocket between pad and ring is cut
+# off from the cathode, the dark-state chord corrections diverge there and the solver
+# falls back to Gummel iterations finished by a coupled Newton (fv2d/solver.py,
+# _solve_coupled).
+@pytest.mark.parametrize(
+    "V,anode,ring",
+    [
+        (5.0, [0.973546, 0.837373, 0.002533], [0.0, 0.134513, 0.969670]),
+        (10.0, [0.976936, 0.844976, 0.001590], [0.0, 0.131163, 0.974634]),
+    ],
+)
+def test_guard_ring_light_epi_converges_at_low_bias(V, anode, ring):
+    mesh = fs.build_mesh(fs.guard_ring_structure(donor_table=TABLE))
+    solver = fw.prepared_solver(mesh, {"cathode": V})
+    info = mesh.info
+    ns = fw.cut_node_sets(mesh, info["sv_half_width_cm"] + 0.5 * info["gap_cm"])
+    # centre, near the gap (charge shared between pad and ring), far edge of the ring
+    x = info["total_half_width_cm"] * np.array([0.0, 0.85, 1.0])
+    scans = {
+        c: fw.cce_lateral_scan_fv2d(
+            solver, contact=c, node_sets=ns, x_positions_cm=x
+        )["cce_values"]
+        for c in ("anode", "guard_ring_anode", "cathode")
+    }
+    np.testing.assert_allclose(scans["anode"], anode, atol=2e-6)
+    np.testing.assert_allclose(scans["guard_ring_anode"], ring, atol=2e-6)
+    # charge conservation: what the two p+ contacts collect is what the cathode collects
+    total = scans["anode"] + scans["guard_ring_anode"]
+    np.testing.assert_allclose(total, scans["cathode"], atol=1e-6)
+
+
+def test_guard_ring_floating_pocket_is_reported_not_iterated_forever():
+    """Stripe 12 um from the gap, extreme profile at 10 V: the pocket level is fixed by
+    nothing above round-off. The scan returns, flags the position and conserves charge;
+    a position that converges keeps noise 0."""
+    mesh = fs.build_mesh(
+        fs.guard_ring_structure(N_D_junction=1e16, N_D_bulk=1e13, L_transition=0.5e-4)
+    )
+    solver = fw.prepared_solver(mesh, {"cathode": 10.0})
+    info = mesh.info
+    ns = fw.cut_node_sets(mesh, info["sv_half_width_cm"] + 0.5 * info["gap_cm"])
+    x = info["total_half_width_cm"] * np.array([0.65, 1.0])
+    scans = {
+        c: fw.cce_lateral_scan_fv2d(solver, contact=c, node_sets=ns, x_positions_cm=x)
+        for c in ("anode", "guard_ring_anode", "cathode")
+    }
+    noise = scans["anode"]["current_noise"]
+    assert 0 < noise[0] < 1e-5 and noise[1] == 0
+    total = scans["anode"]["cce_raw"] + scans["guard_ring_anode"]["cce_raw"]
+    np.testing.assert_allclose(total, scans["cathode"]["cce_raw"], atol=1e-12)
+    # the flagged position is uncertain by about 1e-5 (more than its reported noise)
+    assert abs(scans["anode"]["cce_raw"][0] - 0.99488) < 2e-5
+
+
+def test_same_generations_are_solved_once_per_bias():
+    """The guard-ring page reads two contacts from the same solutions."""
+    solver = fw.prepared_solver(fs.build_mesh(fs.mesa_structure()), {"cathode": 10.0})
+    G = fw.alpha_stripe_generation_fv2d(solver.mesh, 0.0)[None]
+    (first,), _ = solver.solve_generation(G)
+    (again,), _ = solver.solve_generation(G.copy())
+    assert again is first
+    (other,), _ = solver.solve_generation(2.0 * G)
+    assert other is not first
+    solver.set_bias({"cathode": 20.0})
+    (moved,), _ = solver.solve_generation(G)
+    assert moved is not first and np.max(np.abs(moved.u - first.u)) > 1.0

@@ -218,7 +218,7 @@ def test_out_of_range_knots_deeper_than_the_epi_are_accepted(monkeypatch):
     assert _run_fake(at)["doping"] == {"donor_table": table}
 
 
-def test_guard_ring_non_convergence_with_own_doping_explains_the_limit(monkeypatch):
+def test_guard_ring_non_convergence_with_own_doping_is_an_error_message(monkeypatch):
     import app.workflows.structures2d as page
     from etna.core.fv2d.solver import FV2DNotConverged
 
@@ -233,4 +233,4 @@ def test_guard_ring_non_convergence_with_own_doping_explains_the_limit(monkeypat
     at.button(key="s2_run").click()
     at.run()
     assert at.exception == [], at.exception
-    assert any("100 V or more" in e.value for e in at.error), [e.value for e in at.error]
+    assert any("Try a lower bias" in e.value for e in at.error), [e.value for e in at.error]

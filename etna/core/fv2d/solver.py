@@ -19,6 +19,15 @@ Solution path (reverse bias):
    Poisson) with exact residuals and the three dark-state band LUs as chord corrections,
    one compiled loop per generation, solved concurrently on threads. The fixed point is
    the exact discrete steady state.
+4. Only for a generation on which step 3 fails (``_solve_coupled``): full Gummel
+   iterations (continuity refactored at the current state, nonlinear Poisson) until
+   Newton on the three coupled equations takes over and finishes.
+   Needed where a quasi-neutral pocket is cut off from its contact (guard ring with
+   light, steep epi at low bias): there the dark-state chords are wrong by many orders
+   of magnitude. Where the generation hardly reaches the pocket, its level is fixed by
+   flows below the round-off of the exchange flows inside it: the potential there then
+   stays undetermined and the state is accepted on the scatter of the contact current
+   (``State.noise``).
 
 Currents (``contact_currents``): signed conventional current into the device per contact
 (/q, devsim's sign: the reverse-biased cathode collects electrons -> positive), with the
@@ -40,13 +49,35 @@ from etna.core.engine2d.banded import band_lu, band_solve, band_split
 from etna.core.engine2d.kernels import EXP_CLAMP
 from etna.core.sic_material import SiC4H_Parameters, srh_lifetime
 
-from .kernels import _monitor, continuity_system, edge_flows, gummel, poisson_system
+from .kernels import (
+    _monitor,
+    continuity_system,
+    coupled_system,
+    edge_flows,
+    gummel,
+    poisson_system,
+)
 from .mesh import FVMesh, SolverOrder
 
 
 # Gummel chord solver switch ("auto"): numba band loop up to this half-bandwidth, SuperLU
 # above (lab/geometry2d/notes/LOG.md, "linear solvers")
 GUMMEL_BAND_MAX_W = 48
+
+# fallback of the chord solver (_solve_coupled). Gummel iterations: limit, the largest
+# factor by which one iteration may raise a carrier density in a quasi-neutral node
+# (above 0.1 |N_D - N_A|), and the potential update (V_t) below which Newton is tried
+FULL_MAX_ITER = 1000
+FULL_MAX_RAISE = 100.0
+NEWTON_START_DU = 1.0
+# Newton: iteration limit and the longest step (V_t) it may take; a longer one hands
+# back to Gummel. A potential update that did not fall by 10x over NOISE_WINDOW
+# iterations is limited by round-off (floating pocket): the state is then accepted when
+# the contact current scattered by less than NOISE_TOL_I (relative) over those iterations
+NEWTON_MAX_ITER = 24
+NEWTON_CLAMP = 5.0
+NOISE_WINDOW = 4
+NOISE_TOL_I = 1e-5
 
 
 class FV2DNotConverged(RuntimeError):
@@ -55,12 +86,16 @@ class FV2DNotConverged(RuntimeError):
 
 @dataclass
 class State:
-    """Solution in solver order (u scaled by V_t)."""
+    """Solution in solver order (u scaled by V_t). ``noise``: 0 when the potential
+    converged to the tolerance; else the relative scatter of the contact current over
+    the last iterations of a state whose pocket potential is limited by round-off (a lower
+    bound of the uncertainty: longer runs drift up to about 2e-5)."""
 
     u: np.ndarray
     n: np.ndarray
     p: np.ndarray
     iterations: int = 0
+    noise: float = 0.0
 
 
 def _celec(D, ni):
@@ -121,6 +156,7 @@ class Solver2D:
         self.state = None
         self._qf = None
         self._lu_cont = None
+        self._last_solve = None  # (dark state, key, generations, states)
         self.linear_solver = "superlu"  # Newton (dark ramp): "superlu" or "band"
         self.gummel_solver = (
             "auto"  # illuminated chord solves: "auto", "band", "superlu"
@@ -360,31 +396,143 @@ class Solver2D:
         ubc = self._ubc(self.voltages)
         free = self.dirich == 0
         I_prev = None
-        for it in range(1, max_iter + 1):
-            continuity_system(0, u, n, p, G, self.vol, self.knf, self.kns, self.ni, self.taun, self.taup, self.m, self.ns, self.dirich, self.nbc, dummy, R, False)  # fmt: skip
-            n += lun.solve(-R)
-            continuity_system(1, u, n, p, G, self.vol, self.kpf, self.kps, self.ni, self.taun, self.taup, self.m, self.ns, self.dirich, self.pbc, dummy, R, False)  # fmt: skip
-            p += lup.solve(-R)
-            np.maximum(n, 1e-300, out=n)
-            np.maximum(p, 1e-300, out=p)
-            un = u - (np.log(n) - self.lnni)
-            up = u + (np.log(p) - self.lnni)
-            poisson_system(u, un, up, self.D, self.vol, self.gf, self.gs, self.lam, self.lnni, self.m, self.ns, self.dirich, ubc, dummy, R, False)  # fmt: skip
-            d = lupsi.solve(-R)
-            d[~free] = 0.0
-            u += d
-            e = np.exp(d)
-            n *= e
-            p /= e
-            dmax = float(np.max(np.abs(d)))
-            I = _monitor(u, n, p, G, self.vol, self.knf, self.kns, self.kpf, self.kps, self.ni, self.taun, self.taup, self.m, self.ns, self.dirich, self.ctype)  # fmt: skip
-            if not (np.isfinite(I) and np.isfinite(dmax)):
-                return u, n, p, I, it, 1
-            dI = np.inf if I_prev is None else abs(I - I_prev) / max(abs(I), I_floor)
-            I_prev = I
-            if dmax < tol and dI < tol_I:
-                return u, n, p, I, it, 0
+        # divergence is reported by the status, not by numpy warnings
+        with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+            for it in range(1, max_iter + 1):
+                continuity_system(0, u, n, p, G, self.vol, self.knf, self.kns, self.ni, self.taun, self.taup, self.m, self.ns, self.dirich, self.nbc, dummy, R, False)  # fmt: skip
+                n += lun.solve(-R)
+                continuity_system(1, u, n, p, G, self.vol, self.kpf, self.kps, self.ni, self.taun, self.taup, self.m, self.ns, self.dirich, self.pbc, dummy, R, False)  # fmt: skip
+                p += lup.solve(-R)
+                np.maximum(n, 1e-300, out=n)
+                np.maximum(p, 1e-300, out=p)
+                un = u - (np.log(n) - self.lnni)
+                up = u + (np.log(p) - self.lnni)
+                poisson_system(u, un, up, self.D, self.vol, self.gf, self.gs, self.lam, self.lnni, self.m, self.ns, self.dirich, ubc, dummy, R, False)  # fmt: skip
+                d = lupsi.solve(-R)
+                d[~free] = 0.0
+                u += d
+                e = np.exp(d)
+                n *= e
+                p /= e
+                dmax = float(np.max(np.abs(d)))
+                I = _monitor(u, n, p, G, self.vol, self.knf, self.kns, self.kpf, self.kps, self.ni, self.taun, self.taup, self.m, self.ns, self.dirich, self.ctype)  # fmt: skip
+                if not (np.isfinite(I) and np.isfinite(dmax)):
+                    return u, n, p, I, it, 1
+                dI = np.inf if I_prev is None else abs(I - I_prev) / max(abs(I), I_floor)
+                I_prev = I
+                if dmax < tol and dI < tol_I:
+                    return u, n, p, I, it, 0
         return u, n, p, I_prev, max_iter, 2
+
+    def _gummel_step(self, G, u, n, p):
+        """One Gummel iteration with the continuity matrices factorised at the current
+        state and a nonlinear Poisson solve. Returns the new (u, n, p).
+
+        In a pocket whose only way out is a nearly closed saddle the linear continuity
+        solve is near-singular: it can ask for many orders of magnitude more carriers, or
+        come out negative by round-off, so the rise per iteration is limited there.
+        """
+        n, p = n.copy(), p.copy()
+        A = np.empty((self.N, 2 * self.m + 1))
+        R = np.empty(self.N)
+        neutral_level = 0.1 * np.abs(self.D)
+        for which, x, kf, ks, bc in (
+            (0, n, self.knf, self.kns, self.nbc),
+            (1, p, self.kpf, self.kps, self.pbc),
+        ):
+            continuity_system(
+                which, u, n, p, G, self.vol, kf, ks, self.ni, self.taun, self.taup,
+                self.m, self.ns, self.dirich, bc, A, R, True,
+            )  # fmt: skip
+            new = x + self._sparse_lu(A).solve(-R)
+            cap = FULL_MAX_RAISE * x
+            limited = (x > neutral_level) & ((new <= 0) | (new > cap))
+            new = np.where(limited, cap, new)
+            # a non-positive density elsewhere (depleted node): step down instead
+            x[:] = np.maximum(np.where(new > 0, new, 0.01 * x), 1e-300)
+        un = u - (np.log(n) - self.lnni)
+        up = u + (np.log(p) - self.lnni)
+        # Poisson only as tight as this phase needs (Newton finishes)
+        u, _ = self._newton(
+            u, un, up, self._ubc(self.voltages), tol=1e-3 * NEWTON_START_DU,
+            clamp=self.ramp_clamp, max_iter=400,
+        )  # fmt: skip
+        n = np.exp(np.minimum(u - un + self.lnni, EXP_CLAMP))
+        p = np.exp(np.minimum(up - u + self.lnni, EXP_CLAMP))
+        c = self.is_contact
+        n[c], p[c] = self.nbc[c], self.pbc[c]
+        return u, n, p
+
+    def _newton_coupled(self, G, u, n, p, it0, tol, tol_I, I_floor):
+        """Newton on the coupled (u, n, p) equations from the given state (SuperLU of the
+        3N system at every iteration). Return tuple of ``kernels.gummel`` plus the
+        ``State.noise``, or None when a step is longer than NEWTON_CLAMP (the state is
+        not close to the solution: Newton would overshoot the pocket level)."""
+        import scipy.sparse as sp
+        import scipy.sparse.linalg as spla
+
+        u, n, p = u.copy(), n.copy(), p.copy()
+        N = self.N
+        rows = np.empty(29 * N, dtype=np.int64)
+        cols = np.empty(29 * N, dtype=np.int64)
+        vals = np.empty(29 * N)
+        F = np.empty(3 * N)
+        ubc = self._ubc(self.voltages)
+        monitor = lambda: _monitor(u, n, p, G, self.vol, self.knf, self.kns, self.kpf, self.kps, self.ni, self.taun, self.taup, self.m, self.ns, self.dirich, self.ctype)  # noqa: E731  # fmt: skip
+        currents = [monitor()]
+        updates = []
+        for it in range(it0 + 1, it0 + NEWTON_MAX_ITER + 1):
+            e = coupled_system(
+                u, n, p, G, self.D, self.vol, self.gf, self.gs, self.lam, self.knf,
+                self.kns, self.kpf, self.kps, self.ni, self.taun, self.taup, self.m,
+                self.ns, self.dirich, ubc, self.nbc, self.pbc, rows, cols, vals, F,
+            )  # fmt: skip
+            J = sp.csc_matrix((vals[:e], (rows[:e], cols[:e])), shape=(3 * N, 3 * N))
+            # no pivoting: the densities span hundreds of decades, threshold pivoting
+            # only adds fill here
+            d = spla.splu(J, permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0).solve(-F)
+            dmax = float(np.max(np.abs(d[0::3])))
+            if not np.isfinite(dmax):
+                return u, n, p, np.nan, it, 1, 0.0
+            if dmax > NEWTON_CLAMP:
+                return None
+            u += d[0::3]
+            for x, dx in ((n, d[1::3]), (p, d[2::3])):
+                # a decrease is applied to ln(density): it stays positive
+                with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+                    down = x * np.exp(np.maximum(dx / x, -700.0))
+                x[:] = np.maximum(np.where(dx >= 0, x + dx, down), 1e-300)
+            currents.append(monitor())
+            I = currents[-1]
+            if not np.isfinite(I):
+                return u, n, p, I, it, 1, 0.0
+            if dmax < tol and abs(I - currents[-2]) < tol_I * max(abs(I), I_floor):
+                return u, n, p, I, it, 0, 0.0
+            updates.append(dmax)
+            if len(updates) > NOISE_WINDOW and dmax > 0.1 * updates[-NOISE_WINDOW - 1]:
+                last = currents[-NOISE_WINDOW - 1 :]
+                noise = (max(last) - min(last)) / max(abs(I), I_floor)
+                if noise < NOISE_TOL_I:
+                    return u, n, p, I, it, 0, max(noise, tol_I)
+        return u, n, p, I, it, 2, 0.0
+
+    def _solve_coupled(self, G, tol, tol_I, I_floor):
+        """Fallback of the chord solver for one generation, from the dark state: Gummel
+        iterations (``_gummel_step``); after each one that moved the potential by less
+        than NEWTON_START_DU, Newton is tried (``_newton_coupled``). Same return tuple."""
+        st = self.state
+        u, n, p = st.u, st.n, st.p
+        for it in range(1, FULL_MAX_ITER + 1):
+            u_old = u
+            u, n, p = self._gummel_step(G, u, n, p)
+            dmax = float(np.max(np.abs(u - u_old)))
+            if not np.isfinite(dmax):
+                return u, n, p, np.nan, it, 1, 0.0
+            if dmax < NEWTON_START_DU:
+                out = self._newton_coupled(G, u, n, p, it, tol, tol_I, I_floor)
+                if out is not None:
+                    return out
+        return u, n, p, np.nan, FULL_MAX_ITER, 2, 0.0
 
     def _gummel_args(self, st):
         return (
@@ -406,6 +554,11 @@ class Solver2D:
         Gs = np.ascontiguousarray(Gs.copy())
         Gs[:, self.dirich != 0] = 0.0  # Dirichlet nodes inject nothing
         tail = (float(tol), float(tol_I), int(max_iter))
+        # the same generations again (another contact's read-out): same solutions
+        last = self._last_solve
+        if last and last[0] is self.state and last[1] == tail:
+            if np.array_equal(last[2], Gs):
+                return list(last[3]), Gs
 
         def floor(G):
             g = float(np.sum(np.abs(self.vol * G)))
@@ -418,20 +571,32 @@ class Solver2D:
             self._factor_continuity()
             st0 = self.state
             run = lambda G: self._gummel_superlu(G, st0, *tail, floor(G))  # noqa: E731
-        nt = min(len(Gs), threads or numba.get_num_threads())
-        if nt > 1:
-            with ThreadPoolExecutor(nt) as pool:
-                outs = list(pool.map(run, Gs))
-        else:
-            outs = [run(G) for G in Gs]
+        nt = threads or numba.get_num_threads()
+
+        def run_all(fn, items):
+            if min(nt, len(items)) > 1:
+                with ThreadPoolExecutor(min(nt, len(items))) as pool:
+                    return list(pool.map(fn, items))
+            return [fn(x) for x in items]
+
+        outs = run_all(run, Gs)
+        failed = [i for i, out in enumerate(outs) if out[5] != 0]
+        if failed:
+            self._sparse_pattern()  # built once, before the threads share it
+            redo = run_all(
+                lambda i: self._solve_coupled(Gs[i], *tail[:2], floor(Gs[i])), failed
+            )
+            for i, out in zip(failed, redo):
+                outs[i] = out
         states = []
-        for u, n, p, _I, it, status in outs:
+        for u, n, p, _I, it, status, *noise in outs:
             if status != 0:
                 raise FV2DNotConverged(
                     f"Gummel did not converge (status {status}, {it} iterations)"
                 )
-            states.append(State(u, n, p, int(it)))
-        return states, Gs
+            states.append(State(u, n, p, int(it), *noise))
+        self._last_solve = (self.state, tail, Gs, states)
+        return list(states), Gs
 
     def dark_check(self, tol=1e-10):
         """G = 0 Gummel from the flat-quasi-Fermi dark state: returns (iterations,
